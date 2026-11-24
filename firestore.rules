@@ -1,0 +1,224 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('^[^@]+@[^@]+$');
+    }
+
+    function userEmailDomain() {
+      return request.auth.token.email.lower().split('@')[1];
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email.lower() == 'patrickyeh12@gmail.com';
+    }
+
+    function isPublicConsumerDomain(domain) {
+      return domain == 'gmail.com'
+        || domain == 'googlemail.com'
+        || domain == 'yahoo.com'
+        || domain == 'hotmail.com'
+        || domain == 'outlook.com'
+        || domain == 'icloud.com';
+    }
+
+    // Validation Blueprint: Workspace
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['allowedDomain', 'ownerUid', 'weights', 'updatedAt', 'updatedByUid'])
+        && data.keys().hasOnly(['allowedDomain', 'ownerUid', 'weights', 'updatedAt', 'updatedByUid'])
+        && data.allowedDomain is string
+        && data.allowedDomain.size() <= 120
+        && data.allowedDomain.matches('^$|^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$')
+        && !isPublicConsumerDomain(data.allowedDomain)
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.weights is map
+        && data.weights.size() <= 300
+        && data.updatedAt is timestamp
+        && data.updatedByUid is string
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid;
+    }
+
+    // Validation Blueprint: WorkspaceVote
+    function isValidVote(data) {
+      return data.keys().hasAll(['articleId', 'vote', 'workspaceDomain', 'updatedAt', 'updatedByUid'])
+        && data.keys().hasOnly(['articleId', 'vote', 'workspaceDomain', 'updatedAt', 'updatedByUid'])
+        && data.articleId is string
+        && data.articleId.size() >= 1
+        && data.articleId.size() <= 200
+        && data.vote is string
+        && (data.vote == 'like' || data.vote == 'dislike')
+        && data.workspaceDomain is string
+        && data.workspaceDomain.size() >= 1
+        && data.workspaceDomain.size() <= 120
+        && data.workspaceDomain.matches('^(__admin_only__|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})$')
+        && data.updatedAt is timestamp
+        && data.updatedByUid is string
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid;
+    }
+
+    // Master Gate helpers for votes subcollection
+    function hasParentWorkspaceAccess(wsId) {
+      return exists(/databases/$(database)/documents/workspaces/$(wsId))
+        && (
+          isBootstrapAdmin()
+          || (
+            get(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain is string
+            && get(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain.size() > 0
+            && !isPublicConsumerDomain(get(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain)
+            && userEmailDomain() == get(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain
+          )
+        );
+    }
+
+    function matchesParentWorkspaceDomain(wsId, voteData) {
+      return (
+        getAfter(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain.size() > 0
+        && voteData.workspaceDomain == getAfter(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain
+      ) || (
+        getAfter(/databases/$(database)/documents/workspaces/$(wsId)).data.allowedDomain.size() == 0
+        && voteData.workspaceDomain == '__admin_only__'
+      );
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && workspaceId == 'shared'
+        && (
+          isBootstrapAdmin()
+          || resource == null
+          || (
+            existing().allowedDomain is string
+            && existing().allowedDomain.size() > 0
+            && !isPublicConsumerDomain(existing().allowedDomain)
+            && userEmailDomain() == existing().allowedDomain
+          )
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && workspaceId == 'shared'
+        && isValidWorkspace(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrapAdmin()
+          || (
+            !isPublicConsumerDomain(userEmailDomain())
+            && incoming().allowedDomain == userEmailDomain()
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && workspaceId == 'shared'
+        && isValidWorkspace(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Bootstrapped admin updates company domain and/or weights
+          (
+            isBootstrapAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['allowedDomain', 'weights', 'updatedAt', 'updatedByUid'])
+          )
+          ||
+          // Action 2: Authorized company teammate updates shared weights only
+          (
+            existing().allowedDomain is string
+            && existing().allowedDomain.size() > 0
+            && !isPublicConsumerDomain(existing().allowedDomain)
+            && userEmailDomain() == existing().allowedDomain
+            && incoming().allowedDomain == existing().allowedDomain
+            && incoming().diff(existing()).affectedKeys().hasOnly(['weights', 'updatedAt', 'updatedByUid'])
+          )
+        );
+
+      match /votes/{voteId} {
+        allow get: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(voteId)
+          && workspaceId == 'shared'
+          && hasParentWorkspaceAccess(workspaceId);
+
+        // Secure List Query: zero get()/exists() calls inside allow list; evaluates resource.data directly
+        allow list: if isVerifiedUser()
+          && workspaceId == 'shared'
+          && (
+            isBootstrapAdmin()
+            || (
+              resource.data.workspaceDomain is string
+              && resource.data.workspaceDomain.size() > 0
+              && resource.data.workspaceDomain != '__admin_only__'
+              && !isPublicConsumerDomain(resource.data.workspaceDomain)
+              && userEmailDomain() == resource.data.workspaceDomain
+            )
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(voteId)
+          && workspaceId == 'shared'
+          && isValidVote(incoming())
+          && incoming().updatedAt == request.time
+          && hasParentWorkspaceAccess(workspaceId)
+          && matchesParentWorkspaceDomain(workspaceId, incoming());
+
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(voteId)
+          && workspaceId == 'shared'
+          && isValidVote(incoming())
+          && incoming().articleId == existing().articleId
+          && incoming().updatedAt == request.time
+          && hasParentWorkspaceAccess(workspaceId)
+          && matchesParentWorkspaceDomain(workspaceId, incoming())
+          && (
+            // Action 1: Team member toggles/changes vote
+            incoming().diff(existing()).affectedKeys().hasOnly(['vote', 'updatedAt', 'updatedByUid'])
+            ||
+            // Action 2: Bootstrapped admin migrates workspaceDomain when configuring company domain
+            (
+              isBootstrapAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['workspaceDomain', 'updatedAt', 'updatedByUid'])
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(voteId)
+          && workspaceId == 'shared'
+          && hasParentWorkspaceAccess(workspaceId);
+      }
+    }
+  }
+}

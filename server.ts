@@ -1,0 +1,914 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import Parser from 'rss-parser';
+import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import type { TopicTag, ArticleFeature } from './src/types.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+const PORT = process.env.PORT || 3000;
+
+function googleNewsRss(query: string, locale: 'en' | 'zh-TW'): string {
+  const encoded = encodeURIComponent(query);
+  if (locale === 'en') {
+    return `https://news.google.com/rss/search?q=${encoded}&hl=en-US&gl=US&ceid=US:en`;
+  }
+  return `https://news.google.com/rss/search?q=${encoded}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant`;
+}
+
+export const GLOBAL_FEEDS = [
+  'https://www.offshorewind.biz/feed/',
+  'https://www.koreawindintel.com/rss/',
+  googleNewsRss('"offshore wind farm" -onshore when:7d', 'en'),
+];
+
+export const TAIWAN_FEEDS = [
+  // 0. Direct industry trade feed (filtered through Taiwan relevance scorer)
+  'https://www.offshorewind.biz/feed/',
+  // 1. English: Broad Taiwan offshore wind, wind farms & wind power
+  googleNewsRss(
+    'Taiwan ("offshore wind" OR "wind farm" OR "wind power" OR "wind energy") when:7d',
+    'en'
+  ),
+  // 2. English: Major Taiwan offshore wind projects & developers
+  googleNewsRss(
+    '("Hai Long" OR "Fengmiao" OR "Formosa 1" OR "Formosa 2" OR "Formosa 4" OR "Yunneng" OR "Zhong Neng" OR "Orsted" OR "Synera" OR "CIP" OR "Northland Power" OR "RWE" OR "EDF" OR "Iberdrola" OR "Skyborn" OR "Corio" OR "JERA") Taiwan (wind OR energy) when:7d',
+    'en'
+  ),
+  // 3. English: Taiwanese & regional industry coverage (policy, Taipower, MOEA, developers)
+  googleNewsRss(
+    'Taiwan ("floating wind" OR "wind turbine" OR "wind energy" OR "offshore wind") ("Focus Taiwan" OR "Taipei Times" OR Taipower OR MOEA OR Orsted OR Synera OR CIP OR Northland OR Yunneng OR Fengmiao) when:7d',
+    'en'
+  ),
+  // 4. Traditional Chinese: Core offshore wind
+  googleNewsRss('離岸風電 when:7d', 'zh-TW'),
+  // 5. Traditional Chinese: Wind farms, floating wind & wind power generation in Taiwan
+  googleNewsRss(
+    '(離岸風場 OR 風電場 OR 浮動式風電 OR 浮式風電 OR 風力發電) 台灣 when:7d',
+    'zh-TW'
+  ),
+  // 6. Traditional Chinese: Policy, Zonal Development, Localization & Government Agencies
+  googleNewsRss(
+    '(區塊開發 OR 風電國產化 OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署) (離岸風電 OR 風力發電) when:7d',
+    'zh-TW'
+  ),
+  // 7. Traditional Chinese: Green power trading, CPPA, project finance & corporate buyers
+  googleNewsRss(
+    '(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電) when:7d',
+    'zh-TW'
+  ),
+  // 8a. Traditional Chinese: Key Taiwan offshore wind projects & developers
+  googleNewsRss(
+    '(沃旭 OR 風睿 OR 海龍 OR 渢妙 OR 允能 OR 中能 OR 海盛 OR 又德 OR 海鼎 OR 北陸能源 OR 哥本哈根基礎建設 OR 萊茵 OR 法電 OR 道達爾 OR 科理歐 OR 捷熱 OR CIP) (風電 OR 風場 OR 離岸) when:7d',
+    'zh-TW'
+  ),
+  // 8b. Traditional Chinese: Local supply chain & component manufacturers
+  googleNewsRss(
+    '(世紀鋼 OR 世紀風電 OR 世紀能源 OR 興達海基 OR 森崴 OR 永冠 OR 東方風能 OR 台船環海 OR 天力 OR 上緯 OR 華新 OR 大亞 OR 東元 OR 中興電 OR 華城 OR 亞力 OR 金豐) (風電 OR 風場 OR 離岸) when:7d',
+    'zh-TW'
+  ),
+  // 9. Traditional Chinese: Maritime engineering, foundations, vessels, ports & O&M
+  googleNewsRss(
+    '(海事工程 OR 風電維運 OR 水下基礎 OR 安裝船 OR 佈纜船 OR 維運船 OR 台中港 OR 台北港 OR 興達港 OR 高雄港 OR 安平港) (離岸風電 OR 風場) when:7d',
+    'zh-TW'
+  ),
+  // 10. Traditional Chinese: Major Taiwanese financial, business & tech outlets
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場) (site:ctee.com.tw OR site:money.udn.com OR site:ltn.com.tw OR site:technews.tw) when:7d',
+    'zh-TW'
+  ),
+  // 11. Traditional Chinese: CNA + Trade, sustainability & in-depth media
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場) (source:cna.com.tw OR site:reccessary.com OR site:energytrend.com.tw OR site:e-info.org.tw OR site:cw.com.tw OR site:bnext.com.tw OR site:businesstoday.com.tw) when:7d',
+    'zh-TW'
+  ),
+];
+
+export const ALL_FEEDS = Array.from(new Set([...GLOBAL_FEEDS, ...TAIWAN_FEEDS]));
+
+const DEDICATED_WIND_FEED_URL = /(?:offshorewind\.biz|koreawindintel\.com)/i;
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Cache memory to prevent excessive scraping and keep performance high
+interface CacheEntry {
+  data: {
+    category: string;
+    categoryName: string;
+    articles: any[];
+    failedFeedCount: number;
+    totalFeeds: number;
+    lastUpdated: string;
+  };
+  timestamp: number;
+}
+
+const cache = new Map<string, CacheEntry>();
+const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes cache
+
+// Server-side in-memory cache for translated headlines
+const translationCache = new Map<string, string>();
+const MAX_TRANSLATION_CACHE = 2000;
+
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable headline translation.'
+    );
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function cleanSummary(raw: string | undefined, isMemberPaywallHint = false): string {
+  if (!raw) {
+    return isMemberPaywallHint
+      ? 'Members-only briefing — open link to view on Korea Wind Intelligence.'
+      : 'No summary available.';
+  }
+  // Strip HTML tags and decode basic entities
+  const clean = raw
+    .replace(/<[^>]*>?/gm, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) {
+    return isMemberPaywallHint
+      ? 'Members-only briefing — open link to view on Korea Wind Intelligence.'
+      : 'No summary available.';
+  }
+  return clean;
+}
+
+function detectLanguage(text: string): 'en' | 'zh' {
+  // Check for Chinese characters range
+  const hasChinese = /[\u4e00-\u9fa5]/.test(text);
+  return hasChinese ? 'zh' : 'en';
+}
+
+function cleanSource(rawSource: string | undefined, title: string): string {
+  if (rawSource && !rawSource.includes('Google') && !rawSource.includes('http')) {
+    return rawSource;
+  }
+  // Often Google news titles end with " - Source Name"
+  const dashIndex = title.lastIndexOf(' - ');
+  if (dashIndex !== -1 && dashIndex < title.length - 3) {
+    return title.substring(dashIndex + 3).trim();
+  }
+  return rawSource || 'Offshore Wind News';
+}
+
+export const WIND_CORE_KEYWORDS =
+  /離岸風|離岸風場|風電場|風電|風場|風機|風力發電|風力|風能|浮動式|浮式風|水下基礎|海事工程|風機葉片|區塊開發|海龍|沃旭|風睿|渢妙|允能|中能|海盛|又德|海鼎|北陸能源|世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船環海|興達海基|天力|金豐|offshore wind|wind farm|wind power|wind energy|wind turbine|floating wind|hai long|fengmiao|yunneng|zhong neng|formosa\s*[1-4]|orsted|ørsted|synera|northland|rwe|iberdrola|corio|skyborn|monopile|jacket|wtiv|\bsov\b|\bctv\b|cppa|substation/i;
+
+export const WIND_HEADLINE_STRONG =
+  /離岸風|風電|風場|風機|風力|浮動式|浮式|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|區塊開發|沃旭|風睿|世紀鋼|世紀風電|水下基礎|offshore wind|wind farm|wind turbine|floating wind|hai long|fengmiao|yunneng|orsted|ørsted|synera|anma|sinan|dogger bank|nordlicht/i;
+
+export const NON_WIND_ENERGY_KEYWORDS =
+  /太陽能|太陽光電|光電|漁電共生|農電|水力發電|小水力|抽蓄|地熱|生質能|氫能|氨能|核電|核能|核四|核三|核二|solar|photovoltaic|\bpv\b|hydropower|hydroelectric|pumped hydro|geothermal|biomass|biogas|nuclear|green hydrogen/i;
+
+const JUNK_TITLES = /^(新聞|頭條新聞|即時頭條|財經資訊.*)$/;
+
+function classifyArticleTopics(
+  title: string,
+  summary: string,
+  rawCategories: string[] = []
+): TopicTag[] {
+  const scores = new Map<TopicTag, number>();
+  const addScore = (tag: TopicTag, pts: number) => {
+    scores.set(tag, (scores.get(tag) || 0) + pts);
+  };
+
+  const text = `${title} ${summary}`;
+  const isWindHeadline = WIND_HEADLINE_STRONG.test(title);
+  const isNonWindHeadline = NON_WIND_ENERGY_KEYWORDS.test(title);
+  const hasAnyWind = WIND_CORE_KEYWORDS.test(text);
+  const hasNonWind = NON_WIND_ENERGY_KEYWORDS.test(text);
+  const isPrimarilyNonWind =
+    (isNonWindHeadline && !isWindHeadline) || (hasNonWind && !hasAnyWind);
+
+  if (isPrimarilyNonWind) {
+    addScore('Non-Wind', 8);
+  }
+
+  // 1. Native RSS <category> signals (e.g. from OffshoreWIND.biz & Korea Wind Intelligence)
+  for (const rawCat of rawCategories) {
+    const c = rawCat.toLowerCase();
+    if (/floating/.test(c)) addScore('Floating Wind', 5);
+    if (/authorit|government|policy|regulat|ministry/.test(c))
+      addScore('Government & Policy', 4);
+    if (/planning|permitting|tender|auction|cfd/.test(c))
+      addScore('Tenders & Permitting', 4);
+    if (/business|finance|investment|ppa|offtake/.test(c))
+      addScore('Finance & CPPA', 4);
+    if (!isPrimarilyNonWind && /wind farm|project update/.test(c))
+      addScore('Wind Farm Update', 3);
+    if (/foundation|turbine|vessel|cable|supply chain|installation|port|epc|contract/.test(c))
+      addScore('Supply Chain & Contracts', 4);
+    if (/substation|grid|storage|bess/.test(c)) addScore('Grid & Storage', 4);
+  }
+
+  // 2. Bilingual ZH + EN industry keyword rules
+  if (
+    /浮動式|浮式風|浮動平台|浮式風機|示範風場|半潛式|張力腿|動態海纜|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|dynamic cable|mooring/i.test(
+      text
+    )
+  ) {
+    addScore('Floating Wind', 5);
+  }
+
+  if (
+    /經濟部|能源署|產發署|行政院|環境部|交通部|航港局|海委會|海保署|漁業署|標準局|國發會|立法院|立院|政府|部長|次長|經濟部長|官員|政策|法規|條例|國產化|躉購|放寬|放行|補貼|能源轉型|賴建信|郭智輝|龔明鑫|government|gov't|ministry|minister|moea|motie|meti|doe|boem|crown estate|european commission|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local content|energy transition|president|mayor/i.test(
+      text
+    )
+  ) {
+    addScore('Government & Policy', 4);
+  }
+
+  if (
+    /區塊開發|R3\.[1234]|3-[1234]|選商|競標|招標|開標|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|海纜上岸|審查|許可|行政契約|申設|auction|tender|bid\b|bidding|bid review|cfd|permitting|permit|consent|consenting|planning|allocation|lease auction|site exclusivity/i.test(
+      text
+    )
+  ) {
+    addScore('Tenders & Permitting', 4);
+  }
+
+  if (
+    /聯貸|融資|融保|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|CPPA|\bPPA\b|併購|入股|股權|外資投資|發債|綠色債|台積電|TSMC|finan|loan|acquire|acquisition|stake|equity|fund|cppa|offtake|revenue|earnings|bank|credit/i.test(
+      text
+    )
+  ) {
+    addScore('Finance & CPPA', 3);
+  }
+
+  if (
+    /世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船|興達海基|上緯|華新|大亞|天力|金豐|東元|中興電|華城|亞力|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|葉片|風機|變壓器|海纜|海事工程|安裝船|佈纜船|工作船|維運船|台中港|台北港|興達港|高雄港|安平港|採購|合約|得標|訂單|供應鏈|foundation|turbine|vessel|cable|epc|contract|supply chain|manufacturer|shipyard|monopile|jacket|nacelle|blade|tower|geotechnical|subsea|\bwtiv\b|\bsov\b|\bctv\b|deme|siemens gamesa|vestas|doosan|hanwha|hyundai/i.test(
+      text
+    )
+  ) {
+    addScore('Supply Chain & Contracts', 3);
+  }
+
+  if (
+    /併網|併聯點|電網|電網強韌|變電站|升降壓站|輸電|配電|饋線|儲能|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment/i.test(
+      text
+    )
+  ) {
+    addScore('Grid & Storage', 3);
+  }
+
+  if (
+    !isPrimarilyNonWind &&
+    /商轉|完工|併聯|安裝|吊裝|運維|維運|開工|動工|風場|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|wind farm|installation|installed|commissioned|commissioning|full capacity|full throttle|operation|o&m|construction|milestone|remediation|anma|sinan|dogger bank|nordlicht/i.test(
+      text
+    )
+  ) {
+    addScore('Wind Farm Update', 2);
+  }
+
+  const ranked = Array.from(scores.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag]) => tag)
+    .slice(0, 3);
+
+  if (ranked.length === 0) {
+    return isPrimarilyNonWind ? ['Non-Wind'] : ['Wind Farm Update'];
+  }
+  return ranked;
+}
+
+const ENTITY_FEATURE_PATTERNS: {
+  key: string;
+  label: string;
+  pattern: RegExp;
+}[] = [
+  { key: 'entity:hai_long', label: 'Hai Long / 海龍', pattern: /海龍|Hai Long/i },
+  { key: 'entity:fengmiao', label: 'Fengmiao / 渢妙', pattern: /渢妙|Fengmiao/i },
+  { key: 'entity:greater_changhua', label: 'Greater Changhua / 大彰化', pattern: /大彰化|Greater Changhua/i },
+  { key: 'entity:formosa', label: 'Formosa / 海洋風電', pattern: /海洋風電|Formosa\s*[1-4]?/i },
+  { key: 'entity:yunneng', label: 'Yunneng / 允能', pattern: /允能|Yunneng/i },
+  { key: 'entity:zhong_neng', label: 'Zhong Neng / 中能', pattern: /中能|Zhong Neng/i },
+  { key: 'entity:changfang_xidao', label: 'Changfang-Xidao / 彰芳西島', pattern: /彰芳|西島|Changfang|Xidao/i },
+  { key: 'entity:taipower_p2', label: 'Taipower Phase 2 / 台電二期', pattern: /台電二期/i },
+  { key: 'entity:haisheng', label: 'Haisheng / 海盛', pattern: /海盛/i },
+  { key: 'entity:haiding', label: 'Haiding / 海鼎', pattern: /海鼎/i },
+  { key: 'entity:orsted', label: 'Ørsted / 沃旭', pattern: /沃旭|Orsted|Ørsted/i },
+  { key: 'entity:synera', label: 'Synera / 風睿', pattern: /風睿|Synera/i },
+  { key: 'entity:cip', label: 'CIP / 哥本哈根基礎建設', pattern: /\bCIP\b|哥本哈根基礎建設/i },
+  { key: 'entity:northland', label: 'Northland / 北陸能源', pattern: /北陸能源|Northland/i },
+  { key: 'entity:rwe', label: 'RWE / 萊茵', pattern: /\bRWE\b|萊茵/i },
+  { key: 'entity:edf', label: 'EDF / 法電', pattern: /\bEDF\b|法國電力|法電/i },
+  { key: 'entity:corio', label: 'Corio / 科理歐', pattern: /Corio|科理歐/i },
+  { key: 'entity:jera', label: 'JERA / 捷熱', pattern: /\bJERA\b|捷熱/i },
+  { key: 'entity:century_wind', label: 'Century Wind / 世紀鋼', pattern: /世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy/i },
+  { key: 'entity:shinfox', label: 'Shinfox / 森崴', pattern: /森崴|Shinfox/i },
+  { key: 'entity:yeong_guan', label: 'Yeong Guan / 永冠', pattern: /永冠|Yeong Guan/i },
+  { key: 'entity:dong_fang', label: 'Dong Fang / 東方風能', pattern: /東方風能|Dong Fang/i },
+  { key: 'entity:cdwe', label: 'CDWE / 台船環海', pattern: /台船環海|台船|\bCSBC\b|\bCDWE\b/i },
+  { key: 'entity:hsinda', label: 'Hsinda Marine / 興達海基', pattern: /興達海基/i },
+  { key: 'entity:swancor', label: 'Swancor / 上緯', pattern: /上緯|Swancor/i },
+  { key: 'entity:tien_li', label: 'Tien Li / 天力', pattern: /天力/i },
+  { key: 'entity:walsin', label: 'Walsin / 華新麗華', pattern: /華新麗華|華新/i },
+  { key: 'entity:fortune_elec', label: 'Fortune Electric / 華城', pattern: /華城/i },
+  { key: 'entity:teco', label: 'TECO / 東元', pattern: /東元/i },
+  { key: 'entity:chem', label: 'CHEM / 中興電', pattern: /中興電/i },
+  { key: 'entity:zonal_dev', label: 'Zonal Dev / 區塊開發', pattern: /區塊開發|R3\.[1234]|3-[1234]/i },
+  { key: 'entity:localization', label: 'Localization / 國產化', pattern: /國產化|localization|local content/i },
+  { key: 'entity:moea_ea', label: 'MOEA & EA / 經濟部能源署', pattern: /經濟部|能源署|產發署|\bMOEA\b/i },
+  { key: 'entity:taipower', label: 'Taipower / 台電', pattern: /台電|Taipower/i },
+  { key: 'entity:tsmc', label: 'TSMC / 台積電', pattern: /台積電|\bTSMC\b/i },
+  { key: 'entity:cppa', label: 'CPPA / 購售電', pattern: /CPPA|\bPPA\b|購售電|綠電交易|企業購電/i },
+  { key: 'entity:floating', label: 'Floating Wind / 浮動式', pattern: /浮動式|浮式風|floating\s+(?:offshore\s+)?wind/i },
+  { key: 'entity:ports', label: 'Ports / 港口基建', pattern: /台中港|台北港|興達港|高雄港|安平港|馬公港/i },
+  { key: 'entity:solar_pv', label: 'Solar PV / 太陽能光電', pattern: /太陽能|太陽光電|光電|solar|photovoltaic/i },
+  { key: 'entity:nuclear', label: 'Nuclear / 核能', pattern: /核電|核能|nuclear/i },
+  { key: 'entity:hydro', label: 'Hydro / 水力', pattern: /水力|抽蓄|hydropower|hydroelectric/i },
+];
+
+function extractArticleFeatures(
+  title: string,
+  summary: string,
+  source: string,
+  topics: TopicTag[]
+): ArticleFeature[] {
+  const features: ArticleFeature[] = [];
+  const coreTitle = stripSourceSuffix(title);
+  const escapedSource = source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cleanSum = summary.replace(new RegExp(escapedSource + '$'), '').trim();
+  const coreText = `${coreTitle} ${cleanSum}`;
+
+  for (const ent of ENTITY_FEATURE_PATTERNS) {
+    if (ent.pattern.test(coreText)) {
+      features.push({ key: ent.key, label: ent.label, kind: 'entity' });
+    }
+  }
+
+  for (const topic of topics) {
+    features.push({ key: `topic:${topic}`, label: topic, kind: 'topic' });
+  }
+
+  if (source) {
+    features.push({ key: `source:${source}`, label: source, kind: 'source' });
+  }
+
+  return features;
+}
+
+const TIER_1_ORIGINALS =
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|reNEWS|Recharge|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech)/i;
+const AGGREGATORS =
+  /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam/i;
+
+function getSourcePriority(source: string): number {
+  if (AGGREGATORS.test(source)) return 1;
+  if (TIER_1_ORIGINALS.test(source)) return 3;
+  return 2;
+}
+
+function extractCoreHeadline(title: string): string {
+  let t = title.trim();
+  // Remove leading stock ticker tags like "2330 台積電 - "
+  t = t.replace(/^\d{4}\s+[^\s-]+\s*-\s*/, '');
+  const parts = t.split(/\s+-\s+|\s*\|\s*/);
+  if (parts.length > 1) {
+    t = parts[0].trim();
+    t = t.replace(/-[^-]*$/, (m) => (m.length < 15 ? '' : m)).trim();
+  }
+  return t
+    .replace(/^【[^】]+】/, '')
+    .replace(/^《[^》]+》/, '')
+    .replace(/^[^》]{1,6}》/, '')
+    .trim();
+}
+
+function isMostlyCJK(text: string): boolean {
+  const cjk = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
+  return cjk >= 4;
+}
+
+function normalizeText(text: string): string {
+  return text.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+function getBigrams(str: string): Set<string> {
+  const clean = normalizeText(str);
+  const set = new Set<string>();
+  for (let i = 0; i < clean.length - 1; i++) {
+    set.add(clean.slice(i, i + 2));
+  }
+  return set;
+}
+
+const EN_STOP_WORDS = new Set([
+  'the', 'a', 'an', 'in', 'on', 'at', 'to', 'for', 'of', 'and', 'or', 'with',
+  'by', 'as', 'is', 'are', 'taiwan', 'offshore', 'wind', 'farm', 'project',
+  'power', 'energy', 'news',
+]);
+
+function getEnglishTokens(str: string): Set<string> {
+  return new Set(
+    str
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 1 && !EN_STOP_WORDS.has(w))
+  );
+}
+
+function areSimilarHeadlines(a: string, b: string): boolean {
+  const cjkA = isMostlyCJK(a);
+  const cjkB = isMostlyCJK(b);
+  if (cjkA !== cjkB) return false;
+
+  if (cjkA) {
+    const normA = normalizeText(a);
+    const normB = normalizeText(b);
+    if (!normA || !normB) return false;
+    if (normA === normB) return true;
+    if (
+      normA.length > 8 &&
+      normB.length > 8 &&
+      (normA.includes(normB) || normB.includes(normA))
+    ) {
+      return true;
+    }
+    const setA = getBigrams(a);
+    const setB = getBigrams(b);
+    if (setA.size === 0 || setB.size === 0) return false;
+    let inter = 0;
+    for (const bg of setA) {
+      if (setB.has(bg)) inter++;
+    }
+    return (2 * inter) / (setA.size + setB.size) >= 0.58;
+  } else {
+    const normA = normalizeText(a);
+    const normB = normalizeText(b);
+    if (normA === normB) return true;
+    const tokA = getEnglishTokens(a);
+    const tokB = getEnglishTokens(b);
+    if (tokA.size < 2 || tokB.size < 2) return false;
+    let inter = 0;
+    for (const t of tokA) {
+      if (tokB.has(t)) inter++;
+    }
+    const jaccard = inter / (tokA.size + tokB.size - inter);
+    return jaccard >= 0.45 && inter >= 2;
+  }
+}
+
+export const BLOCKED_PRC_SOURCES =
+  /大公文匯|香港商報|香港商报|文匯報|大公報|新華|人民網|環球網|央視|澎湃|觀察者|中評社|香港01|東方財富|新浪|搜狐|網易|騰訊|鷹眼觀察|經濟通|etnet|信報|星島|明報|財聯社|證券時報|每日經濟新聞|第一財經|界面新聞|智通財經|格隆匯/i;
+export const PRC_ONLY_TERMS =
+  /海上風電|中廣核|三峽集團|國家電投|華能|大唐|華電|國家能源集團|龍源電力|明陽智能|金風科技|遠景能源|東方電氣|運達股份|上海電氣|十四五|十五五|深圳|廣東|江蘇|陽江|揭陽|海南|遼寧|廣西|寧波|鹽城|如東|珠海|汕頭|湛江|青島|大連|渤海|東海風電/i;
+export const TW_STRONG_ENTITIES =
+  /海龍|Hai Long|渢妙|Fengmiao|海洋風電|Formosa|海能|允能|Yunneng|彰芳|西島|大彰化|Greater Changhua|中能|Zhong Neng|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|台電|Taipower|區塊開發|R3\.1|R3\.2|R3\.3|3-1|3-2|3-3|3-4|國產化|躉購|融保|台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科|世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy|台船|CSBC|森崴|Shinfox|永冠|Yeong Guan|東方風能|Dong Fang|上緯|Swancor|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|Northland|哥本哈根基礎建設|萊茵|台積電|TSMC|華城|亞力|大亞|華新|兆豐|中鋼|星能|歐商|賴建信/i;
+export const TW_GEO = /台灣|臺灣|Taiwan|中華民國/i;
+export const TW_PUBLISHER =
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|公視|Yahoo|LINE TODAY|鉅亨網|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|Rti|中央廣播|BigGo|聚財網|CMoney)/i;
+export const FOREIGN_GEO =
+  /中國|大陸|廣東|江蘇|浙江|福建|山東|陽江|揭陽|深圳|海南|遼寧|廣西|香港|澳門|美國|紐澤西|川普|新英格蘭|麻州|紐約|英國|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|越南|菲律賓|澳洲|印度|紐西蘭|United States|New Jersey|New England|Massachusetts|New York|Trump|Britain|North Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South Korea|Australia|Philippines|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
+
+function stripSourceSuffix(title: string): string {
+  const parts = title.trim().split(/\s+-\s+|\s*\|\s*/);
+  return parts.length > 1 ? parts[0].trim() : title.trim();
+}
+
+function scoreTaiwanRelevance(article: {
+  title: string;
+  source: string;
+  summary: string;
+}): number {
+  if (BLOCKED_PRC_SOURCES.test(article.source)) return -99;
+
+  const coreTitle = stripSourceSuffix(article.title);
+  const escapedSource = article.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cleanSum = article.summary
+    .replace(new RegExp(escapedSource + '$'), '')
+    .trim();
+  const coreText = `${coreTitle} ${cleanSum}`;
+
+  if (
+    PRC_ONLY_TERMS.test(coreText) &&
+    !TW_GEO.test(coreText) &&
+    !TW_STRONG_ENTITIES.test(coreText)
+  ) {
+    return -99;
+  }
+
+  let score = 0;
+  if (TW_STRONG_ENTITIES.test(coreText)) score += 3;
+  if (TW_GEO.test(coreText)) score += 2;
+  if (TW_PUBLISHER.test(article.source)) score += 2;
+
+  const hasTwInTitle =
+    TW_STRONG_ENTITIES.test(coreTitle) || TW_GEO.test(coreTitle);
+  if (FOREIGN_GEO.test(coreTitle) && !hasTwInTitle) {
+    score -= 4;
+  }
+
+  return score;
+}
+
+async function parseWithRetry(parser: Parser, url: string) {
+  try {
+    return await parser.parseURL(url);
+  } catch (err: any) {
+    // Retry once briefly in case of transient 429 or network hiccup
+    if (String(err?.message || '').includes('429')) {
+      await new Promise((r) => setTimeout(r, 600));
+      return await parser.parseURL(url);
+    }
+    throw err;
+  }
+}
+
+async function fetchArticles(
+  feedUrls: string[],
+  options: { filterTaiwanOnly?: boolean } = {}
+) {
+  const parser = new Parser({
+    timeout: 10000,
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    },
+  });
+
+  // Fetch in gentle batches to avoid Google News rate-limiting (HTTP 429)
+  const results: PromiseSettledResult<any>[] = [];
+  const batchSize = 4;
+  for (let i = 0; i < feedUrls.length; i += batchSize) {
+    const batch = feedUrls.slice(i, i + batchSize);
+    const batchResults = await Promise.allSettled(
+      batch.map((url) => parseWithRetry(parser, url))
+    );
+    results.push(...batchResults);
+    if (i + batchSize < feedUrls.length) {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+
+  const feeds: { feedUrl: string; data: any }[] = [];
+  let failedFeedCount = 0;
+
+  for (let i = 0; i < results.length; i++) {
+    const result = results[i];
+    if (result.status === 'fulfilled') {
+      feeds.push({ feedUrl: feedUrls[i], data: result.value });
+    } else {
+      failedFeedCount++;
+      console.warn(`[news-agent] Feed failed: ${feedUrls[i]}`);
+    }
+  }
+
+  const allArticles = feeds.flatMap(({ feedUrl, data: feed }) => {
+    const isDedicatedWindFeed = DEDICATED_WIND_FEED_URL.test(feedUrl);
+    const isKwiFeed = /koreawindintel\.com/i.test(feedUrl);
+
+    return (feed.items || []).map((item: any, index: number) => {
+      const title = item.title ?? 'Untitled';
+      const source = cleanSource(feed.title, title);
+      const rawCategories: string[] = Array.isArray(item.categories)
+        ? item.categories.map((c: any) =>
+            typeof c === 'string' ? c : String(c?._ || c?.$?.term || '')
+          ).filter(Boolean)
+        : [];
+      const isKwiWeekly =
+        isKwiFeed &&
+        (rawCategories.some((c) => /weekly/i.test(c)) || /^KWI Weekly:/i.test(title));
+      const summary = cleanSummary(
+        item.contentSnippet || item.content,
+        isKwiWeekly
+      );
+      const language = detectLanguage(title + ' ' + summary);
+      const topics = classifyArticleTopics(title, summary, rawCategories);
+
+      return {
+        id: item.guid ?? `${feed.title || 'source'}-${item.link || index}`,
+        title,
+        source,
+        summary,
+        link: item.link ?? '#',
+        pubDate: item.pubDate,
+        language,
+        topics,
+        isDedicatedWindFeed,
+      };
+    });
+  });
+
+  // Deduplicate exact URLs first
+  const uniqueArticlesMap = new Map<string, (typeof allArticles)[0]>();
+  for (const article of allArticles) {
+    if (article.link && article.link !== '#') {
+      const cleanLink = article.link.split('#')[0].split('?')[0].replace(/\/+$/, '');
+      if (!uniqueArticlesMap.has(cleanLink)) {
+        uniqueArticlesMap.set(cleanLink, article);
+      }
+    } else {
+      uniqueArticlesMap.set(article.id, article);
+    }
+  }
+
+  const uniqueArticles = Array.from(uniqueArticlesMap.values());
+  const now = Date.now();
+
+  // Filter within last 7 days + drop junk/sidebar noise + optional Taiwan relevance filter
+  const recentArticles = uniqueArticles.filter((article) => {
+    if (!article.pubDate) return false;
+    const published = new Date(article.pubDate).getTime();
+    if (isNaN(published)) return false;
+    if (now - published > SEVEN_DAYS_MS) return false;
+
+    const core = extractCoreHeadline(article.title);
+    if (JUNK_TITLES.test(core)) return false;
+
+    const fullText = `${article.title} ${article.summary}`;
+    if (
+      !article.isDedicatedWindFeed &&
+      !WIND_CORE_KEYWORDS.test(fullText) &&
+      !NON_WIND_ENERGY_KEYWORDS.test(fullText)
+    ) {
+      return false;
+    }
+
+    if (options.filterTaiwanOnly) {
+      return scoreTaiwanRelevance(article) >= 2;
+    }
+    return true;
+  });
+
+  // Sort descending by publication date first
+  recentArticles.sort((a, b) => {
+    if (!a.pubDate || !b.pubDate) return 0;
+    return new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime();
+  });
+
+  // Cluster overlapping stories from different sources (within 72h window)
+  const clusters: {
+    coreTitle: string;
+    primaryTime: number;
+    items: (typeof recentArticles)[0][];
+  }[] = [];
+
+  for (const art of recentArticles) {
+    const core = extractCoreHeadline(art.title);
+    const artTime = art.pubDate ? new Date(art.pubDate).getTime() : 0;
+    let matchedCluster: (typeof clusters)[0] | null = null;
+
+    for (const c of clusters) {
+      if (Math.abs(artTime - c.primaryTime) > 72 * 3600 * 1000) continue;
+      if (areSimilarHeadlines(core, c.coreTitle)) {
+        matchedCluster = c;
+        break;
+      }
+    }
+
+    if (!matchedCluster) {
+      clusters.push({ coreTitle: core, primaryTime: artTime, items: [art] });
+    } else {
+      matchedCluster.items.push(art);
+    }
+  }
+
+  // Pick the highest-priority primary source per cluster and attach overlapping sources
+  const deduplicatedArticles = clusters.map((cluster) => {
+    const sorted = [...cluster.items].sort((a, b) => {
+      const pDiff = getSourcePriority(b.source) - getSourcePriority(a.source);
+      if (pDiff !== 0) return pDiff;
+      const tA = a.pubDate ? new Date(a.pubDate).getTime() : 0;
+      const tB = b.pubDate ? new Date(b.pubDate).getTime() : 0;
+      return tB - tA;
+    });
+
+    const { isDedicatedWindFeed: _ignored, ...primary } = sorted[0];
+    const mergedTopics = Array.from(
+      new Set(sorted.flatMap((item) => item.topics))
+    ).slice(0, 3);
+
+    const relatedSources = sorted.slice(1).map((item) => ({
+      id: item.id,
+      title: item.title,
+      source: item.source,
+      link: item.link,
+      pubDate: item.pubDate,
+    }));
+
+    const features = extractArticleFeatures(
+      primary.title,
+      primary.summary,
+      primary.source,
+      mergedTopics
+    );
+    const sourcePriority = getSourcePriority(primary.source);
+
+    return relatedSources.length > 0
+      ? { ...primary, topics: mergedTopics, features, sourcePriority, relatedSources }
+      : { ...primary, topics: mergedTopics, features, sourcePriority };
+  });
+
+  // Re-sort final deduplicated list by publication date descending
+  deduplicatedArticles.sort((a, b) => {
+    if (!a.pubDate || !b.pubDate) return 0;
+    return new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime();
+  });
+
+  return {
+    articles: deduplicatedArticles,
+    failedFeedCount,
+    totalFeeds: feedUrls.length,
+  };
+}
+
+// API Routes
+app.get('/api/articles', async (req, res) => {
+  try {
+    const category = (req.query.category as string) || 'taiwan';
+    const forceRefresh = req.query.refresh === 'true';
+
+    let feedUrls: string[] = TAIWAN_FEEDS;
+    let categoryName = 'Taiwan Offshore Wind';
+
+    if (category === 'global') {
+      feedUrls = GLOBAL_FEEDS;
+      categoryName = 'Global Offshore Wind News';
+    } else if (category === 'all') {
+      feedUrls = ALL_FEEDS;
+      categoryName = 'All Offshore Wind Digest';
+    }
+
+    const cached = cache.get(category);
+    if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+      return res.json(cached.data);
+    }
+
+    const { articles, failedFeedCount, totalFeeds } = await fetchArticles(
+      feedUrls,
+      { filterTaiwanOnly: category === 'taiwan' }
+    );
+
+    const responseData = {
+      category,
+      categoryName,
+      articles,
+      failedFeedCount,
+      totalFeeds,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    cache.set(category, {
+      data: responseData,
+      timestamp: Date.now(),
+    });
+
+    res.json(responseData);
+  } catch (error: any) {
+    console.error('Error fetching articles:', error);
+    res.status(500).json({
+      error: 'Failed to fetch news articles',
+      message: error.message || 'Unknown error',
+    });
+  }
+});
+
+app.post('/api/translate-headlines', async (req, res) => {
+  try {
+    const { items } = req.body as {
+      items?: { id: string; title: string }[];
+    };
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        error: 'Request must include a non-empty items array.',
+      });
+    }
+
+    const sanitized = items
+      .filter(
+        (item) =>
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.title === 'string' &&
+          item.title.trim().length > 0
+      )
+      .slice(0, 60);
+
+    const translations: Record<string, string> = {};
+    const uncached: { id: string; title: string }[] = [];
+
+    for (const item of sanitized) {
+      const cached = translationCache.get(item.title);
+      if (cached) {
+        translations[item.id] = cached;
+      } else {
+        uncached.push(item);
+      }
+    }
+
+    if (uncached.length > 0) {
+      const ai = getGeminiClient();
+      const batchSize = 25;
+
+      for (let i = 0; i < uncached.length; i += batchSize) {
+        const batch = uncached.slice(i, i + batchSize);
+        const prompt = JSON.stringify(
+          batch.map((b, idx) => ({ index: idx, headline: b.title }))
+        );
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: `Translate each offshore wind & energy news headline into concise, natural English suitable for an industry news wire. Preserve company/project names accurately (e.g., 海龍 -> Hai Long, 渢妙 -> Fengmiao, 大彰化 -> Greater Changhua, 沃旭 -> Ørsted, 風睿 -> Synera, 世紀鋼/世紀風電 -> Century Iron & Steel / Century Wind Power, 森崴 -> Shinfox, 永冠 -> Yeong Guan, 東方風能 -> Dong Fang Offshore, 台船環海 -> CDWE, 台電 -> Taipower, 能源署 -> Energy Administration, 經濟部 -> MOEA, 區塊開發 -> Zonal Development, 國產化 -> localization, 聯貸 -> syndicated loan, 購售電/CPPA -> CPPA). Keep or strip the trailing media outlet tag cleanly, and return every item matching its exact index.\n\nInput:\n${prompt}`,
+          config: {
+            systemInstruction:
+              'You are a specialized Taiwan & APAC offshore wind news translator. Return accurate, concise English headlines matching the input item index.',
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  index: { type: Type.INTEGER },
+                  translatedTitle: { type: Type.STRING },
+                },
+                required: ['index', 'translatedTitle'],
+              },
+            },
+          },
+        });
+
+        const rawJson = (response.text ?? '[]').trim();
+        const parsed = JSON.parse(rawJson) as {
+          index: number;
+          translatedTitle: string;
+        }[];
+
+        for (const row of parsed) {
+          const item = batch[row.index];
+          if (item && row.translatedTitle) {
+            const cleaned = row.translatedTitle.trim();
+            translations[item.id] = cleaned;
+            if (translationCache.size >= MAX_TRANSLATION_CACHE) {
+              const firstKey = translationCache.keys().next().value;
+              if (firstKey) translationCache.delete(firstKey);
+            }
+            translationCache.set(item.title, cleaned);
+          }
+        }
+      }
+
+      if (Object.keys(translations).length === 0) {
+        throw new Error('Translation service returned no translated headlines.');
+      }
+    }
+
+    res.json({ translations });
+  } catch (error: any) {
+    console.error('Error translating headlines:', error);
+    const status = typeof error?.status === 'number' ? error.status : 500;
+    res.status(status).json({
+      error: error?.message || 'Failed to translate headlines.',
+    });
+  }
+});
+
+async function startServer() {
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (isProd) {
+    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+    });
+  } else {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(Number(PORT), '0.0.0.0', () => {
+    console.log(`News Agent server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();

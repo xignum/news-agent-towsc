@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Shared company training workspace holding the authorized company email domain and learned feature weights.",
+      "type": "object",
+      "properties": {
+        "allowedDomain": {
+          "type": "string",
+          "description": "Normalized lowercase company email domain (e.g. company.com) or empty string before admin setup.",
+          "minLength": 0,
+          "maxLength": 120,
+          "pattern": "^$|^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the bootstrapping administrator who created the workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weights": {
+          "type": "object",
+          "description": "Map of feature keys to learned weight objects ({ label, kind, weight }). Bounded to 300 keys."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last workspace update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the team member who last updated weights or settings.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "allowedDomain",
+        "ownerUid",
+        "weights",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "WorkspaceVote": {
+      "title": "WorkspaceVote",
+      "description": "Shared Like or Dislike vote for an RSS article scoped to the company workspace.",
+      "type": "object",
+      "properties": {
+        "articleId": {
+          "type": "string",
+          "description": "Canonical article identifier.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "vote": {
+          "type": "string",
+          "enum": [
+            "like",
+            "dislike"
+          ],
+          "description": "Shared vote decision for this article."
+        },
+        "workspaceDomain": {
+          "type": "string",
+          "description": "Normalized company domain matching parent workspace (or __admin_only__ prior to domain configuration).",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^(__admin_only__|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last vote update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the team member who last modified this vote.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "articleId",
+        "vote",
+        "workspaceDomain",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": {
+        "$ref": "#/entities/Workspace"
+      },
+      "description": "Shared company workspace holding allowedDomain and learned feature weights (document ID: shared)."
+    },
+    "/workspaces/{workspaceId}/votes/{voteId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceVote"
+      },
+      "description": "Shared Like/Dislike votes per article under the company workspace."
+    }
+  }
+}

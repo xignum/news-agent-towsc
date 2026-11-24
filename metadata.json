@@ -1,0 +1,6 @@
+{
+  "name": "GitHub Project Workspace",
+  "description": "Workspace for importing, developing, and running your GitHub repository projects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
