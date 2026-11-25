@@ -7,9 +7,11 @@ import { useSharedTraining } from './hooks/useSharedTraining';
 export default function App() {
   const [category, setCategory] = useState<FeedCategory>(() => {
     const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (hash === 'japan') return 'japan';
+    if (hash === 'korea') return 'korea';
     if (hash === 'global') return 'global';
     if (hash === 'all') return 'all';
-    // Default to 'taiwan' to match https://news-agent-khaki.vercel.app/taiwan
+    // Default to 'taiwan'
     return 'taiwan';
   });
 
@@ -69,6 +71,10 @@ export default function App() {
     switch (category) {
       case 'taiwan':
         return 'Taiwan Offshore Wind';
+      case 'japan':
+        return 'Japan Offshore Wind';
+      case 'korea':
+        return 'Korea Offshore Wind';
       case 'global':
         return 'Global Offshore Wind News';
       case 'all':

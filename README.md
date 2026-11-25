@@ -6,15 +6,18 @@ Bilingual (Traditional Chinese & English) RSS news aggregator focused on **Taiwa
 
 ## Features
 
-- **Three Curated Views:**
-  - **Taiwan Offshore Wind (`#/taiwan`):** 13 targeted feeds covering policy, Zonal Development, developers, local supply chain, green power/CPPA, ports/maritime, and major Taiwanese business & trade media, scored for Taiwan relevance.
-  - **Global (`#/global`):** Dedicated trade RSS (`OffshoreWIND.biz`, `Korea Wind Intelligence`) + global offshore wind farm news.
-  - **All (`#/all`):** Deduplicated union of all 15 feeds.
+- **Five Curated Views:**
+  - **Taiwan (`#/taiwan`):** 13 targeted feeds covering policy, Zonal Development, developers, local supply chain, green power/CPPA, ports/maritime, and major Taiwanese business & trade media, scored for Taiwan relevance.
+  - **Japan (`#/japan`):** 5 bilingual feeds covering METI rounds, Akita/Choshi/Ishikari/Goto projects, Japanese utilities/consortia, and international trade press.
+  - **Korea (`#/korea`):** 6 bilingual feeds combining `Korea Wind Intelligence`, `OffshoreWIND.biz`, MOTIE/tenders, and Korean industry press.
+  - **Global (`#/global`):** 7 feeds combining direct trade RSS (`OffshoreWIND.biz`, `Korea Wind Intelligence`, `Windpower Monthly`), broadened global offshore/floating wind queries, policy/auction searches (`CfD`, `BOEM`, `Crown Estate`), global OEMs (`Siemens Gamesa`, `Vestas`, `GE Vernova`, `Mingyang`), and trade press (`reNEWS`, `Recharge`, `4C Offshore`).
+  - **All (`#/all`):** Deduplicated union of all 28 feeds.
 - **Topic Tags & Filter Bar:**
   - `Wind Farm Update` · `Government & Policy` · `Tenders & Permitting` · `Supply Chain & Contracts` · `Finance & CPPA` · `Floating Wind` · `Grid & Storage` · `Non-Wind`
 - **Story Clustering:** Groups overlapping reports covering the same news event across outlets, keeping the highest-priority primary source visible with a `+N other sources` drawer.
-- **Per-Article Headline Translation:** On-demand `Translate` button on Traditional Chinese (`繁中`) cards to view English offshore-wind-domain translations alongside original headlines.
-- **Search, Language & Time Filters:** Filter by keyword (across titles, translations, summaries, topics, and clustered sources), language (`All` / `English` / `繁體中文`), and recency (`24h` / `3d` / `7d`).
+- **Per-Article Headline Translation:** On-demand `Translate` button on Traditional Chinese (`繁中`), Japanese (`日本語`), and Korean (`한국어`) cards to view English offshore-wind-domain translations alongside original headlines.
+- **Trainable Top Stories & Shared Company Memory:** Like/Dislike ranking synced across devices and teammates on your company email domain via Firebase Auth + Firestore (or local browser storage when signed out).
+- **Search, Language & Time Filters:** Filter by keyword (across titles, translations, summaries, topics, and clustered sources), language (`All` / `EN` / `繁中` / `日本語` / `한국어`), and recency (`24h` / `3d` / `7d`).
 
 ---
 

@@ -102,7 +102,7 @@ export default function ArticleList({
   onSignIn,
 }: ArticleListProps) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [langFilter, setLangFilter] = useState<'all' | 'en' | 'zh'>('all');
+  const [langFilter, setLangFilter] = useState<'all' | 'en' | 'zh' | 'ja' | 'ko'>('all');
   const [timeFilter, setTimeFilter] = useState<'7d' | '3d' | '24h'>('7d');
   const [topicFilter, setTopicFilter] = useState<TopicTag | 'all'>('all');
   const [sortMode, setSortMode] = useState<'top' | 'latest'>('top');
@@ -127,7 +127,7 @@ export default function ArticleList({
     setPrefsDomainInput(allowedDomain);
   }, [allowedDomain]);
 
-  // Reset topic filter if selected topic no longer has items after category switch
+  // Reset topic and language filters if selected value no longer has items after category switch
   useEffect(() => {
     if (
       topicFilter !== 'all' &&
@@ -135,7 +135,21 @@ export default function ArticleList({
     ) {
       setTopicFilter('all');
     }
-  }, [articles, topicFilter]);
+    if (
+      langFilter !== 'all' &&
+      !articles.some((a) => a.language === langFilter)
+    ) {
+      setLangFilter('all');
+    }
+  }, [articles, topicFilter, langFilter]);
+
+  const availableLanguages = useMemo(() => {
+    const langs = new Set<'en' | 'zh' | 'ja' | 'ko'>();
+    for (const art of articles) {
+      if (art.language) langs.add(art.language);
+    }
+    return langs;
+  }, [articles]);
 
   const toggleCluster = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
@@ -227,8 +241,7 @@ export default function ArticleList({
   const baseFilteredArticles = useMemo(() => {
     const now = Date.now();
     return articles.filter((item) => {
-      if (langFilter === 'en' && item.language !== 'en') return false;
-      if (langFilter === 'zh' && item.language !== 'zh') return false;
+      if (langFilter !== 'all' && item.language !== langFilter) return false;
 
       if (item.pubDate) {
         const itemTime = new Date(item.pubDate).getTime();
@@ -529,17 +542,45 @@ export default function ArticleList({
                 >
                   EN
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setLangFilter('zh')}
-                  className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
-                    langFilter === 'zh'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
-                  }`}
-                >
-                  繁中
-                </button>
+                {availableLanguages.has('zh') && (
+                  <button
+                    type="button"
+                    onClick={() => setLangFilter('zh')}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      langFilter === 'zh'
+                        ? 'bg-white text-gray-900 shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    繁中
+                  </button>
+                )}
+                {availableLanguages.has('ja') && (
+                  <button
+                    type="button"
+                    onClick={() => setLangFilter('ja')}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      langFilter === 'ja'
+                        ? 'bg-white text-gray-900 shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    日本語
+                  </button>
+                )}
+                {availableLanguages.has('ko') && (
+                  <button
+                    type="button"
+                    onClick={() => setLangFilter('ko')}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      langFilter === 'ko'
+                        ? 'bg-white text-gray-900 shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    한국어
+                  </button>
+                )}
               </div>
             </div>
 
@@ -822,8 +863,16 @@ export default function ArticleList({
       {/* Article List */}
       <div className="space-y-4">
         {visibleItems.map(({ article, vote, prefScore, topReasons }) => {
-          const isChinese = article.language === 'zh';
-          const cachedTranslation = isChinese
+          const isNonEnglish = Boolean(article.language && article.language !== 'en');
+          const langBadgeLabel =
+            article.language === 'zh'
+              ? '繁中'
+              : article.language === 'ja'
+                ? '日本語'
+                : article.language === 'ko'
+                  ? '한국어'
+                  : null;
+          const cachedTranslation = isNonEnglish
             ? translationsByTitle[article.title]
             : undefined;
           const isShowingTranslation =
@@ -862,9 +911,9 @@ export default function ArticleList({
 
               <div className="text-sm text-gray-500 mb-2 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-medium text-gray-700">{article.source}</span>
-                {isChinese && (
+                {langBadgeLabel && (
                   <span className="rounded bg-amber-50 px-1.5 py-0.2 text-[11px] font-medium text-amber-700 border border-amber-200">
-                    繁中
+                    {langBadgeLabel}
                   </span>
                 )}
                 {article.pubDate && (
@@ -911,7 +960,7 @@ export default function ArticleList({
                   >
                     <ThumbsDown className="w-3 h-3" />
                   </button>
-                  {isChinese && (
+                  {isNonEnglish && (
                     <button
                       type="button"
                       onClick={(e) => handleToggleTranslateArticle(e, article)}

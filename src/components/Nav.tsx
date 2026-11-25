@@ -28,7 +28,7 @@ export default function Nav({
 }: NavProps) {
   return (
     <nav className="max-w-2xl mx-auto px-6 pt-6 flex flex-wrap items-center justify-between gap-3 text-sm font-medium w-full">
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-4">
         <button
           onClick={() => onSelectCategory('all')}
           className={`hover:underline cursor-pointer transition-colors ${
@@ -51,7 +51,23 @@ export default function Nav({
             currentCategory === 'taiwan' ? 'font-bold text-gray-900 underline' : 'text-gray-600'
           }`}
         >
-          Taiwan Offshore Wind
+          Taiwan
+        </button>
+        <button
+          onClick={() => onSelectCategory('japan')}
+          className={`hover:underline cursor-pointer transition-colors ${
+            currentCategory === 'japan' ? 'font-bold text-gray-900 underline' : 'text-gray-600'
+          }`}
+        >
+          Japan
+        </button>
+        <button
+          onClick={() => onSelectCategory('korea')}
+          className={`hover:underline cursor-pointer transition-colors ${
+            currentCategory === 'korea' ? 'font-bold text-gray-900 underline' : 'text-gray-600'
+          }`}
+        >
+          Korea
         </button>
       </div>
 

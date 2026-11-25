@@ -40,14 +40,14 @@ export interface Article {
   summary: string;
   link: string;
   pubDate?: string;
-  language?: 'en' | 'zh';
+  language?: 'en' | 'zh' | 'ja' | 'ko';
   topics: TopicTag[];
   features?: ArticleFeature[];
   sourcePriority?: number;
   relatedSources?: RelatedSource[];
 }
 
-export type FeedCategory = 'taiwan' | 'global' | 'all';
+export type FeedCategory = 'taiwan' | 'japan' | 'korea' | 'global' | 'all';
 
 export interface ArticlesResponse {
   category: FeedCategory;

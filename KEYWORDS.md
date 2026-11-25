@@ -6,12 +6,16 @@ This document mirrors the exact RSS feeds, search queries, relevance scoring lis
 
 ## 1. RSS Feed Inputs
 
-### Global Offshore Wind (`GLOBAL_FEEDS` — 3 feeds)
+### Global Offshore Wind (`GLOBAL_FEEDS` — 7 feeds)
 | # | Type | Feed / Decoded Query | Notes |
 |---|------|----------------------|-------|
-| G1 | Direct Trade RSS | `https://www.offshorewind.biz/feed/` | Up to 50 recent industry items with native `<category>` tags |
+| G1 | Direct Trade RSS | `https://www.offshorewind.biz/feed/` | Up to 50 recent offshore wind items with native `<category>` tags |
 | G2 | Direct Trade RSS | `https://www.koreawindintel.com/rss/` | Up to 15 Korea offshore wind items (`Daily News` & `KWI Weekly`) |
-| G3 | Google News RSS (EN) | `"offshore wind farm" -onshore when:7d` | Broad English global offshore wind farm coverage (`hl=en-US&gl=US`) |
+| G3 | Direct Trade RSS | `https://www.windpowermonthly.com/rss/news` | Windpower Monthly news wire (pure onshore-only items filtered out) |
+| G4 | Google News RSS (EN) | `("offshore wind" OR "floating wind") -onshore when:7d` | Broad global offshore & floating wind coverage (`hl=en-US&gl=US`) |
+| G5 | Google News RSS (EN) | `("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d` | Global auctions, tenders, leases & permitting |
+| G6 | Google News RSS (EN) | `("offshore wind" OR "wind turbine") ("Siemens Gamesa" OR Vestas OR "GE Vernova" OR Mingyang OR Goldwind OR Orsted OR Equinor OR RWE OR Iberdrola OR Vattenfall) when:7d` | Global turbine OEMs & tier-1 offshore developers |
+| G7 | Google News RSS (EN) | `("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com) when:7d` | International trade press coverage (`reNEWS`, `Windpower Monthly`, `Recharge`, `4C Offshore`) |
 
 ### Taiwan Offshore Wind (`TAIWAN_FEEDS` — 13 feeds)
 | # | Locale | Scope | Exact Search Query (`when:7d`) |
@@ -30,27 +34,61 @@ This document mirrors the exact RSS feeds, search queries, relevance scoring lis
 | T10 | ZH-TW (`zh-TW`) | Major TW business & tech press | `(離岸風電 OR 離岸風場) (site:ctee.com.tw OR site:money.udn.com OR site:ltn.com.tw OR site:technews.tw) when:7d` |
 | T11 | ZH-TW (`zh-TW`) | CNA & trade/sustainability press | `(離岸風電 OR 離岸風場) (source:cna.com.tw OR site:reccessary.com OR site:energytrend.com.tw OR site:e-info.org.tw OR site:cw.com.tw OR site:bnext.com.tw OR site:businesstoday.com.tw) when:7d` |
 
-> **All Digest (`ALL_FEEDS`):** Deduplicated union of `GLOBAL_FEEDS` + `TAIWAN_FEEDS` (15 unique feeds total).
+### Japan Offshore Wind (`JAPAN_FEEDS` — 5 feeds)
+| # | Locale | Scope | Exact Search Query (`when:7d`) |
+|---|--------|-------|--------------------------------|
+| J0 | Direct Trade RSS | International coverage of Japan | `https://www.offshorewind.biz/feed/` *(filtered via Japan Relevance Scorer)* |
+| J1 | EN (`en-US`) | Broad Japan wind | `Japan ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d` |
+| J2 | EN (`en-US`) | Sites, METI & developers | `(Akita OR Noshiro OR Yurihonjo OR Choshi OR Ishikari OR Goto OR Murakami OR Saikai OR Oga OR Happo OR Enoshima OR METI OR JERA OR TEPCO OR Renova OR Marubeni OR Mitsubishi) "offshore wind" when:7d` |
+| J3 | JA (`ja`) | Core Japan offshore wind | `洋上風力発電 when:7d` |
+| J4 | JA (`ja`) | Floating, auctions, regions & majors | `(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d` |
+
+### Korea Offshore Wind (`KOREA_FEEDS` — 6 feeds)
+| # | Locale | Scope | Exact Search Query (`when:7d`) |
+|---|--------|-------|--------------------------------|
+| K0 | Direct Trade RSS | Dedicated Korea wire | `https://www.koreawindintel.com/rss/` |
+| K1 | Direct Trade RSS | International coverage of Korea | `https://www.offshorewind.biz/feed/` *(filtered via Korea Relevance Scorer)* |
+| K2 | EN (`en-US`) | Broad Korea wind | `("South Korea" OR Korea) ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d` |
+| K3 | EN (`en-US`) | Projects, OEMs & MOTIE | `(Sinan OR Shinan OR Anma OR Jeonnam OR Ulsan OR Boryeong OR Haeundae OR Bandibuli OR Firefly OR KEPCO OR Doosan OR Hanwha OR Equinor OR "CS Wind" OR MOTIE) ("offshore wind" OR wind) when:7d` |
+| K4 | KO (`ko`) | Core Korea offshore wind | `해상풍력 when:7d` |
+| K5 | KO (`ko`) | Floating, sites, OEMs & tenders | `(해상풍력 OR 부유식) (신안 OR 안마 OR 울산 OR 전남 OR 태안 OR 보령 OR 영광 OR 한전 OR 두산에너빌리티 OR 한화오션 OR SK에코플랜트 OR SK이터닉스 OR 씨에스윈드 OR 산업부 OR 입찰) when:7d` |
+
+> **All Digest (`ALL_FEEDS`):** Deduplicated union of `GLOBAL_FEEDS` + `TAIWAN_FEEDS` + `JAPAN_FEEDS` + `KOREA_FEEDS` (28 unique feeds total).
 
 ---
 
 ## 2. Energy & Wind Relevance Gate
 
-Non-dedicated feeds (Google News RSS) must match either `WIND_CORE_KEYWORDS` or `NON_WIND_ENERGY_KEYWORDS` in `title + summary` (case-insensitive):
+Non-dedicated feeds (Google News RSS & general trade wires) must match either `WIND_CORE_KEYWORDS` or `NON_WIND_ENERGY_KEYWORDS` in `title + summary` (case-insensitive); pure onshore-only articles (`onshore` without `offshore` or `floating`) are excluded:
 
 - **`WIND_CORE_KEYWORDS`:**
   - **Chinese:** `離岸風`, `離岸風場`, `風電場`, `風電`, `風場`, `風機`, `風力發電`, `風力`, `風能`, `浮動式`, `浮式風`, `水下基礎`, `海事工程`, `風機葉片`, `區塊開發`, `海龍`, `沃旭`, `風睿`, `渢妙`, `允能`, `中能`, `海盛`, `又德`, `海鼎`, `北陸能源`, `世紀鋼`, `世紀風電`, `世紀能源`, `永冠`, `森崴`, `東方風能`, `台船環海`, `興達海基`, `天力`, `金豐`
-  - **English:** `offshore wind`, `wind farm`, `wind power`, `wind energy`, `wind turbine`, `floating wind`, `hai long`, `fengmiao`, `yunneng`, `zhong neng`, `formosa 1–4`, `orsted`, `ørsted`, `synera`, `northland`, `rwe`, `iberdrola`, `corio`, `skyborn`, `monopile`, `jacket`, `wtiv`, `sov`, `ctv`, `cppa`, `substation`
+  - **Japanese:** `洋上風力`, `洋上風車`, `浮体式`, `着床式`, `風力発電`, `秋田沖`, `能代`, `由利本荘`, `銚子`, `石狩`, `五島`, `村上`, `胎内`, `レノバ`
+  - **Korean:** `해상풍력`, `부유식`, `풍력발전`, `풍력단지`, `풍력터빈`, `신안`, `안마`, `반딧불이`, `귀신고래`, `해울이`, `두산에너빌리티`, `씨에스윈드`, `세아윈드`
+  - **English:** `offshore wind`, `wind farm`, `wind power`, `wind energy`, `wind turbine`, `floating wind`, `hai long`, `fengmiao`, `yunneng`, `zhong neng`, `formosa 1–4`, `orsted`, `ørsted`, `synera`, `northland`, `rwe`, `iberdrola`, `corio`, `skyborn`, `jera`, `tepco`, `renova`, `marubeni`, `doosan`, `equinor`, `cs wind`, `siemens gamesa`, `vestas`, `ge vernova`, `mingyang`, `goldwind`, `vattenfall`, `boem`, `crown estate`, `monopile`, `jacket`, `wtiv`, `sov`, `ctv`, `cppa`, `substation`
 
 - **`NON_WIND_ENERGY_KEYWORDS` (isolated into the `Non-Wind` category):**
   - **Chinese:** `太陽能`, `太陽光電`, `光電`, `漁電共生`, `農電`, `水力發電`, `小水力`, `抽蓄`, `地熱`, `生質能`, `氫能`, `氨能`, `核電`, `核能`, `核四`, `核三`, `核二`
+  - **Japanese:** `太陽光発電`, `メガソーラー`, `ペロブスカイト`, `バイオマス`, `原発`, `原子力`
+  - **Korean:** `태양광`, `수력`, `양수`, `지열`, `바이오매스`, `수소`, `원전`, `원자력`
   - **English:** `solar`, `photovoltaic`, `pv`, `hydropower`, `hydroelectric`, `pumped hydro`, `geothermal`, `biomass`, `biogas`, `nuclear`, `green hydrogen`
 
 ---
 
-## 3. Taiwan Relevance & PRC/Foreign Filtering (`scoreTaiwanRelevance >= 2`)
+## 3. Per-Feed Regional Relevance Filtering
 
-Applied on the **Taiwan Offshore Wind** tab after stripping the publisher suffix (`" - Source Name"`) from the headline and summary:
+Regional scoring is **isolated per tab** so each regional feed suppresses unrelated foreign news while **Global** and **All** apply **no regional penalty or Taiwan boost**:
+
+| Tab / View | Scorer Applied | Threshold | Foreign Headline Penalty (`-4`) |
+|------------|----------------|-----------|---------------------------------|
+| **Taiwan** | `scoreTaiwanRelevance` | `>= 2` | Non-Taiwan regions (China, US, UK, Europe, Japan, Korea, etc.) |
+| **Japan** | `scoreJapanRelevance` | `>= 2` | Non-Japan regions (Taiwan, China, Korea, US, Europe, etc.) |
+| **Korea** | `scoreKoreaRelevance` | `>= 2` | Non-Korea regions (Taiwan, Japan, China, US, Europe, etc.) |
+| **Global** / **All** | *None* (`regionFilter = undefined`) | *All offshore/wind-core items pass* | **None (0)** — no region is penalized or boosted |
+
+### 3a. Taiwan Relevance & PRC Filtering (`scoreTaiwanRelevance >= 2`)
+
+Applied **only** on the **Taiwan Offshore Wind** tab after stripping the publisher suffix (`" - Source Name"`):
 
 - **Hard Block (`-99`):**
   - **`BLOCKED_PRC_SOURCES`:** `大公文匯`, `香港商報`, `香港商报`, `文匯報`, `大公報`, `新華`, `人民網`, `環球網`, `央視`, `澎湃`, `觀察者`, `中評社`, `香港01`, `東方財富`, `新浪`, `搜狐`, `網易`, `騰訊`, `鷹眼觀察`, `經濟通`, `etnet`, `信報`, `星島`, `明報`, `財聯社`, `證券時報`, `每日經濟新聞`, `第一財經`, `界面新聞`, `智通財經`, `格隆匯`
@@ -61,6 +99,31 @@ Applied on the **Taiwan Offshore Wind** tab after stripping the publisher suffix
   - **`TW_PUBLISHER` (`+2`):** `中央社`, `經濟日報`, `工商時報`, `自由時報`, `自由財經`, `TechNews`, `科技新報`, `Reccessary`, `太報`, `民報`, `TNL` / `The News Lens` / `關鍵評論網`, `Taipei Times`, `Focus Taiwan`, `Taiwan News`, `EnergyTrend`, `環境資訊中心`, `天下雜誌`, `今周刊`, `數位時代`, `風傳媒`, `公視`, `Yahoo`, `LINE TODAY`, `鉅亨網`, `中時新聞網`, `UDN`, `NOWnews`, `人間福報`, `商傳媒`, `壹蘋`, `MoneyDJ`, `中國時報`, `中時`, `Rti` / `中央廣播`, `BigGo`, `聚財網`, `CMoney`
 - **Foreign Headline Penalty (`-4` if `FOREIGN_GEO` appears in core headline without a Taiwan geo/entity in headline):**
   - `中國`, `大陸`, `廣東`, `江蘇`, `浙江`, `福建`, `山東`, `陽江`, `揭陽`, `深圳`, `海南`, `遼寧`, `廣西`, `香港`, `澳門`, `美國`, `紐澤西`, `川普`, `新英格蘭`, `麻州`, `紐約`, `英國`, `蘇格蘭`, `愛爾蘭`, `北海`, `波蘭`, `波羅的海`, `德國`, `荷蘭`, `丹麥`, `法國`, `挪威`, `比利時`, `歐洲`, `歐盟`, `日本`, `韓國`, `南韓`, `越南`, `菲律賓`, `澳洲`, `印度`, `紐西蘭` + English equivalents (`United States`, `New Jersey`, `New England`, `Massachusetts`, `New York`, `Trump`, `Britain`, `North Sea`, `Europe`, `Germany`, `Denmark`, `Ireland`, `Poland`, `Baltic`, `Norway`, `Belgium`, `Netherlands`, `France`, `South Korea`, `Australia`, `Philippines`, `Japan`, `Korea`, `Vietnam`, `China`, `Guangdong`, `Scotland`).
+
+### 3b. Japan Relevance Filtering (`scoreJapanRelevance >= 2`)
+
+Applied **only** on the **Japan Offshore Wind** tab:
+
+- **Hard Block (`-99`):** `BLOCKED_PRC_SOURCES`, and `PRC_ONLY_TERMS` when no Japan geo or entity is present.
+- **Positive Signals:**
+  - **`JP_STRONG_ENTITIES` (`+3`):** `秋田沖`, `能代`, `由利本荘`, `銚子`, `石狩`, `五島`, `村上`, `胎内`, `男鹿`, `潟上`, `八峰`, `江島`, `西海`, `檜山`, `松前`, `遊佐`, `いすみ`, `経産省`, `経済産業省`, `再エネ海域利用法`, `促進区域`, `有望区域`, `東京電力`, `東電`, `関西電力`, `東北電力`, `九州電力`, `電源開発`, `TEPCO`, `JERA`, `レノバ` / `Renova`, `三菱商事`, `丸紅`, `住友商事`, `ENEOS`, `グリーンパワーインベストメント`, `Akita`, `Noshiro`, `Yurihonjo`, `Choshi`, `Ishikari`, `Goto`, `Murakami`, `Tainai`, `Saikai`, `Oga`, `Happo`, `METI`, `J-POWER`
+  - **`JP_GEO` (`+2`):** `日本`, `秋田`, `北海道`, `長崎`, `千葉`, `新潟`, `青森`, `山形`, `福岡`, `佐賀`, `茨城`, `東京`, `Japan`, `Japanese`
+  - **`JP_PUBLISHER` (`+2`):** `日本経済新聞`, `日経`, `NHK`, `朝日新聞`, `読売新聞`, `毎日新聞`, `産経`, `時事通信`, `共同通信`, `電気新聞`, `環境ビジネス`, `SOLAR JOURNAL`, `MONOist`, `Nikkei`, `Japan Times`, `Kyodo`, `Yahoo!ニュース`, `秋田朝日放送`, `エネルギーフォーラム`
+- **Foreign Headline Penalty (`-4` if `FOREIGN_FOR_JP` appears in core headline without a Japan geo/entity in headline):**
+  - Penalizes headlines focused on Taiwan (`台湾`, `臺灣`, `Taiwan`), China, Korea, US, UK, Europe, Vietnam, Australia, Philippines.
+
+### 3c. Korea Relevance Filtering (`scoreKoreaRelevance >= 2`)
+
+Applied **only** on the **Korea Offshore Wind** tab:
+
+- **Hard Block (`-99`):** `BLOCKED_PRC_SOURCES`, and `PRC_ONLY_TERMS` when no Korea geo or entity is present.
+- **Direct Wire Override (`+5`):** `Korea Wind Intelligence`
+- **Positive Signals:**
+  - **`KR_STRONG_ENTITIES` (`+3`):** `신안`, `안마`, `울산`, `전남`, `태안`, `보령`, `영광`, `완도`, `여수`, `군산`, `인천`, `고창`, `부안`, `반딧불이`, `귀신고래`, `해울이`, `두산에너빌리티`, `한전`, `한국전력`, `한화오션`, `SK에코플랜트`, `SK이터닉스`, `씨에스윈드`, `세아윈드`, `에퀴노르`, `산업통상자원부`, `산업부`, `해상풍력 특별법`, `Sinan`, `Shinan`, `Anma`, `Jeonnam`, `Ulsan`, `Boryeong`, `Haeundae`, `Bandibuli`, `Firefly`, `Haewuli`, `KEPCO`, `Doosan`, `Hanwha Ocean`, `CS Wind`, `SeAH Wind`, `MOTIE`, `Korea Wind`
+  - **`KR_GEO` (`+2`):** `한국`, `대한민국`, `국내`, `Korea`, `South Korea`, `Korean`
+  - **`KR_PUBLISHER` (`+2`):** `Korea Wind Intelligence`, `Korea Herald`, `Korea Times`, `Yonhap`, `연합뉴스`, `한국경제`, `매일경제`, `조선일보`, `중앙일보`, `동아일보`, `전자신문`, `전기신문`, `투데이에너지`, `이투뉴스`, `에너지신문`, `비즈니스포스트`, `뉴시스`, `뉴스토마토`, `쿠키뉴스`
+- **Foreign Headline Penalty (`-4` if `FOREIGN_FOR_KR` appears in core headline without a Korea geo/entity in headline):**
+  - Penalizes headlines focused on Taiwan (`대만`, `台灣`, `臺灣`, `Taiwan`), Japan, China, US, UK, Europe, Vietnam, Australia, Philippines.
 
 ---
 

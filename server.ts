@@ -14,10 +14,19 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 3000;
 
-function googleNewsRss(query: string, locale: 'en' | 'zh-TW'): string {
+function googleNewsRss(
+  query: string,
+  locale: 'en' | 'zh-TW' | 'ja' | 'ko'
+): string {
   const encoded = encodeURIComponent(query);
   if (locale === 'en') {
     return `https://news.google.com/rss/search?q=${encoded}&hl=en-US&gl=US&ceid=US:en`;
+  }
+  if (locale === 'ja') {
+    return `https://news.google.com/rss/search?q=${encoded}&hl=ja&gl=JP&ceid=JP:ja`;
+  }
+  if (locale === 'ko') {
+    return `https://news.google.com/rss/search?q=${encoded}&hl=ko&gl=KR&ceid=KR:ko`;
   }
   return `https://news.google.com/rss/search?q=${encoded}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant`;
 }
@@ -25,7 +34,20 @@ function googleNewsRss(query: string, locale: 'en' | 'zh-TW'): string {
 export const GLOBAL_FEEDS = [
   'https://www.offshorewind.biz/feed/',
   'https://www.koreawindintel.com/rss/',
-  googleNewsRss('"offshore wind farm" -onshore when:7d', 'en'),
+  'https://www.windpowermonthly.com/rss/news',
+  googleNewsRss('("offshore wind" OR "floating wind") -onshore when:7d', 'en'),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "wind turbine") ("Siemens Gamesa" OR Vestas OR "GE Vernova" OR Mingyang OR Goldwind OR Orsted OR Equinor OR RWE OR Iberdrola OR Vattenfall) when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com) when:7d',
+    'en'
+  ),
 ];
 
 export const TAIWAN_FEEDS = [
@@ -90,7 +112,44 @@ export const TAIWAN_FEEDS = [
   ),
 ];
 
-export const ALL_FEEDS = Array.from(new Set([...GLOBAL_FEEDS, ...TAIWAN_FEEDS]));
+export const JAPAN_FEEDS = [
+  'https://www.offshorewind.biz/feed/',
+  googleNewsRss(
+    'Japan ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '(Akita OR Noshiro OR Yurihonjo OR Choshi OR Ishikari OR Goto OR Murakami OR Saikai OR Oga OR Happo OR Enoshima OR METI OR JERA OR TEPCO OR Renova OR Marubeni OR Mitsubishi) "offshore wind" when:7d',
+    'en'
+  ),
+  googleNewsRss('洋上風力発電 when:7d', 'ja'),
+  googleNewsRss(
+    '(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d',
+    'ja'
+  ),
+];
+
+export const KOREA_FEEDS = [
+  'https://www.koreawindintel.com/rss/',
+  'https://www.offshorewind.biz/feed/',
+  googleNewsRss(
+    '("South Korea" OR Korea) ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '(Sinan OR Shinan OR Anma OR Jeonnam OR Ulsan OR Boryeong OR Haeundae OR Bandibuli OR Firefly OR KEPCO OR Doosan OR Hanwha OR Equinor OR "CS Wind" OR MOTIE) ("offshore wind" OR wind) when:7d',
+    'en'
+  ),
+  googleNewsRss('해상풍력 when:7d', 'ko'),
+  googleNewsRss(
+    '(해상풍력 OR 부유식) (신안 OR 안마 OR 울산 OR 전남 OR 태안 OR 보령 OR 영광 OR 한전 OR 두산에너빌리티 OR 한화오션 OR SK에코플랜트 OR SK이터닉스 OR 씨에스윈드 OR 산업부 OR 입찰) when:7d',
+    'ko'
+  ),
+];
+
+export const ALL_FEEDS = Array.from(
+  new Set([...GLOBAL_FEEDS, ...TAIWAN_FEEDS, ...JAPAN_FEEDS, ...KOREA_FEEDS])
+);
 
 const DEDICATED_WIND_FEED_URL = /(?:offshorewind\.biz|koreawindintel\.com)/i;
 
@@ -158,10 +217,17 @@ function cleanSummary(raw: string | undefined, isMemberPaywallHint = false): str
   return clean;
 }
 
-function detectLanguage(text: string): 'en' | 'zh' {
-  // Check for Chinese characters range
-  const hasChinese = /[\u4e00-\u9fa5]/.test(text);
-  return hasChinese ? 'zh' : 'en';
+function detectLanguage(text: string): 'en' | 'zh' | 'ja' | 'ko' {
+  if (/[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(text)) {
+    return 'ko';
+  }
+  if (/[\u3040-\u309f\u30a0-\u30ff]/.test(text)) {
+    return 'ja';
+  }
+  if (/[\u4e00-\u9fa5]/.test(text)) {
+    return 'zh';
+  }
+  return 'en';
 }
 
 function cleanSource(rawSource: string | undefined, title: string): string {
@@ -177,13 +243,13 @@ function cleanSource(rawSource: string | undefined, title: string): string {
 }
 
 export const WIND_CORE_KEYWORDS =
-  /離岸風|離岸風場|風電場|風電|風場|風機|風力發電|風力|風能|浮動式|浮式風|水下基礎|海事工程|風機葉片|區塊開發|海龍|沃旭|風睿|渢妙|允能|中能|海盛|又德|海鼎|北陸能源|世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船環海|興達海基|天力|金豐|offshore wind|wind farm|wind power|wind energy|wind turbine|floating wind|hai long|fengmiao|yunneng|zhong neng|formosa\s*[1-4]|orsted|ørsted|synera|northland|rwe|iberdrola|corio|skyborn|monopile|jacket|wtiv|\bsov\b|\bctv\b|cppa|substation/i;
+  /離岸風|離岸風場|風電場|風電|風場|風機|風力發電|風力|風能|浮動式|浮式風|水下基礎|海事工程|風機葉片|區塊開發|海龍|沃旭|風睿|渢妙|允能|中能|海盛|又德|海鼎|北陸能源|世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船環海|興達海基|天力|金豐|洋上風力|洋上風車|浮体式|着床式|風力発電|秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|レノバ|해상풍력|부유식|풍력발전|풍력단지|풍력터빈|신안|안마|반딧불이|귀신고래|해울이|두산에너빌리티|씨에스윈드|세아윈드|offshore wind|wind farm|wind power|wind energy|wind turbine|floating wind|hai long|fengmiao|yunneng|zhong neng|formosa\s*[1-4]|orsted|ørsted|synera|northland|rwe|iberdrola|corio|skyborn|jera|tepco|renova|marubeni|doosan|equinor|cs wind|siemens gamesa|vestas|ge vernova|mingyang|goldwind|vattenfall|\bboem\b|crown estate|monopile|jacket|wtiv|\bsov\b|\bctv\b|cppa|substation/i;
 
 export const WIND_HEADLINE_STRONG =
-  /離岸風|風電|風場|風機|風力|浮動式|浮式|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|區塊開發|沃旭|風睿|世紀鋼|世紀風電|水下基礎|offshore wind|wind farm|wind turbine|floating wind|hai long|fengmiao|yunneng|orsted|ørsted|synera|anma|sinan|dogger bank|nordlicht/i;
+  /離岸風|風電|風場|風機|風力|浮動式|浮式|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|區塊開發|沃旭|風睿|世紀鋼|世紀風電|水下基礎|洋上風力|洋上風車|浮体式|着床式|風力発電|해상풍력|부유식|풍력발전|풍력단지|반딧불이|신안|안마|두산에너빌리티|씨에스윈드|offshore wind|wind farm|wind turbine|floating wind|hai long|fengmiao|yunneng|orsted|ørsted|synera|anma|sinan|shinan|bandibuli|akita|noshiro|choshi|ishikari|goto|dogger bank|nordlicht|siemens gamesa|vestas|ge vernova|mingyang/i;
 
 export const NON_WIND_ENERGY_KEYWORDS =
-  /太陽能|太陽光電|光電|漁電共生|農電|水力發電|小水力|抽蓄|地熱|生質能|氫能|氨能|核電|核能|核四|核三|核二|solar|photovoltaic|\bpv\b|hydropower|hydroelectric|pumped hydro|geothermal|biomass|biogas|nuclear|green hydrogen/i;
+  /太陽能|太陽光電|光電|漁電共生|農電|水力發電|小水力|抽蓄|地熱|生質能|氫能|氨能|核電|核能|核四|核三|核二|太陽光発電|メガソーラー|ペロブスカイト|バイオマス|原発|原子力|태양광|수력|양수|지열|바이오매스|수소|원전|원자력|solar|photovoltaic|\bpv\b|hydropower|hydroelectric|pumped hydro|geothermal|biomass|biogas|nuclear|green hydrogen/i;
 
 const JUNK_TITLES = /^(新聞|頭條新聞|即時頭條|財經資訊.*)$/;
 
@@ -226,9 +292,9 @@ function classifyArticleTopics(
     if (/substation|grid|storage|bess/.test(c)) addScore('Grid & Storage', 4);
   }
 
-  // 2. Bilingual ZH + EN industry keyword rules
+  // 2. Multilingual ZH + JA + KO + EN industry keyword rules
   if (
-    /浮動式|浮式風|浮動平台|浮式風機|示範風場|半潛式|張力腿|動態海纜|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|dynamic cable|mooring/i.test(
+    /浮動式|浮式風|浮動平台|浮式風機|示範風場|半潛式|張力腿|動態海纜|浮体式|浮体|부유식|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|dynamic cable|mooring/i.test(
       text
     )
   ) {
@@ -236,7 +302,7 @@ function classifyArticleTopics(
   }
 
   if (
-    /經濟部|能源署|產發署|行政院|環境部|交通部|航港局|海委會|海保署|漁業署|標準局|國發會|立法院|立院|政府|部長|次長|經濟部長|官員|政策|法規|條例|國產化|躉購|放寬|放行|補貼|能源轉型|賴建信|郭智輝|龔明鑫|government|gov't|ministry|minister|moea|motie|meti|doe|boem|crown estate|european commission|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local content|energy transition|president|mayor/i.test(
+    /經濟部|能源署|產發署|行政院|環境部|交通部|航港局|海委會|海保署|漁業署|標準局|國發會|立法院|立院|政府|部長|次長|經濟部長|官員|政策|法規|條例|國產化|躉購|放寬|放行|補貼|能源轉型|賴建信|郭智輝|龔明鑫|経産省|経済産業省|国交省|国土交通省|環境省|再エネ海域利用法|促進区域|有望区域|制度|補助金|政府|産業通商資源部|산업통상자원부|산업부|해수부|국회|특별법|정책|규제|국산화|government|gov't|ministry|minister|moea|motie|meti|mlit|doe|boem|crown estate|european commission|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local content|energy transition|president|mayor/i.test(
       text
     )
   ) {
@@ -244,7 +310,7 @@ function classifyArticleTopics(
   }
 
   if (
-    /區塊開發|R3\.[1234]|3-[1234]|選商|競標|招標|開標|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|海纜上岸|審查|許可|行政契約|申設|auction|tender|bid\b|bidding|bid review|cfd|permitting|permit|consent|consenting|planning|allocation|lease auction|site exclusivity/i.test(
+    /區塊開發|R3\.[1234]|3-[1234]|選商|競標|招標|開標|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|海纜上岸|審查|許可|行政契約|申設|公募|ラウンド|第[1234]弾|事業者選定|環境アセス|アセスメント|占有許可|입찰|경쟁입찰|공모|고정가격계약|환경영향평가|발전사업허가|공유수면|auction|tender|bid\b|bidding|bid review|cfd|permitting|permit|consent|consenting|planning|allocation|lease auction|site exclusivity|round\s*[1-4]/i.test(
       text
     )
   ) {
@@ -252,7 +318,7 @@ function classifyArticleTopics(
   }
 
   if (
-    /聯貸|融資|融保|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|CPPA|\bPPA\b|併購|入股|股權|外資投資|發債|綠色債|台積電|TSMC|finan|loan|acquire|acquisition|stake|equity|fund|cppa|offtake|revenue|earnings|bank|credit/i.test(
+    /聯貸|融資|融保|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|CPPA|\bPPA\b|併購|入股|股權|外資投資|發債|綠色債|台積電|TSMC|ファイナンス|プロジェクトファイナンス|融資|出資|買収|株式|撤退|採算|PF|프로젝트 파이낸싱|투자|지분|인수|금융|전력구매계약|REC|finan|loan|acquire|acquisition|stake|equity|fund|cppa|offtake|revenue|earnings|bank|credit/i.test(
       text
     )
   ) {
@@ -260,7 +326,7 @@ function classifyArticleTopics(
   }
 
   if (
-    /世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船|興達海基|上緯|華新|大亞|天力|金豐|東元|中興電|華城|亞力|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|葉片|風機|變壓器|海纜|海事工程|安裝船|佈纜船|工作船|維運船|台中港|台北港|興達港|高雄港|安平港|採購|合約|得標|訂單|供應鏈|foundation|turbine|vessel|cable|epc|contract|supply chain|manufacturer|shipyard|monopile|jacket|nacelle|blade|tower|geotechnical|subsea|\bwtiv\b|\bsov\b|\bctv\b|deme|siemens gamesa|vestas|doosan|hanwha|hyundai/i.test(
+    /世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船|興達海基|上緯|華新|大亞|天力|金豐|東元|中興電|華城|亞力|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|葉片|風機|變壓器|海纜|海事工程|安裝船|佈纜船|工作船|維運船|台中港|台北港|興達港|高雄港|安平港|採購|合約|得標|訂單|供應鏈|サプライチェーン|モノパイル|ジャケット|基礎|作業船|SEP船|敷設船|港湾|基地港|海底ケーブル|風車|ブレード|ナセル|受注|계약|수주|공급망|터빈|하부구조물|모노파일|재킷|해저케이블|설치선|전용항만|조선소|두산에너빌리티|한화오션|씨에스윈드|세아윈드|foundation|turbine|vessel|cable|epc|contract|supply chain|manufacturer|shipyard|monopile|jacket|nacelle|blade|tower|geotechnical|subsea|\bwtiv\b|\bsov\b|\bctv\b|deme|siemens gamesa|vestas|doosan|hanwha|hyundai|cs wind/i.test(
       text
     )
   ) {
@@ -268,7 +334,7 @@ function classifyArticleTopics(
   }
 
   if (
-    /併網|併聯點|電網|電網強韌|變電站|升降壓站|輸電|配電|饋線|儲能|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment/i.test(
+    /併網|併聯點|電網|電網強韌|變電站|升降壓站|輸電|配電|饋線|儲能|系統連系|送電網|送電線|連系線|変電所|蓄電池|電力網|계통|전력망|송전|변전소|에너지저장|ESS|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment/i.test(
       text
     )
   ) {
@@ -277,7 +343,7 @@ function classifyArticleTopics(
 
   if (
     !isPrimarilyNonWind &&
-    /商轉|完工|併聯|安裝|吊裝|運維|維運|開工|動工|風場|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|wind farm|installation|installed|commissioned|commissioning|full capacity|full throttle|operation|o&m|construction|milestone|remediation|anma|sinan|dogger bank|nordlicht/i.test(
+    /商轉|完工|併聯|安裝|吊裝|運維|維運|開工|動工|風場|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|運転開始|着工|建設|保守|点検|洋上風力発電所|준공|착공|상업운전|가동|단지|운영|유지보수|wind farm|installation|installed|commissioned|commissioning|full capacity|full throttle|operation|o&m|construction|milestone|remediation|anma|sinan|shinan|bandibuli|akita|noshiro|choshi|ishikari|goto|dogger bank|nordlicht/i.test(
       text
     )
   ) {
@@ -338,9 +404,41 @@ const ENTITY_FEATURE_PATTERNS: {
   { key: 'entity:cppa', label: 'CPPA / 購售電', pattern: /CPPA|\bPPA\b|購售電|綠電交易|企業購電/i },
   { key: 'entity:floating', label: 'Floating Wind / 浮動式', pattern: /浮動式|浮式風|floating\s+(?:offshore\s+)?wind/i },
   { key: 'entity:ports', label: 'Ports / 港口基建', pattern: /台中港|台北港|興達港|高雄港|安平港|馬公港/i },
-  { key: 'entity:solar_pv', label: 'Solar PV / 太陽能光電', pattern: /太陽能|太陽光電|光電|solar|photovoltaic/i },
-  { key: 'entity:nuclear', label: 'Nuclear / 核能', pattern: /核電|核能|nuclear/i },
-  { key: 'entity:hydro', label: 'Hydro / 水力', pattern: /水力|抽蓄|hydropower|hydroelectric/i },
+  { key: 'entity:solar_pv', label: 'Solar PV / 太陽能光電', pattern: /太陽能|太陽光電|光電|太陽光|メガソーラー|태양광|solar|photovoltaic/i },
+  { key: 'entity:nuclear', label: 'Nuclear / 核能', pattern: /核電|核能|原発|原子力|원전|nuclear/i },
+  { key: 'entity:hydro', label: 'Hydro / 水力', pattern: /水力|抽蓄|수력|양수|hydropower|hydroelectric/i },
+  // Japan entities & projects
+  { key: 'entity:tepco', label: 'TEPCO / 東京電力', pattern: /\bTEPCO\b|東京電力|東電/i },
+  { key: 'entity:renova', label: 'Renova / レノバ', pattern: /\bRenova\b|レノバ/i },
+  { key: 'entity:mitsubishi', label: 'Mitsubishi / 三菱商事', pattern: /Mitsubishi|三菱商事/i },
+  { key: 'entity:marubeni', label: 'Marubeni / 丸紅', pattern: /Marubeni|丸紅/i },
+  { key: 'entity:sumitomo', label: 'Sumitomo / 住友商事', pattern: /Sumitomo|住友商事/i },
+  { key: 'entity:eneos', label: 'ENEOS', pattern: /\bENEOS\b/i },
+  { key: 'entity:meti', label: 'METI / 経産省', pattern: /\bMETI\b|経産省|経済産業省/i },
+  { key: 'entity:akita', label: 'Akita / 秋田', pattern: /\bAkita\b|Noshiro|Yurihonjo|秋田|能代|由利本荘/i },
+  { key: 'entity:choshi', label: 'Choshi / 銚子', pattern: /\bChoshi\b|銚子/i },
+  { key: 'entity:ishikari', label: 'Ishikari / 石狩', pattern: /\bIshikari\b|石狩/i },
+  { key: 'entity:goto', label: 'Goto / 五島', pattern: /\bGoto\b|五島/i },
+  // Korea entities & projects
+  { key: 'entity:kepco', label: 'KEPCO / 한전', pattern: /\bKEPCO\b|한전|한국전력/i },
+  { key: 'entity:doosan', label: 'Doosan / 두산에너빌리티', pattern: /\bDoosan\b|두산에너빌리티/i },
+  { key: 'entity:hanwha_ocean', label: 'Hanwha Ocean / 한화오션', pattern: /Hanwha Ocean|한화오션/i },
+  { key: 'entity:sk_eco_eternix', label: 'SK / SK이터닉스·에코플랜트', pattern: /SK ecoplant|SK eternix|SK에코플랜트|SK이터닉스/i },
+  { key: 'entity:cs_wind', label: 'CS Wind / 씨에스윈드', pattern: /CS Wind|씨에스윈드/i },
+  { key: 'entity:seah_wind', label: 'SeAH Wind / 세아윈드', pattern: /SeAH Wind|세아윈드/i },
+  { key: 'entity:equinor', label: 'Equinor / 에퀴노르', pattern: /\bEquinor\b|에퀴노르/i },
+  { key: 'entity:motie', label: 'MOTIE / 산업부', pattern: /\bMOTIE\b|산업통상자원부|산업부/i },
+  { key: 'entity:sinan', label: 'Sinan / 신안', pattern: /\bSinan\b|\bShinan\b|신안/i },
+  { key: 'entity:anma', label: 'Anma / 안마', pattern: /\bAnma\b|안마/i },
+  { key: 'entity:ulsan', label: 'Ulsan / 울산', pattern: /\bUlsan\b|울산|반딧불이|Bandibuli|Firefly/i },
+  // Global OEMs, developers & authorities
+  { key: 'entity:siemens_gamesa', label: 'Siemens Gamesa', pattern: /Siemens Gamesa/i },
+  { key: 'entity:vestas', label: 'Vestas', pattern: /\bVestas\b/i },
+  { key: 'entity:ge_vernova', label: 'GE Vernova', pattern: /GE Vernova/i },
+  { key: 'entity:mingyang', label: 'Mingyang / 明陽', pattern: /Mingyang|Ming Yang|明陽/i },
+  { key: 'entity:vattenfall', label: 'Vattenfall', pattern: /Vattenfall/i },
+  { key: 'entity:boem', label: 'BOEM', pattern: /\bBOEM\b/i },
+  { key: 'entity:crown_estate', label: 'Crown Estate', pattern: /Crown Estate/i },
 ];
 
 function extractArticleFeatures(
@@ -373,9 +471,9 @@ function extractArticleFeatures(
 }
 
 const TIER_1_ORIGINALS =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|reNEWS|Recharge|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|reNEWS|Recharge|Windpower Monthly|4C Offshore|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스)/i;
 const AGGREGATORS =
-  /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam/i;
+  /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam|ライブドア|livedoor|naver|네이버/i;
 
 function getSourcePriority(source: string): number {
   if (AGGREGATORS.test(source)) return 1;
@@ -395,13 +493,19 @@ function extractCoreHeadline(title: string): string {
   return t
     .replace(/^【[^】]+】/, '')
     .replace(/^《[^》]+》/, '')
+    .replace(/^\[[^\]]+\]/, '')
     .replace(/^[^》]{1,6}》/, '')
     .trim();
 }
 
-function isMostlyCJK(text: string): boolean {
-  const cjk = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
-  return cjk >= 4;
+function getScriptGroup(text: string): 'zh' | 'ja' | 'ko' | 'en' {
+  const koCount = (text.match(/[\uac00-\ud7af]/g) || []).length;
+  if (koCount >= 3) return 'ko';
+  const jaCount = (text.match(/[\u3040-\u30ff]/g) || []).length;
+  if (jaCount >= 2) return 'ja';
+  const cjkCount = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
+  if (cjkCount >= 4) return 'zh';
+  return 'en';
 }
 
 function normalizeText(text: string): string {
@@ -419,7 +523,7 @@ function getBigrams(str: string): Set<string> {
 
 const EN_STOP_WORDS = new Set([
   'the', 'a', 'an', 'in', 'on', 'at', 'to', 'for', 'of', 'and', 'or', 'with',
-  'by', 'as', 'is', 'are', 'taiwan', 'offshore', 'wind', 'farm', 'project',
+  'by', 'as', 'is', 'are', 'taiwan', 'japan', 'korea', 'south', 'offshore', 'wind', 'farm', 'project',
   'power', 'energy', 'news',
 ]);
 
@@ -434,11 +538,11 @@ function getEnglishTokens(str: string): Set<string> {
 }
 
 function areSimilarHeadlines(a: string, b: string): boolean {
-  const cjkA = isMostlyCJK(a);
-  const cjkB = isMostlyCJK(b);
-  if (cjkA !== cjkB) return false;
+  const scriptA = getScriptGroup(a);
+  const scriptB = getScriptGroup(b);
+  if (scriptA !== scriptB) return false;
 
-  if (cjkA) {
+  if (scriptA !== 'en') {
     const normA = normalizeText(a);
     const normB = normalizeText(b);
     if (!normA || !normB) return false;
@@ -527,6 +631,97 @@ function scoreTaiwanRelevance(article: {
   return score;
 }
 
+export const JP_STRONG_ENTITIES =
+  /秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|男鹿|潟上|八峰|江島|西海|檜山|松前|遊佐|いすみ|経産省|経済産業省|再エネ海域利用法|促進区域|有望区域|東京電力|東電|関西電力|東北電力|九州電力|電源開発|\bTEPCO\b|\bJERA\b|レノバ|\bRenova\b|三菱商事|丸紅|住友商事|\bENEOS\b|グリーンパワーインベストメント|Akita|Noshiro|Yurihonjo|Choshi|Ishikari|Goto|Murakami|Tainai|Saikai|Oga|Happo|\bMETI\b|J-POWER/i;
+export const JP_GEO =
+  /日本|秋田|北海道|長崎|千葉|新潟|青森|山形|福岡|佐賀|茨城|東京|Japan|Japanese/i;
+export const JP_PUBLISHER =
+  /^(日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|産経|時事通信|共同通信|電気新聞|環境ビジネス|SOLAR JOURNAL|MONOist|Nikkei|Japan Times|Kyodo|Yahoo!ニュース|秋田朝日放送|エネルギーフォーラム)/i;
+const FOREIGN_FOR_JP =
+  /台湾|臺灣|Taiwan|中国|大陸|China|韓国|南韓|South Korea|Korea|米国|アメリカ|United States|Trump|英国|イギリス|Britain|スコットランド|ポーランド|ドイツ|デンマーク|ノルウェー|オランダ|フランス|ベルギー|欧州|North Sea|Europe|Germany|Denmark|Norway|Poland|Vietnam|ベトナム|Australia|オーストラリア|Philippines|フィリピン/i;
+
+function scoreJapanRelevance(article: {
+  title: string;
+  source: string;
+  summary: string;
+}): number {
+  if (BLOCKED_PRC_SOURCES.test(article.source)) return -99;
+
+  const coreTitle = stripSourceSuffix(article.title);
+  const escapedSource = article.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cleanSum = article.summary
+    .replace(new RegExp(escapedSource + '$'), '')
+    .trim();
+  const coreText = `${coreTitle} ${cleanSum}`;
+
+  if (
+    PRC_ONLY_TERMS.test(coreText) &&
+    !JP_GEO.test(coreText) &&
+    !JP_STRONG_ENTITIES.test(coreText)
+  ) {
+    return -99;
+  }
+
+  let score = 0;
+  if (JP_STRONG_ENTITIES.test(coreText)) score += 3;
+  if (JP_GEO.test(coreText)) score += 2;
+  if (JP_PUBLISHER.test(article.source)) score += 2;
+
+  const hasJpInTitle =
+    JP_STRONG_ENTITIES.test(coreTitle) || JP_GEO.test(coreTitle);
+  if (FOREIGN_FOR_JP.test(coreTitle) && !hasJpInTitle) {
+    score -= 4;
+  }
+
+  return score;
+}
+
+export const KR_STRONG_ENTITIES =
+  /신안|안마|울산|전남|태안|보령|영광|완도|여수|군산|인천|고창|부안|반딧불이|귀신고래|해울이|두산에너빌리티|한전|한국전력|한화오션|SK에코플랜트|SK이터닉스|씨에스윈드|세아윈드|에퀴노르|산업통상자원부|산업부|해상풍력 특별법|Sinan|Shinan|Anma|Jeonnam|Ulsan|Boryeong|Haeundae|Bandibuli|Firefly|Haewuli|\bKEPCO\b|\bDoosan\b|Hanwha Ocean|CS Wind|SeAH Wind|\bMOTIE\b|Korea Wind/i;
+export const KR_GEO =
+  /한국|대한민국|국내|Korea|South Korea|Korean/i;
+export const KR_PUBLISHER =
+  /^(Korea Wind Intelligence|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|조선일보|중앙일보|동아일보|전자신문|전기신문|투데이에너지|이투뉴스|에너지신문|비즈니스포스트|뉴시스|뉴스토마토|쿠키뉴스)/i;
+const FOREIGN_FOR_KR =
+  /대만|台灣|臺灣|Taiwan|일본|日本|Japan|중국|中國|大陸|China|미국|美國|United States|Trump|영국|英國|Britain|폴란드|독일|덴마크|노르웨이|네덜란드|프랑스|유럽|North Sea|Europe|Germany|Denmark|Norway|Vietnam|베트남|Australia|호주|Philippines/i;
+
+function scoreKoreaRelevance(article: {
+  title: string;
+  source: string;
+  summary: string;
+}): number {
+  if (BLOCKED_PRC_SOURCES.test(article.source)) return -99;
+  if (/Korea Wind Intelligence/i.test(article.source)) return 5;
+
+  const coreTitle = stripSourceSuffix(article.title);
+  const escapedSource = article.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cleanSum = article.summary
+    .replace(new RegExp(escapedSource + '$'), '')
+    .trim();
+  const coreText = `${coreTitle} ${cleanSum}`;
+
+  if (
+    PRC_ONLY_TERMS.test(coreText) &&
+    !KR_GEO.test(coreText) &&
+    !KR_STRONG_ENTITIES.test(coreText)
+  ) {
+    return -99;
+  }
+
+  let score = 0;
+  if (KR_STRONG_ENTITIES.test(coreText)) score += 3;
+  if (KR_GEO.test(coreText)) score += 2;
+  if (KR_PUBLISHER.test(article.source)) score += 2;
+
+  const hasKrInTitle =
+    KR_STRONG_ENTITIES.test(coreTitle) || KR_GEO.test(coreTitle);
+  if (FOREIGN_FOR_KR.test(coreTitle) && !hasKrInTitle) {
+    score -= 4;
+  }
+
+  return score;
+}
+
 async function parseWithRetry(parser: Parser, url: string) {
   try {
     return await parser.parseURL(url);
@@ -542,7 +737,7 @@ async function parseWithRetry(parser: Parser, url: string) {
 
 async function fetchArticles(
   feedUrls: string[],
-  options: { filterTaiwanOnly?: boolean } = {}
+  options: { regionFilter?: 'taiwan' | 'japan' | 'korea' } = {}
 ) {
   const parser = new Parser({
     timeout: 10000,
@@ -650,8 +845,19 @@ async function fetchArticles(
       return false;
     }
 
-    if (options.filterTaiwanOnly) {
+    // Keep mixed wind feeds (e.g. Windpower Monthly) focused on offshore/floating/OEM coverage rather than pure onshore
+    if (/\bonshore\b/i.test(fullText) && !/offshore|floating/i.test(fullText)) {
+      return false;
+    }
+
+    if (options.regionFilter === 'taiwan') {
       return scoreTaiwanRelevance(article) >= 2;
+    }
+    if (options.regionFilter === 'japan') {
+      return scoreJapanRelevance(article) >= 2;
+    }
+    if (options.regionFilter === 'korea') {
+      return scoreKoreaRelevance(article) >= 2;
     }
     return true;
   });
@@ -746,13 +952,24 @@ app.get('/api/articles', async (req, res) => {
 
     let feedUrls: string[] = TAIWAN_FEEDS;
     let categoryName = 'Taiwan Offshore Wind';
+    let regionFilter: 'taiwan' | 'japan' | 'korea' | undefined = 'taiwan';
 
-    if (category === 'global') {
+    if (category === 'japan') {
+      feedUrls = JAPAN_FEEDS;
+      categoryName = 'Japan Offshore Wind';
+      regionFilter = 'japan';
+    } else if (category === 'korea') {
+      feedUrls = KOREA_FEEDS;
+      categoryName = 'Korea Offshore Wind';
+      regionFilter = 'korea';
+    } else if (category === 'global') {
       feedUrls = GLOBAL_FEEDS;
       categoryName = 'Global Offshore Wind News';
+      regionFilter = undefined;
     } else if (category === 'all') {
       feedUrls = ALL_FEEDS;
       categoryName = 'All Offshore Wind Digest';
+      regionFilter = undefined;
     }
 
     const cached = cache.get(category);
@@ -762,7 +979,7 @@ app.get('/api/articles', async (req, res) => {
 
     const { articles, failedFeedCount, totalFeeds } = await fetchArticles(
       feedUrls,
-      { filterTaiwanOnly: category === 'taiwan' }
+      { regionFilter }
     );
 
     const responseData = {
@@ -835,10 +1052,10 @@ app.post('/api/translate-headlines', async (req, res) => {
 
         const response = await ai.models.generateContent({
           model: 'gemini-4-hydrogen',
-          contents: `Translate each offshore wind & energy news headline into concise, natural English suitable for an industry news wire. Preserve company/project names accurately (e.g., 海龍 -> Hai Long, 渢妙 -> Fengmiao, 大彰化 -> Greater Changhua, 沃旭 -> Ørsted, 風睿 -> Synera, 世紀鋼/世紀風電 -> Century Iron & Steel / Century Wind Power, 森崴 -> Shinfox, 永冠 -> Yeong Guan, 東方風能 -> Dong Fang Offshore, 台船環海 -> CDWE, 台電 -> Taipower, 能源署 -> Energy Administration, 經濟部 -> MOEA, 區塊開發 -> Zonal Development, 國產化 -> localization, 聯貸 -> syndicated loan, 購售電/CPPA -> CPPA). Keep or strip the trailing media outlet tag cleanly, and return every item matching its exact index.\n\nInput:\n${prompt}`,
+          contents: `Translate each offshore wind & energy news headline (Traditional Chinese, Japanese, or Korean) into concise, natural English suitable for an industry news wire. Preserve company/project names accurately (e.g., 海龍 -> Hai Long, 渢妙 -> Fengmiao, 大彰化 -> Greater Changhua, 沃旭 -> Ørsted, 風睿 -> Synera, 世紀鋼/世紀風電 -> Century Iron & Steel / Century Wind Power, 森崴 -> Shinfox, 永冠 -> Yeong Guan, 東方風能 -> Dong Fang Offshore, 台船環海 -> CDWE, 台電 -> Taipower, 能源署 -> Energy Administration, 經濟部 -> MOEA, 區塊開發 -> Zonal Development, 國產化 -> localization, 洋上風力 -> offshore wind, 浮体式 -> floating, 経産省 -> METI, 東京電力 -> TEPCO, レノバ -> Renova, 三菱商事 -> Mitsubishi Corp., 丸紅 -> Marubeni, 해상풍력 -> offshore wind, 부유식 -> floating, 산업부 -> MOTIE, 한전 -> KEPCO, 두산에너빌리티 -> Doosan Enerbility, 한화오션 -> Hanwha Ocean, 씨에스윈드 -> CS Wind, 세아윈드 -> SeAH Wind, 신안 -> Sinan, 반딧불이 -> Bandibuli). Keep or strip the trailing media outlet tag cleanly, and return every item matching its exact index.\n\nInput:\n${prompt}`,
           config: {
             systemInstruction:
-              'You are a specialized Taiwan & APAC offshore wind news translator. Return accurate, concise English headlines matching the input item index.',
+              'You are a specialized Taiwan, Japan, Korea & APAC offshore wind news translator. Return accurate, concise English headlines matching the input item index.',
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             responseMimeType: 'application/json',
             responseSchema: {

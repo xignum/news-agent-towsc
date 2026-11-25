@@ -385,7 +385,11 @@ export function useSharedTraining() {
     try {
       await signInWithGoogle();
     } catch (err: any) {
-      if (err?.code !== 'auth/popup-closed-by-user') {
+      if (err?.code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domain "${window.location.hostname}" must be added under Firebase Console → Authentication → Settings → Authorized domains before Google Sign-In works from this URL.`
+        );
+      } else if (err?.code !== 'auth/popup-closed-by-user') {
         setAuthError(err?.message || 'Google sign-in failed.');
       }
     } finally {
