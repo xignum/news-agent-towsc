@@ -35,6 +35,7 @@ export const GLOBAL_FEEDS = [
   'https://www.offshorewind.biz/feed/',
   'https://www.koreawindintel.com/rss/',
   'https://www.windpowermonthly.com/rss/news',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss('("offshore wind" OR "floating wind") -onshore when:7d', 'en'),
   googleNewsRss(
     '("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d',
@@ -51,8 +52,14 @@ export const GLOBAL_FEEDS = [
 ];
 
 export const TAIWAN_FEEDS = [
-  // 0. Direct industry trade feed (filtered through Taiwan relevance scorer)
+  // 0. Direct industry trade feeds (OffshoreWIND.biz + WindTAIWAN HTML feed adapter)
   'https://www.offshorewind.biz/feed/',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00000',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00001',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00002',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00004',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00005',
+  'https://windtaiwan.com/Article.aspx?cate=FreeLancerArticl',
   // 1. English: Broad Taiwan offshore wind, wind farms & wind power
   googleNewsRss(
     'Taiwan ("offshore wind" OR "wind farm" OR "wind power" OR "wind energy") when:7d',
@@ -114,6 +121,8 @@ export const TAIWAN_FEEDS = [
 
 export const JAPAN_FEEDS = [
   'https://www.offshorewind.biz/feed/',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00001',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss(
     'Japan ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d',
     'en'
@@ -132,6 +141,8 @@ export const JAPAN_FEEDS = [
 export const KOREA_FEEDS = [
   'https://www.koreawindintel.com/rss/',
   'https://www.offshorewind.biz/feed/',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00004',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss(
     '("South Korea" OR Korea) ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d',
     'en'
@@ -151,7 +162,7 @@ export const ALL_FEEDS = Array.from(
   new Set([...GLOBAL_FEEDS, ...TAIWAN_FEEDS, ...JAPAN_FEEDS, ...KOREA_FEEDS])
 );
 
-const DEDICATED_WIND_FEED_URL = /(?:offshorewind\.biz|koreawindintel\.com)/i;
+const DEDICATED_WIND_FEED_URL = /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com)/i;
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -192,21 +203,32 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/g, "'")
+    .replace(/&ldquo;|&rdquo;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&hellip;/g, '…')
+    .replace(/&mdash;/g, '—')
+    .replace(/&ndash;/g, '–')
+    .replace(/&aring;/g, 'å')
+    .replace(/&oslash;/g, 'ø')
+    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)));
+}
+
 function cleanSummary(raw: string | undefined, isMemberPaywallHint = false): string {
   if (!raw) {
     return isMemberPaywallHint
       ? 'Members-only briefing — open link to view on Korea Wind Intelligence.'
       : 'No summary available.';
   }
-  // Strip HTML tags and decode basic entities
-  const clean = raw
-    .replace(/<[^>]*>?/gm, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+  // Strip HTML tags and decode entities
+  const clean = decodeHtmlEntities(raw.replace(/<[^>]*>?/gm, ' '))
     .replace(/\s+/g, ' ')
     .trim();
   if (!clean) {
@@ -471,7 +493,7 @@ function extractArticleFeatures(
 }
 
 const TIER_1_ORIGINALS =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|reNEWS|Recharge|Windpower Monthly|4C Offshore|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|4C Offshore|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스)/i;
 const AGGREGATORS =
   /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam|ライブドア|livedoor|naver|네이버/i;
 
@@ -583,10 +605,10 @@ export const BLOCKED_PRC_SOURCES =
 export const PRC_ONLY_TERMS =
   /海上風電|中廣核|三峽集團|國家電投|華能|大唐|華電|國家能源集團|龍源電力|明陽智能|金風科技|遠景能源|東方電氣|運達股份|上海電氣|十四五|十五五|深圳|廣東|江蘇|陽江|揭陽|海南|遼寧|廣西|寧波|鹽城|如東|珠海|汕頭|湛江|青島|大連|渤海|東海風電/i;
 export const TW_STRONG_ENTITIES =
-  /海龍|Hai Long|渢妙|Fengmiao|海洋風電|Formosa|海能|允能|Yunneng|彰芳|西島|大彰化|Greater Changhua|中能|Zhong Neng|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|台電|Taipower|區塊開發|R3\.1|R3\.2|R3\.3|3-1|3-2|3-3|3-4|國產化|躉購|融保|台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科|世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy|台船|CSBC|森崴|Shinfox|永冠|Yeong Guan|東方風能|Dong Fang|上緯|Swancor|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|Northland|哥本哈根基礎建設|萊茵|台積電|TSMC|華城|亞力|大亞|華新|兆豐|中鋼|星能|歐商|賴建信/i;
+  /海龍|Hai Long|渢妙|Fengmiao|海洋風電|Formosa|海能|允能|Yunneng|彰芳|西島|大彰化|Greater Changhua|中能|Zhong Neng|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|台電|Taipower|區塊開發|R3\.1|R3\.2|R3\.3|3-1|3-2|3-3|3-4|國產化|躉購|融保|台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科|世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy|台船|CSBC|森崴|Shinfox|永冠|Yeong Guan|東方風能|Dong Fang|上緯|Swancor|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|Northland|哥本哈根基礎建設|萊茵|台積電|TSMC|華城|亞力|大亞|華新|兆豐|中鋼|星能|歐商|歐洲商會|\bECCT\b|賴建信/i;
 export const TW_GEO = /台灣|臺灣|Taiwan|中華民國/i;
 export const TW_PUBLISHER =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|公視|Yahoo|LINE TODAY|鉅亨網|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|Rti|中央廣播|BigGo|聚財網|CMoney)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|公視|Yahoo|LINE TODAY|鉅亨網|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|Rti|中央廣播|BigGo|聚財網|CMoney|WindTAIWAN)/i;
 export const FOREIGN_GEO =
   /中國|大陸|廣東|江蘇|浙江|福建|山東|陽江|揭陽|深圳|海南|遼寧|廣西|香港|澳門|美國|紐澤西|川普|新英格蘭|麻州|紐約|英國|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|越南|菲律賓|澳洲|印度|紐西蘭|United States|New Jersey|New England|Massachusetts|New York|Trump|Britain|North Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South Korea|Australia|Philippines|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
 
@@ -722,17 +744,174 @@ function scoreKoreaRelevance(article: {
   return score;
 }
 
-async function parseWithRetry(parser: Parser, url: string) {
-  try {
-    return await parser.parseURL(url);
-  } catch (err: any) {
-    // Retry once briefly in case of transient 429 or network hiccup
-    if (String(err?.message || '').includes('429')) {
-      await new Promise((r) => setTimeout(r, 600));
-      return await parser.parseURL(url);
-    }
-    throw err;
+const WIND_TAIWAN_HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7',
+};
+
+const windTaiwanTeaserCache = new Map<
+  string,
+  { snippet: string; section?: string; cachedAt: number }
+>();
+const WIND_TAIWAN_TEASER_TTL_MS = 30 * 60 * 1000;
+
+async function fetchWindTaiwanArticleTeaser(
+  articleUrl: string
+): Promise<{ snippet: string; section?: string }> {
+  const cached = windTaiwanTeaserCache.get(articleUrl);
+  if (cached && Date.now() - cached.cachedAt < WIND_TAIWAN_TEASER_TTL_MS) {
+    return { snippet: cached.snippet, section: cached.section };
   }
+  try {
+    const res = await fetch(articleUrl, {
+      headers: WIND_TAIWAN_HEADERS,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return { snippet: '' };
+    const html = await res.text();
+    const secMatch = html.match(/20\d{2}\.\d{2}\.\d{2}\s*-\s*([^\s<]+)/);
+    const section = secMatch?.[1]?.trim();
+
+    const editMatch = html.match(/<div class="edit">([\s\S]*?)<\/div>/i);
+    const editHtml = editMatch ? editMatch[1] : '';
+    const paras = [...editHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((m) => ({
+        isEm: /^\s*<(em|i)\b/i.test(m[1]),
+        text: decodeHtmlEntities(m[1].replace(/<[^>]+>/g, ' '))
+          .replace(/\s+/g, ' ')
+          .trim(),
+      }))
+      .filter((p) => p.text.length > 20 && !p.isEm && !/^圖片來源/.test(p.text));
+
+    const isMemberGated = /trigger-login="1"/i.test(html);
+    let snippet = paras[0]?.text || '';
+    if (snippet && isMemberGated) {
+      snippet = `${snippet}（WindTAIWAN 會員全文）`;
+    }
+
+    if (windTaiwanTeaserCache.size >= 300) {
+      const oldest = windTaiwanTeaserCache.keys().next().value;
+      if (oldest) windTaiwanTeaserCache.delete(oldest);
+    }
+    windTaiwanTeaserCache.set(articleUrl, {
+      snippet,
+      section,
+      cachedAt: Date.now(),
+    });
+    return { snippet, section };
+  } catch {
+    return { snippet: '' };
+  }
+}
+
+async function parseWindTaiwanFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} from WindTAIWAN`);
+  }
+  const html = await res.text();
+  const cardMatches = [
+    ...html.matchAll(
+      /<a href="(ArticleView\.aspx\?ID=(ART\d+))">[\s\S]*?<div class="date">(\d{8})<\/div>[\s\S]*?<div class="title">([\s\S]*?)<\/div>/g
+    ),
+  ];
+
+  const now = Date.now();
+  const parsedCards = cardMatches.map((m) => {
+    const relPath = m[1];
+    const artId = m[2];
+    const yyyymmdd = m[3];
+    const rawTitle = decodeHtmlEntities(m[4].replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const yyyy = yyyymmdd.slice(0, 4);
+    const mm = yyyymmdd.slice(4, 6);
+    const dd = yyyymmdd.slice(6, 8);
+    const twMs = Date.parse(`${yyyy}-${mm}-${dd}T09:00:00+08:00`);
+    const safeMs = isNaN(twMs) ? now : Math.min(now, twMs);
+
+    return {
+      id: `windtaiwan-${artId}`,
+      title: rawTitle,
+      link: `https://windtaiwan.com/${relPath}`,
+      pubDate: new Date(safeMs).toUTCString(),
+      publishedMs: safeMs,
+      isRecent: !isNaN(twMs) && now - safeMs <= SEVEN_DAYS_MS,
+    };
+  });
+
+  // Enrich only recent (<=7d) articles with their public lead summary & section tag
+  const recentCards = parsedCards.filter((c) => c.isRecent);
+  const teaserMap = new Map<string, { snippet: string; section?: string }>();
+  await Promise.all(
+    recentCards.map(async (c) => {
+      const teaser = await fetchWindTaiwanArticleTeaser(c.link);
+      teaserMap.set(c.link, teaser);
+    })
+  );
+
+  return {
+    title: 'WindTAIWAN',
+    items: parsedCards.map((c) => {
+      const teaser = teaserMap.get(c.link);
+      return {
+        guid: c.id,
+        title: c.title,
+        link: c.link,
+        pubDate: c.pubDate,
+        contentSnippet: teaser?.snippet || '',
+        categories: teaser?.section ? [teaser.section] : [],
+      };
+    }),
+  };
+}
+
+const feedCache = new Map<string, { data: any; timestamp: number }>();
+const inFlightFeeds = new Map<string, Promise<any>>();
+const FEED_CACHE_TTL_MS = 2 * 60 * 1000;
+
+async function parseWithRetry(parser: Parser, url: string) {
+  const cached = feedCache.get(url);
+  if (cached && Date.now() - cached.timestamp < FEED_CACHE_TTL_MS) {
+    return cached.data;
+  }
+  const existing = inFlightFeeds.get(url);
+  if (existing) {
+    return await existing;
+  }
+
+  const promise = (async () => {
+    try {
+      let data: any;
+      if (/^https:\/\/(?:www\.)?windtaiwan\.com\/Article\.aspx/i.test(url)) {
+        data = await parseWindTaiwanFeed(url);
+      } else {
+        try {
+          data = await parser.parseURL(url);
+        } catch (err: any) {
+          if (String(err?.message || '').includes('429')) {
+            await new Promise((r) => setTimeout(r, 1200));
+            data = await parser.parseURL(url);
+          } else {
+            throw err;
+          }
+        }
+      }
+      feedCache.set(url, { data, timestamp: Date.now() });
+      return data;
+    } finally {
+      inFlightFeeds.delete(url);
+    }
+  })();
+
+  inFlightFeeds.set(url, promise);
+  return await promise;
 }
 
 async function fetchArticles(
@@ -810,11 +989,34 @@ async function fetchArticles(
     });
   });
 
-  // Deduplicate exact URLs first
+  // Deduplicate exact URLs first (strip tracking query params, preserve article ID params like ?ID=ART02618)
+  const TRACKING_PARAMS = new Set([
+    'fbclid',
+    'gclid',
+    'oc',
+    'ref',
+    'mc_cid',
+    'mc_eid',
+  ]);
+  const normalizeArticleUrl = (rawUrl: string): string => {
+    try {
+      const u = new URL(rawUrl);
+      for (const key of Array.from(u.searchParams.keys())) {
+        if (TRACKING_PARAMS.has(key.toLowerCase()) || /^utm_/i.test(key)) {
+          u.searchParams.delete(key);
+        }
+      }
+      u.hash = '';
+      return u.toString().replace(/\/+$/, '');
+    } catch {
+      return rawUrl.split('#')[0].replace(/\/+$/, '');
+    }
+  };
+
   const uniqueArticlesMap = new Map<string, (typeof allArticles)[0]>();
   for (const article of allArticles) {
     if (article.link && article.link !== '#') {
-      const cleanLink = article.link.split('#')[0].split('?')[0].replace(/\/+$/, '');
+      const cleanLink = normalizeArticleUrl(article.link);
       if (!uniqueArticlesMap.has(cleanLink)) {
         uniqueArticlesMap.set(cleanLink, article);
       }
