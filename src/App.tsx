@@ -110,6 +110,10 @@ export default function App() {
           <p className="text-xs text-red-600 mb-4">⚠️ {shared.authError}</p>
         )}
 
+        {shared.syncError && (
+          <p className="text-xs text-red-600 mb-4">⚠️ {shared.syncError}</p>
+        )}
+
         {shared.workspaceStatus === 'unauthorized' && shared.user && (
           <div className="mb-5 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -202,6 +206,7 @@ export default function App() {
           <ArticleList
             articles={articles}
             training={shared.training}
+            pendingVoteIds={shared.pendingVoteIds}
             workspaceStatus={shared.workspaceStatus}
             allowedDomain={shared.allowedDomain}
             isBootstrapAdmin={shared.isBootstrapAdmin}

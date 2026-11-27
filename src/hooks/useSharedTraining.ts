@@ -67,6 +67,8 @@ export function clampWeight(val: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+const SAFE_VOTE_ID_REGEX = /^v_[0-9a-f]{8}_[0-9a-f]{8}$/;
+
 export function makeSafeVoteId(articleId: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x811c9dc5;
@@ -78,6 +80,12 @@ export function makeSafeVoteId(articleId: string): string {
     h2 = Math.imul(h2, 0x01000193);
   }
   return `v_${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
+}
+
+export function toVoteKey(articleIdOrKey: string): string {
+  return SAFE_VOTE_ID_REGEX.test(articleIdOrKey)
+    ? articleIdOrKey
+    : makeSafeVoteId(articleIdOrKey);
 }
 
 export function sanitizeWeights(
@@ -124,7 +132,9 @@ export function loadLocalTrainingState(): TrainingState {
     ) {
       const cleanVotes: Record<string, 'like' | 'dislike'> = {};
       for (const [k, v] of Object.entries(parsed.votes || {})) {
-        if (v === 'like' || v === 'dislike') cleanVotes[k] = v;
+        if (k && (v === 'like' || v === 'dislike')) {
+          cleanVotes[toVoteKey(k)] = v;
+        }
       }
       return {
         weights: sanitizeWeights(parsed.weights),
@@ -165,7 +175,14 @@ export function useSharedTraining() {
   const [localTraining, setLocalTraining] = useState<TrainingState>(loadLocalTrainingState);
   const [cloudWeights, setCloudWeights] = useState<Record<string, StoredWeightEntry>>({});
   const [cloudVotes, setCloudVotes] = useState<Record<string, 'like' | 'dislike'>>({});
+  const [pendingVoteIds, setPendingVoteIds] = useState<Set<string>>(() => new Set());
   const voteDocIdsRef = useRef<Set<string>>(new Set());
+  const pendingVoteIdsRef = useRef<Set<string>>(new Set());
+  const cloudWeightsRef = useRef<Record<string, StoredWeightEntry>>({});
+  const cloudVotesRef = useRef<Record<string, 'like' | 'dislike'>>({});
+
+  cloudWeightsRef.current = cloudWeights;
+  cloudVotesRef.current = cloudVotes;
 
   if (fatalError) {
     throw fatalError;
@@ -272,7 +289,7 @@ export function useSharedTraining() {
             if (localVoteEntries.length > 0) {
               const batch = writeBatch(db);
               for (const [articleId, vote] of localVoteEntries) {
-                const voteId = makeSafeVoteId(articleId);
+                const voteId = toVoteKey(articleId);
                 batch.set(doc(db, 'workspaces', 'shared', 'votes', voteId), {
                   articleId: articleId.slice(0, 200),
                   vote,
@@ -354,10 +371,14 @@ export function useSharedTraining() {
             typeof data.articleId === 'string' &&
             (data.vote === 'like' || data.vote === 'dislike')
           ) {
-            nextVotes[data.articleId] = data.vote;
+            const key = SAFE_VOTE_ID_REGEX.test(docSnap.id)
+              ? docSnap.id
+              : toVoteKey(data.articleId);
+            nextVotes[key] = data.vote;
           }
         });
         voteDocIdsRef.current = docIds;
+        cloudVotesRef.current = nextVotes;
         setCloudVotes(nextVotes);
       },
       (err) => {
@@ -411,25 +432,31 @@ export function useSharedTraining() {
 
   const castVote = useCallback(
     async (article: Article, targetVote: 'like' | 'dislike') => {
-      setSyncError(null);
-      const currentTraining =
-        workspaceStatus === 'connected'
-          ? { weights: cloudWeights, votes: cloudVotes }
-          : localTraining;
+      const voteId = toVoteKey(article.id);
+      if (pendingVoteIdsRef.current.has(voteId)) {
+        return;
+      }
 
-      const currentVote = currentTraining.votes[article.id];
-      const nextVotes = { ...currentTraining.votes };
-      const nextWeights = { ...currentTraining.weights };
+      setSyncError(null);
+      const isCloud = workspaceStatus === 'connected' && Boolean(user);
+      const prevWeights = isCloud ? cloudWeightsRef.current : localTraining.weights;
+      const prevVotes = isCloud ? cloudVotesRef.current : localTraining.votes;
+
+      // Support lookup by either canonical hash key or legacy raw key
+      const currentVote = prevVotes[voteId] ?? prevVotes[article.id];
+      const nextVotes = { ...prevVotes };
+      delete nextVotes[article.id];
+      const nextWeights = { ...prevWeights };
 
       let multiplier = 0;
       if (currentVote === targetVote) {
-        delete nextVotes[article.id];
+        delete nextVotes[voteId];
         multiplier = targetVote === 'like' ? -1 : 1;
       } else if (!currentVote) {
-        nextVotes[article.id] = targetVote;
+        nextVotes[voteId] = targetVote;
         multiplier = targetVote === 'like' ? 1 : -1;
       } else {
-        nextVotes[article.id] = targetVote;
+        nextVotes[voteId] = targetVote;
         multiplier = targetVote === 'like' ? 2 : -2;
       }
 
@@ -450,13 +477,20 @@ export function useSharedTraining() {
 
       const sanitizedWeights = sanitizeWeights(nextWeights);
 
-      if (workspaceStatus !== 'connected' || !user) {
+      if (!isCloud || !user) {
         setLocalTraining({ weights: sanitizedWeights, votes: nextVotes });
         return;
       }
 
+      // Lock this article while the Firestore batch is in flight and apply optimistic state
+      pendingVoteIdsRef.current.add(voteId);
+      setPendingVoteIds(new Set(pendingVoteIdsRef.current));
+      cloudWeightsRef.current = sanitizedWeights;
+      cloudVotesRef.current = nextVotes;
+      setCloudWeights(sanitizedWeights);
+      setCloudVotes(nextVotes);
+
       const wsRef = doc(db, 'workspaces', 'shared');
-      const voteId = makeSafeVoteId(article.id);
       const voteRef = doc(db, 'workspaces', 'shared', 'votes', voteId);
       const batch = writeBatch(db);
 
@@ -466,7 +500,7 @@ export function useSharedTraining() {
         updatedByUid: user.uid,
       });
 
-      const finalVote = nextVotes[article.id];
+      const finalVote = nextVotes[voteId];
       if (finalVote) {
         batch.set(voteRef, {
           articleId: article.id.slice(0, 200),
@@ -482,10 +516,27 @@ export function useSharedTraining() {
       try {
         await batch.commit();
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, 'workspaces/shared');
+        // Roll back optimistic state on write failure
+        cloudWeightsRef.current = prevWeights;
+        cloudVotesRef.current = prevVotes;
+        setCloudWeights(prevWeights);
+        setCloudVotes(prevVotes);
+        try {
+          handleFirestoreError(err, OperationType.WRITE, 'workspaces/shared');
+        } catch (formattedErr) {
+          const msg = formattedErr instanceof Error ? formattedErr.message : String(formattedErr);
+          if (msg.toLowerCase().includes('permission')) {
+            setFatalError(formattedErr instanceof Error ? formattedErr : new Error(msg));
+          } else {
+            setSyncError('Could not save vote to shared workspace. Please try again.');
+          }
+        }
+      } finally {
+        pendingVoteIdsRef.current.delete(voteId);
+        setPendingVoteIds(new Set(pendingVoteIdsRef.current));
       }
     },
-    [workspaceStatus, user, cloudWeights, cloudVotes, localTraining, effectiveVoteDomain]
+    [workspaceStatus, user, localTraining, effectiveVoteDomain]
   );
 
   const removeWeightKey = useCallback(
@@ -556,7 +607,7 @@ export function useSharedTraining() {
       const sanitizedWeights = sanitizeWeights(parsed.weights);
       const cleanVotes: Record<string, 'like' | 'dislike'> = {};
       for (const [k, v] of Object.entries(parsed.votes || {})) {
-        if (k && (v === 'like' || v === 'dislike')) cleanVotes[k] = v;
+        if (k && (v === 'like' || v === 'dislike')) cleanVotes[toVoteKey(k)] = v;
       }
 
       if (workspaceStatus !== 'connected' || !user) {
@@ -574,9 +625,9 @@ export function useSharedTraining() {
           updatedAt: serverTimestamp(),
           updatedByUid: user.uid,
         });
-        for (const [articleId, vote] of voteEntries.slice(0, 440)) {
-          firstBatch.set(doc(db, 'workspaces', 'shared', 'votes', makeSafeVoteId(articleId)), {
-            articleId: articleId.slice(0, 200),
+        for (const [articleKey, vote] of voteEntries.slice(0, 440)) {
+          firstBatch.set(doc(db, 'workspaces', 'shared', 'votes', toVoteKey(articleKey)), {
+            articleId: articleKey.slice(0, 200),
             vote,
             workspaceDomain: effectiveVoteDomain,
             updatedAt: serverTimestamp(),
@@ -588,9 +639,9 @@ export function useSharedTraining() {
         for (let i = 440; i < voteEntries.length; i += 450) {
           const chunk = voteEntries.slice(i, i + 450);
           const batch = writeBatch(db);
-          for (const [articleId, vote] of chunk) {
-            batch.set(doc(db, 'workspaces', 'shared', 'votes', makeSafeVoteId(articleId)), {
-              articleId: articleId.slice(0, 200),
+          for (const [articleKey, vote] of chunk) {
+            batch.set(doc(db, 'workspaces', 'shared', 'votes', toVoteKey(articleKey)), {
+              articleId: articleKey.slice(0, 200),
               vote,
               workspaceDomain: effectiveVoteDomain,
               updatedAt: serverTimestamp(),
@@ -664,6 +715,7 @@ export function useSharedTraining() {
     workspaceStatus,
     allowedDomain,
     training,
+    pendingVoteIds,
     handleSignIn,
     handleSignOut,
     castVote,

@@ -15,11 +15,13 @@ import {
   TrainingState,
   WorkspaceStatus,
   StoredWeightEntry,
+  toVoteKey,
 } from '../hooks/useSharedTraining';
 
 interface ArticleListProps {
   articles: Article[];
   training: TrainingState;
+  pendingVoteIds: Set<string>;
   workspaceStatus: WorkspaceStatus;
   allowedDomain: string;
   isBootstrapAdmin: boolean;
@@ -90,6 +92,7 @@ function formatDate(dateString?: string): string {
 export default function ArticleList({
   articles,
   training,
+  pendingVoteIds,
   workspaceStatus,
   allowedDomain,
   isBootstrapAdmin,
@@ -301,7 +304,8 @@ export default function ArticleList({
           );
 
     const enriched = list.map((article) => {
-      const vote = training.votes[article.id];
+      const voteKey = toVoteKey(article.id);
+      const vote = training.votes[voteKey] ?? training.votes[article.id];
       const pubTime = article.pubDate ? new Date(article.pubDate).getTime() : now;
       const ageHours = isNaN(pubTime) ? 48 : Math.max(0, (now - pubTime) / 3600000);
       const recencyScore = 6 * Math.exp(-ageHours / 36);
@@ -881,6 +885,7 @@ export default function ArticleList({
           const articleError = articleErrors[article.id];
           const relatedCount = article.relatedSources?.length ?? 0;
           const isExpanded = expandedClusterIds.has(article.id);
+          const isVotingThis = pendingVoteIds.has(toVoteKey(article.id));
 
           return (
             <div
@@ -938,9 +943,10 @@ export default function ArticleList({
                 <div className="ml-auto flex items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={isVotingThis}
                     onClick={(e) => handleVote(e, article, 'like')}
-                    title="Like (boost similar topics & entities)"
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                    title={vote === 'like' ? 'Remove Like' : 'Like (boost similar topics & entities)'}
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                       vote === 'like'
                         ? 'bg-emerald-600 text-white border-emerald-600'
                         : 'bg-white text-gray-500 border-gray-200 hover:text-emerald-700 hover:border-emerald-300'
@@ -950,9 +956,10 @@ export default function ArticleList({
                   </button>
                   <button
                     type="button"
+                    disabled={isVotingThis}
                     onClick={(e) => handleVote(e, article, 'dislike')}
-                    title="Dislike (lower similar topics & entities)"
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                    title={vote === 'dislike' ? 'Remove Dislike' : 'Dislike (lower similar topics & entities)'}
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                       vote === 'dislike'
                         ? 'bg-rose-600 text-white border-rose-600'
                         : 'bg-white text-gray-500 border-gray-200 hover:text-rose-700 hover:border-rose-300'
