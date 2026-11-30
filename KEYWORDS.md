@@ -6,23 +6,43 @@ This document mirrors the exact RSS feeds, search queries, relevance scoring lis
 
 ## 1. RSS Feed Inputs
 
-### Global Offshore Wind (`GLOBAL_FEEDS` — 8 feeds)
+### Global Offshore Wind (`GLOBAL_FEEDS` — 24 feeds)
 | # | Type | Feed / Decoded Query | Notes |
 |---|------|----------------------|-------|
 | G1 | Direct Trade RSS | `https://www.offshorewind.biz/feed/` | Up to 50 recent offshore wind items with native `<category>` tags |
 | G2 | Direct Trade RSS | `https://www.koreawindintel.com/rss/` | Up to 15 Korea offshore wind items (`Daily News` & `KWI Weekly`) |
-| G3 | Direct Trade RSS | `https://www.windpowermonthly.com/rss/news` | Windpower Monthly news wire (pure onshore-only items filtered out) |
-| G4 | Direct Trade HTML | `https://windtaiwan.com/Article.aspx?cate=ARC00005` | WindTAIWAN International Trends (`國際趨勢`, public lead teaser extracted) |
-| G5 | Google News RSS (EN) | `("offshore wind" OR "floating wind") -onshore when:7d` | Broad global offshore & floating wind coverage (`hl=en-US&gl=US`) |
-| G6 | Google News RSS (EN) | `("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d` | Global auctions, tenders, leases & permitting |
-| G7 | Google News RSS (EN) | `("offshore wind" OR "wind turbine") ("Siemens Gamesa" OR Vestas OR "GE Vernova" OR Mingyang OR Goldwind OR Orsted OR Equinor OR RWE OR Iberdrola OR Vattenfall) when:7d` | Global turbine OEMs & tier-1 offshore developers |
-| G8 | Google News RSS (EN) | `("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com) when:7d` | International trade press coverage (`reNEWS`, `Windpower Monthly`, `Recharge`, `4C Offshore` — bypasses Cloudflare blocks on direct RSS) |
+| G3 | Direct Trade RSS | `https://services.rechargenews.com/api/feed/rss` | Recharge global wind & clean energy news wire |
+| G4 | Direct Trade RSS | `https://www.windpowermonthly.com/rss/news` | Windpower Monthly news wire (pure onshore-only items filtered out) |
+| G5 | Direct Trade RSS | `https://feeds.feedburner.com/WindpowerEngineering` | Windpower Engineering & Development |
+| G6 | Direct Trade RSS | `https://cleantechnica.com/category/clean-power/wind-energy/feed/` | CleanTechnica Wind Energy section |
+| G7 | Direct Trade RSS | `https://www.gwec.net/gwec-news/rss.xml` | Global Wind Energy Council (GWEC) news wire |
+| G8 | Direct Trade RSS | `https://www.evwind.es/feed` | REVE (Wind Energy & Electric Vehicle Review) |
+| G9 | Direct Trade RSS | `https://w3.windfair.net/wind-energy/news.rss` | Windfair wind energy news wire |
+| G10 | Direct Trade RSS | `https://www.energy-storage.news/feed/` | Energy-Storage.News main feed *(replaces PDF `/tag/grid/feed` which returns HTTP `403`; filtered by `WIND_CORE_KEYWORDS`)* |
+| G11 | Direct Maritime RSS | `https://gcaptain.com/feed/` | gCaptain maritime & offshore vessel news *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G12 | Direct Maritime RSS | `https://splash247.com/feed/` | Splash247 maritime & offshore shipping news *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G13 | Direct Energy RSS | `https://www.canarymedia.com/rss/` | Canary Media US clean energy & grid coverage *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G14 | Direct Energy RSS | `https://heatmap.news/feeds/feed.rss` | Heatmap News *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G15 | Direct Energy RSS | `https://www.utilitydive.com/feeds/news/` | Utility Dive US power & offshore grid coverage *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G16 | Direct Energy RSS | `https://www.tdworld.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D` | T&D World grid & transmission wire *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G17 | Direct Energy RSS | `https://electrek.co/feed/` | Electrek *(filtered by `WIND_CORE_KEYWORDS`)* |
+| G18 | Direct Trade RSS | `https://windpowernl.com/feed/` | Windpowernl (European & Dutch wind power coverage) |
+| G19 | Direct Trade HTML | `https://windtaiwan.com/Article.aspx?cate=ARC00005` | WindTAIWAN International Trends (`國際趨勢`, public lead teaser extracted) |
+| G20 | Google News RSS (EN-US) | `("offshore wind" OR "floating wind") -onshore when:7d` | Broad US & global offshore/floating wind coverage (`hl=en-US&gl=US`, supersedes narrow `"offshore wind"`) |
+| G21 | Google News RSS (EN-GB) | `"offshore wind" Europe` | UK & European offshore wind coverage (`hl=en-GB&gl=GB`) |
+| G22 | Google News RSS (EN-US) | `("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d` | Global auctions, tenders, leases & permitting |
+| G23 | Google News RSS (EN-US) | `("offshore wind" OR "wind turbine") ("Siemens Gamesa" OR Vestas OR "GE Vernova" OR Mingyang OR Goldwind OR Orsted OR Equinor OR RWE OR Iberdrola OR Vattenfall) when:7d` | Global turbine OEMs & tier-1 offshore developers |
+| G24 | Google News RSS (EN-US) | `("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com OR site:offshore-energy.biz OR site:theguardian.com) when:7d` | Trade & UK press (`reNEWS`, `Windpower Monthly`, `Recharge`, `4C Offshore`, `Offshore Energy`, `The Guardian` — bypasses direct `403`/`429` blocks) |
 
-### Taiwan Offshore Wind (`TAIWAN_FEEDS` — 19 feeds)
-| # | Locale | Scope | Exact Search Query (`when:7d`) |
-|---|--------|-------|--------------------------------|
+### Taiwan Offshore Wind (`TAIWAN_FEEDS` — 23 feeds)
+| # | Locale | Scope | Exact Feed / Search Query |
+|---|--------|-------|----------------------------|
 | T0 | Direct Trade RSS | International coverage of Taiwan | `https://www.offshorewind.biz/feed/` *(filtered via Taiwan Relevance Scorer)* |
 | TW1–6 | Direct Trade HTML | WindTAIWAN (`最新消息`, `焦點話題`, `產業動態`, `政策解析`, `國際趨勢`, `專欄`) | `https://windtaiwan.com/Article.aspx?cate={ARC00000,ARC00001,ARC00002,ARC00004,ARC00005,FreeLancerArticl}` *(extracts public opening summary even on member-gated articles)* |
+| TW7 | Direct News RSS | TechNews 科技新報 | `https://cdn.technews.tw/feed/` *(filtered by wind/energy & Taiwan relevance)* |
+| TW8 | Direct News RSS | CNA Finance 中央社產經 | `https://feeds.feedburner.com/rsscna/finance` *(filtered by wind/energy & Taiwan relevance)* |
+| TW9 | Direct News RSS | CNA Technology 中央社科技 | `https://feeds.feedburner.com/rsscna/technology` *(filtered by wind/energy & Taiwan relevance)* |
+| TW10 | Direct News RSS | Taipei Times | `https://www.taipeitimes.com/xml/index.rss` *(filtered by wind/energy & Taiwan relevance)* |
 | T1 | EN (`en-US`) | Broad Taiwan wind | `Taiwan ("offshore wind" OR "wind farm" OR "wind power" OR "wind energy") when:7d` |
 | T2 | EN (`en-US`) | Major projects & developers | `("Hai Long" OR "Fengmiao" OR "Formosa 1" OR "Formosa 2" OR "Formosa 4" OR "Yunneng" OR "Zhong Neng" OR "Orsted" OR "Synera" OR "CIP" OR "Northland Power" OR "RWE" OR "EDF" OR "Iberdrola" OR "Skyborn" OR "Corio" OR "JERA") Taiwan (wind OR energy) when:7d` |
 | T3 | EN (`en-US`) | Taiwanese & regional outlets | `Taiwan ("floating wind" OR "wind turbine" OR "wind energy" OR "offshore wind") ("Focus Taiwan" OR "Taipei Times" OR Taipower OR MOEA OR Orsted OR Synera OR CIP OR Northland OR Yunneng OR Fengmiao) when:7d` |
@@ -36,34 +56,43 @@ This document mirrors the exact RSS feeds, search queries, relevance scoring lis
 | T10 | ZH-TW (`zh-TW`) | Major TW business & tech press | `(離岸風電 OR 離岸風場) (site:ctee.com.tw OR site:money.udn.com OR site:ltn.com.tw OR site:technews.tw) when:7d` |
 | T11 | ZH-TW (`zh-TW`) | CNA & trade/sustainability press | `(離岸風電 OR 離岸風場) (source:cna.com.tw OR site:reccessary.com OR site:energytrend.com.tw OR site:e-info.org.tw OR site:cw.com.tw OR site:bnext.com.tw OR site:businesstoday.com.tw) when:7d` |
 
-### Japan Offshore Wind (`JAPAN_FEEDS` — 7 feeds)
-| # | Locale | Scope | Exact Search Query (`when:7d`) |
-|---|--------|-------|--------------------------------|
+### Japan Offshore Wind (`JAPAN_FEEDS` — 8 feeds)
+| # | Locale | Scope | Exact Feed / Search Query |
+|---|--------|-------|----------------------------|
 | J0 | Direct Trade RSS | International coverage of Japan | `https://www.offshorewind.biz/feed/` *(filtered via Japan Relevance Scorer)* |
+| J1-SJ | Direct Energy RSS | Smart Japan (スマートジャパン) | `https://rss.itmedia.co.jp/rss/2.0/smartjapan.xml` *(filtered via Japan Relevance Scorer)* |
 | J-WT | Direct Trade HTML | WindTAIWAN Japan/APAC coverage | `https://windtaiwan.com/Article.aspx?cate={ARC00001,ARC00005}` *(filtered via Japan Relevance Scorer)* |
 | J1 | EN (`en-US`) | Broad Japan wind | `Japan ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d` |
 | J2 | EN (`en-US`) | Sites, METI & developers | `(Akita OR Noshiro OR Yurihonjo OR Choshi OR Ishikari OR Goto OR Murakami OR Saikai OR Oga OR Happo OR Enoshima OR METI OR JERA OR TEPCO OR Renova OR Marubeni OR Mitsubishi) "offshore wind" when:7d` |
-| J3 | JA (`ja`) | Core Japan offshore wind | `洋上風力発電 when:7d` |
+| J3 | JA (`ja`) | Core Japan offshore wind | `洋上風力` *(also enforces 7-day published window server-side)* |
 | J4 | JA (`ja`) | Floating, auctions, regions & majors | `(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d` |
 
-### Korea Offshore Wind (`KOREA_FEEDS` — 8 feeds)
-| # | Locale | Scope | Exact Search Query (`when:7d`) |
-|---|--------|-------|--------------------------------|
+### Korea Offshore Wind (`KOREA_FEEDS` — 12 feeds)
+| # | Locale | Scope | Exact Feed / Search Query |
+|---|--------|-------|----------------------------|
 | K0 | Direct Trade RSS | Dedicated Korea wire | `https://www.koreawindintel.com/rss/` |
 | K1 | Direct Trade RSS | International coverage of Korea | `https://www.offshorewind.biz/feed/` *(filtered via Korea Relevance Scorer)* |
+| K-ET | Direct Energy RSS | Electric Times 전기신문 | `https://www.electimes.com/rss/allArticle.xml` *(filtered via Korea Relevance Scorer)* |
+| K-EN | Direct Energy RSS | Energy News 에너지신문 | `https://www.energy-news.co.kr/rss/allArticle.xml` *(filtered via Korea Relevance Scorer)* |
+| K-TE | Direct Energy RSS | Today Energy 투데이에너지 | `https://www.todayenergy.kr/rss/allArticle.xml` *(filtered via Korea Relevance Scorer)* |
+| K-E2 | Direct Energy RSS | E2 News 이투뉴스 | `https://www.e2news.com/rss/allArticle.xml` *(filtered via Korea Relevance Scorer)* |
 | K-WT | Direct Trade HTML | WindTAIWAN Korea/APAC coverage | `https://windtaiwan.com/Article.aspx?cate={ARC00004,ARC00005}` *(filtered via Korea Relevance Scorer)* |
 | K2 | EN (`en-US`) | Broad Korea wind | `("South Korea" OR Korea) ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d` |
 | K3 | EN (`en-US`) | Projects, OEMs & MOTIE | `(Sinan OR Shinan OR Anma OR Jeonnam OR Ulsan OR Boryeong OR Haeundae OR Bandibuli OR Firefly OR KEPCO OR Doosan OR Hanwha OR Equinor OR "CS Wind" OR MOTIE) ("offshore wind" OR wind) when:7d` |
 | K4 | KO (`ko`) | Core Korea offshore wind | `해상풍력 when:7d` |
 | K5 | KO (`ko`) | Floating, sites, OEMs & tenders | `(해상풍력 OR 부유식) (신안 OR 안마 OR 울산 OR 전남 OR 태안 OR 보령 OR 영광 OR 한전 OR 두산에너빌리티 OR 한화오션 OR SK에코플랜트 OR SK이터닉스 OR 씨에스윈드 OR 산업부 OR 입찰) when:7d` |
 
-> **All Digest (`ALL_FEEDS`):** Deduplicated union of `GLOBAL_FEEDS` + `TAIWAN_FEEDS` + `JAPAN_FEEDS` + `KOREA_FEEDS` (33 unique feeds total).
+> **All Digest (`ALL_FEEDS`):** Deduplicated union of `GLOBAL_FEEDS` + `TAIWAN_FEEDS` + `JAPAN_FEEDS` + `KOREA_FEEDS` (**58 unique feeds total**).
 
 ---
 
 ## 2. Energy & Wind Relevance Gate
 
-Non-dedicated feeds (Google News RSS & general trade wires) must match either `WIND_CORE_KEYWORDS` or `NON_WIND_ENERGY_KEYWORDS` in `title + summary` (case-insensitive); pure onshore-only articles (`onshore` without `offshore` or `floating`) are excluded:
+- **Dedicated Wind Feeds (`DEDICATED_WIND_FEED_URL`):** `offshorewind.biz`, `koreawindintel.com`, `windtaiwan.com`, `windpowermonthly.com`, `WindpowerEngineering`, `cleantechnica.com/category/clean-power/wind-energy`, `gwec.net`, `evwind.es`, `windfair.net`, `windpowernl.com` pass directly (with pure-onshore exclusion still applied).
+- **Non-Dedicated Feeds (Google News & General Energy/Maritime Wires):**
+  - On **Global** and **All**, non-dedicated feeds (e.g., `Electrek`, `Canary Media`, `gCaptain`, `Energy-Storage.News`, `Utility Dive`, `Heatmap News`, `T&D World`) **must match `WIND_CORE_KEYWORDS`** so general solar/EV/grid articles do not dilute offshore wind coverage.
+  - On **Regional tabs** (`Taiwan`, `Japan`, `Korea`), non-dedicated feeds must match either `WIND_CORE_KEYWORDS` or `NON_WIND_ENERGY_KEYWORDS` (tagged under `Non-Wind`) before regional relevance scoring.
+- **Pure-Onshore Exclusion:** Articles matching `\bonshore\b` without `offshore` or `floating` are excluded across all feeds.
 
 - **`WIND_CORE_KEYWORDS`:**
   - **Chinese:** `離岸風`, `離岸風場`, `風電場`, `風電`, `風場`, `風機`, `風力發電`, `風力`, `風能`, `浮動式`, `浮式風`, `水下基礎`, `海事工程`, `風機葉片`, `區塊開發`, `海龍`, `沃旭`, `風睿`, `渢妙`, `允能`, `中能`, `海盛`, `又德`, `海鼎`, `北陸能源`, `世紀鋼`, `世紀風電`, `世紀能源`, `永冠`, `森崴`, `東方風能`, `台船環海`, `興達海基`, `天力`, `金豐`
@@ -71,7 +100,7 @@ Non-dedicated feeds (Google News RSS & general trade wires) must match either `W
   - **Korean:** `해상풍력`, `부유식`, `풍력발전`, `풍력단지`, `풍력터빈`, `신안`, `안마`, `반딧불이`, `귀신고래`, `해울이`, `두산에너빌리티`, `씨에스윈드`, `세아윈드`
   - **English:** `offshore wind`, `wind farm`, `wind power`, `wind energy`, `wind turbine`, `floating wind`, `hai long`, `fengmiao`, `yunneng`, `zhong neng`, `formosa 1–4`, `orsted`, `ørsted`, `synera`, `northland`, `rwe`, `iberdrola`, `corio`, `skyborn`, `jera`, `tepco`, `renova`, `marubeni`, `doosan`, `equinor`, `cs wind`, `siemens gamesa`, `vestas`, `ge vernova`, `mingyang`, `goldwind`, `vattenfall`, `boem`, `crown estate`, `monopile`, `jacket`, `wtiv`, `sov`, `ctv`, `cppa`, `substation`
 
-- **`NON_WIND_ENERGY_KEYWORDS` (isolated into the `Non-Wind` category):**
+- **`NON_WIND_ENERGY_KEYWORDS` (isolated into the `Non-Wind` category on regional tabs):**
   - **Chinese:** `太陽能`, `太陽光電`, `光電`, `漁電共生`, `農電`, `水力發電`, `小水力`, `抽蓄`, `地熱`, `生質能`, `氫能`, `氨能`, `核電`, `核能`, `核四`, `核三`, `核二`
   - **Japanese:** `太陽光発電`, `メガソーラー`, `ペロブスカイト`, `バイオマス`, `原発`, `原子力`
   - **Korean:** `태양광`, `수력`, `양수`, `지열`, `바이오매스`, `수소`, `원전`, `원자력`
@@ -112,7 +141,7 @@ Applied **only** on the **Japan Offshore Wind** tab:
 - **Positive Signals:**
   - **`JP_STRONG_ENTITIES` (`+3`):** `秋田沖`, `能代`, `由利本荘`, `銚子`, `石狩`, `五島`, `村上`, `胎内`, `男鹿`, `潟上`, `八峰`, `江島`, `西海`, `檜山`, `松前`, `遊佐`, `いすみ`, `経産省`, `経済産業省`, `再エネ海域利用法`, `促進区域`, `有望区域`, `東京電力`, `東電`, `関西電力`, `東北電力`, `九州電力`, `電源開発`, `TEPCO`, `JERA`, `レノバ` / `Renova`, `三菱商事`, `丸紅`, `住友商事`, `ENEOS`, `グリーンパワーインベストメント`, `Akita`, `Noshiro`, `Yurihonjo`, `Choshi`, `Ishikari`, `Goto`, `Murakami`, `Tainai`, `Saikai`, `Oga`, `Happo`, `METI`, `J-POWER`
   - **`JP_GEO` (`+2`):** `日本`, `秋田`, `北海道`, `長崎`, `千葉`, `新潟`, `青森`, `山形`, `福岡`, `佐賀`, `茨城`, `東京`, `Japan`, `Japanese`
-  - **`JP_PUBLISHER` (`+2`):** `日本経済新聞`, `日経`, `NHK`, `朝日新聞`, `読売新聞`, `毎日新聞`, `産経`, `時事通信`, `共同通信`, `電気新聞`, `環境ビジネス`, `SOLAR JOURNAL`, `MONOist`, `Nikkei`, `Japan Times`, `Kyodo`, `Yahoo!ニュース`, `秋田朝日放送`, `エネルギーフォーラム`
+  - **`JP_PUBLISHER` (`+2`):** `日本経済新聞`, `日経`, `NHK`, `朝日新聞`, `読売新聞`, `毎日新聞`, `産経`, `時事通信`, `共同通信`, `電気新聞`, `環境ビジネス`, `Smart Japan`, `スマートジャパン`, `SOLAR JOURNAL`, `MONOist`, `Nikkei`, `Japan Times`, `Kyodo`, `Yahoo!ニュース`, `秋田朝日放送`, `エネルギーフォーラム`
 - **Foreign Headline Penalty (`-4` if `FOREIGN_FOR_JP` appears in core headline without a Japan geo/entity in headline):**
   - Penalizes headlines focused on Taiwan (`台湾`, `臺灣`, `Taiwan`), China, Korea, US, UK, Europe, Vietnam, Australia, Philippines.
 

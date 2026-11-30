@@ -16,11 +16,14 @@ const PORT = process.env.PORT || 3000;
 
 function googleNewsRss(
   query: string,
-  locale: 'en' | 'zh-TW' | 'ja' | 'ko'
+  locale: 'en' | 'en-GB' | 'zh-TW' | 'ja' | 'ko'
 ): string {
   const encoded = encodeURIComponent(query);
   if (locale === 'en') {
     return `https://news.google.com/rss/search?q=${encoded}&hl=en-US&gl=US&ceid=US:en`;
+  }
+  if (locale === 'en-GB') {
+    return `https://news.google.com/rss/search?q=${encoded}&hl=en-GB&gl=GB&ceid=GB:en`;
   }
   if (locale === 'ja') {
     return `https://news.google.com/rss/search?q=${encoded}&hl=ja&gl=JP&ceid=JP:ja`;
@@ -32,11 +35,30 @@ function googleNewsRss(
 }
 
 export const GLOBAL_FEEDS = [
+  // Dedicated offshore/wind & maritime trade RSS
   'https://www.offshorewind.biz/feed/',
   'https://www.koreawindintel.com/rss/',
+  'https://services.rechargenews.com/api/feed/rss',
   'https://www.windpowermonthly.com/rss/news',
+  'https://feeds.feedburner.com/WindpowerEngineering',
+  'https://cleantechnica.com/category/clean-power/wind-energy/feed/',
+  'https://www.gwec.net/gwec-news/rss.xml',
+  'https://www.evwind.es/feed',
+  'https://w3.windfair.net/wind-energy/news.rss',
+  'https://www.energy-storage.news/feed/',
+  'https://gcaptain.com/feed/',
+  'https://splash247.com/feed/',
+  // US & Europe clean energy / grid / offshore wind RSS
+  'https://www.canarymedia.com/rss/',
+  'https://heatmap.news/feeds/feed.rss',
+  'https://www.utilitydive.com/feeds/news/',
+  'https://www.tdworld.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D',
+  'https://electrek.co/feed/',
+  'https://windpowernl.com/feed/',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
+  // Google News RSS (Global, Europe UK-edition, tenders, OEMs & Cloudflare/403-protected trade outlets)
   googleNewsRss('("offshore wind" OR "floating wind") -onshore when:7d', 'en'),
+  googleNewsRss('"offshore wind" Europe', 'en-GB'),
   googleNewsRss(
     '("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d',
     'en'
@@ -46,13 +68,13 @@ export const GLOBAL_FEEDS = [
     'en'
   ),
   googleNewsRss(
-    '("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com) when:7d',
+    '("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com OR site:offshore-energy.biz OR site:theguardian.com) when:7d',
     'en'
   ),
 ];
 
 export const TAIWAN_FEEDS = [
-  // 0. Direct industry trade feeds (OffshoreWIND.biz + WindTAIWAN HTML feed adapter)
+  // 0. Direct industry trade & Taiwanese news RSS/HTML feeds
   'https://www.offshorewind.biz/feed/',
   'https://windtaiwan.com/Article.aspx?cate=ARC00000',
   'https://windtaiwan.com/Article.aspx?cate=ARC00001',
@@ -60,6 +82,10 @@ export const TAIWAN_FEEDS = [
   'https://windtaiwan.com/Article.aspx?cate=ARC00004',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   'https://windtaiwan.com/Article.aspx?cate=FreeLancerArticl',
+  'https://cdn.technews.tw/feed/',
+  'https://feeds.feedburner.com/rsscna/finance',
+  'https://feeds.feedburner.com/rsscna/technology',
+  'https://www.taipeitimes.com/xml/index.rss',
   // 1. English: Broad Taiwan offshore wind, wind farms & wind power
   googleNewsRss(
     'Taiwan ("offshore wind" OR "wind farm" OR "wind power" OR "wind energy") when:7d',
@@ -121,6 +147,7 @@ export const TAIWAN_FEEDS = [
 
 export const JAPAN_FEEDS = [
   'https://www.offshorewind.biz/feed/',
+  'https://rss.itmedia.co.jp/rss/2.0/smartjapan.xml',
   'https://windtaiwan.com/Article.aspx?cate=ARC00001',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss(
@@ -131,7 +158,7 @@ export const JAPAN_FEEDS = [
     '(Akita OR Noshiro OR Yurihonjo OR Choshi OR Ishikari OR Goto OR Murakami OR Saikai OR Oga OR Happo OR Enoshima OR METI OR JERA OR TEPCO OR Renova OR Marubeni OR Mitsubishi) "offshore wind" when:7d',
     'en'
   ),
-  googleNewsRss('洋上風力発電 when:7d', 'ja'),
+  googleNewsRss('洋上風力', 'ja'),
   googleNewsRss(
     '(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d',
     'ja'
@@ -141,6 +168,10 @@ export const JAPAN_FEEDS = [
 export const KOREA_FEEDS = [
   'https://www.koreawindintel.com/rss/',
   'https://www.offshorewind.biz/feed/',
+  'https://www.electimes.com/rss/allArticle.xml',
+  'https://www.energy-news.co.kr/rss/allArticle.xml',
+  'https://www.todayenergy.kr/rss/allArticle.xml',
+  'https://www.e2news.com/rss/allArticle.xml',
   'https://windtaiwan.com/Article.aspx?cate=ARC00004',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss(
@@ -162,7 +193,8 @@ export const ALL_FEEDS = Array.from(
   new Set([...GLOBAL_FEEDS, ...TAIWAN_FEEDS, ...JAPAN_FEEDS, ...KOREA_FEEDS])
 );
 
-const DEDICATED_WIND_FEED_URL = /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com)/i;
+const DEDICATED_WIND_FEED_URL =
+  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windfair\.net|windpowernl\.com)/i;
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -252,16 +284,50 @@ function detectLanguage(text: string): 'en' | 'zh' | 'ja' | 'ko' {
   return 'en';
 }
 
-function cleanSource(rawSource: string | undefined, title: string): string {
+function normalizeFeedSourceName(rawSource: string, feedUrl?: string): string {
+  const s = rawSource.trim();
+  if (/Wind Power News & Analysis/i.test(s) || /windpowermonthly\.com/i.test(feedUrl || '')) {
+    return 'Windpower Monthly';
+  }
+  if (/Wind Energy Archives/i.test(s) || /cleantechnica\.com/i.test(feedUrl || '')) {
+    return 'CleanTechnica';
+  }
+  if ((s === 'News' && /gwec\.net/i.test(feedUrl || '')) || /gwec\.net/i.test(feedUrl || '')) {
+    return 'GWEC';
+  }
+  if (/REVE News of the wind/i.test(s) || /evwind\.es/i.test(feedUrl || '')) {
+    return 'REVE';
+  }
+  if (/Latest Wind Energy News/i.test(s) || /windfair\.net/i.test(feedUrl || '')) {
+    return 'Windfair';
+  }
+  if (/Windpower Engineering/i.test(s) || /WindpowerEngineering/i.test(feedUrl || '')) {
+    return 'Windpower Engineering';
+  }
+  if (/TD World/i.test(s) || /tdworld\.com/i.test(feedUrl || '')) {
+    return 'T&D World';
+  }
+  if (/Utility Dive/i.test(s)) return 'Utility Dive';
+  if (/TechNews/i.test(s)) return 'TechNews';
+  if (/中央社即時新聞/.test(s)) return '中央社';
+  if (/에너지신문/.test(s)) return '에너지신문';
+  if (/전기신문/.test(s)) return '전기신문';
+  if (/투데이에너지/.test(s)) return '투데이에너지';
+  if (/이투뉴스/.test(s)) return '이투뉴스';
+  if (/スマートジャパン/.test(s) || /smartjapan/i.test(feedUrl || '')) return 'Smart Japan';
+  return s;
+}
+
+function cleanSource(rawSource: string | undefined, title: string, feedUrl?: string): string {
   if (rawSource && !rawSource.includes('Google') && !rawSource.includes('http')) {
-    return rawSource;
+    return normalizeFeedSourceName(rawSource, feedUrl);
   }
   // Often Google news titles end with " - Source Name"
   const dashIndex = title.lastIndexOf(' - ');
   if (dashIndex !== -1 && dashIndex < title.length - 3) {
     return title.substring(dashIndex + 3).trim();
   }
-  return rawSource || 'Offshore Wind News';
+  return rawSource ? normalizeFeedSourceName(rawSource, feedUrl) : 'Offshore Wind News';
 }
 
 export const WIND_CORE_KEYWORDS =
@@ -493,7 +559,7 @@ function extractArticleFeatures(
 }
 
 const TIER_1_ORIGINALS =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|4C Offshore|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|4C Offshore|GWEC|REVE|Windfair|Windpower Engineering|Windpowernl|CleanTechnica|gCaptain|Splash247|Canary Media|Heatmap News|Utility Dive|T&D World|Energy-Storage\.News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스|에너지신문)/i;
 const AGGREGATORS =
   /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam|ライブドア|livedoor|naver|네이버/i;
 
@@ -658,7 +724,7 @@ export const JP_STRONG_ENTITIES =
 export const JP_GEO =
   /日本|秋田|北海道|長崎|千葉|新潟|青森|山形|福岡|佐賀|茨城|東京|Japan|Japanese/i;
 export const JP_PUBLISHER =
-  /^(日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|産経|時事通信|共同通信|電気新聞|環境ビジネス|SOLAR JOURNAL|MONOist|Nikkei|Japan Times|Kyodo|Yahoo!ニュース|秋田朝日放送|エネルギーフォーラム)/i;
+  /^(日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|産経|時事通信|共同通信|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|SOLAR JOURNAL|MONOist|Nikkei|Japan Times|Kyodo|Yahoo!ニュース|秋田朝日放送|エネルギーフォーラム)/i;
 const FOREIGN_FOR_JP =
   /台湾|臺灣|Taiwan|中国|大陸|China|韓国|南韓|South Korea|Korea|米国|アメリカ|United States|Trump|英国|イギリス|Britain|スコットランド|ポーランド|ドイツ|デンマーク|ノルウェー|オランダ|フランス|ベルギー|欧州|North Sea|Europe|Germany|Denmark|Norway|Poland|Vietnam|ベトナム|Australia|オーストラリア|Philippines|フィリピン/i;
 
@@ -959,7 +1025,7 @@ async function fetchArticles(
 
     return (feed.items || []).map((item: any, index: number) => {
       const title = item.title ?? 'Untitled';
-      const source = cleanSource(feed.title, title);
+      const source = cleanSource(feed.title, title, feedUrl);
       const rawCategories: string[] = Array.isArray(item.categories)
         ? item.categories.map((c: any) =>
             typeof c === 'string' ? c : String(c?._ || c?.$?.term || '')
@@ -1039,10 +1105,12 @@ async function fetchArticles(
     if (JUNK_TITLES.test(core)) return false;
 
     const fullText = `${article.title} ${article.summary}`;
+    const hasWindCore = WIND_CORE_KEYWORDS.test(fullText);
+    const hasNonWindEnergy = NON_WIND_ENERGY_KEYWORDS.test(fullText);
     if (
       !article.isDedicatedWindFeed &&
-      !WIND_CORE_KEYWORDS.test(fullText) &&
-      !NON_WIND_ENERGY_KEYWORDS.test(fullText)
+      !hasWindCore &&
+      (!options.regionFilter || !hasNonWindEnergy)
     ) {
       return false;
     }

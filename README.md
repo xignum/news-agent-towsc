@@ -7,11 +7,11 @@ Bilingual (Traditional Chinese & English) RSS news aggregator focused on **Taiwa
 ## Features
 
 - **Five Curated Views:**
-  - **Taiwan (`#/taiwan`):** 13 targeted feeds covering policy, Zonal Development, developers, local supply chain, green power/CPPA, ports/maritime, and major Taiwanese business & trade media, scored for Taiwan relevance.
-  - **Japan (`#/japan`):** 5 bilingual feeds covering METI rounds, Akita/Choshi/Ishikari/Goto projects, Japanese utilities/consortia, and international trade press.
-  - **Korea (`#/korea`):** 6 bilingual feeds combining `Korea Wind Intelligence`, `OffshoreWIND.biz`, MOTIE/tenders, and Korean industry press.
-  - **Global (`#/global`):** 7 feeds combining direct trade RSS (`OffshoreWIND.biz`, `Korea Wind Intelligence`, `Windpower Monthly`), broadened global offshore/floating wind queries, policy/auction searches (`CfD`, `BOEM`, `Crown Estate`), global OEMs (`Siemens Gamesa`, `Vestas`, `GE Vernova`, `Mingyang`), and trade press (`reNEWS`, `Recharge`, `4C Offshore`).
-  - **All (`#/all`):** Deduplicated union of all 28 feeds.
+  - **Taiwan (`#/taiwan`):** 23 targeted feeds combining `OffshoreWIND.biz`, `WindTAIWAN` (6 sections), `TechNews`, `CNA Finance/Technology`, `Taipei Times`, and bilingual Google News queries covering policy, Zonal Development, developers, supply chain, CPPA, ports/maritime, and business media.
+  - **Japan (`#/japan`):** 8 bilingual feeds combining `OffshoreWIND.biz`, `Smart Japan`, `WindTAIWAN`, and EN/JA queries covering METI rounds, Akita/Choshi/Ishikari/Goto projects, and Japanese utilities/consortia.
+  - **Korea (`#/korea`):** 12 bilingual feeds combining `Korea Wind Intelligence`, `OffshoreWIND.biz`, `Electric Times (전기신문)`, `Energy News (에너지신문)`, `Today Energy (투데이에너지)`, `E2 News (이투뉴스)`, `WindTAIWAN`, and EN/KO MOTIE/tender queries.
+  - **Global (`#/global`):** 24 feeds combining direct wind/maritime/energy RSS (`OffshoreWIND.biz`, `Korea Wind Intelligence`, `Recharge`, `Windpower Monthly`, `Windpower Engineering`, `CleanTechnica Wind`, `GWEC`, `REVE`, `Windfair`, `Energy-Storage.News`, `gCaptain`, `Splash247`, `Canary Media`, `Heatmap News`, `Utility Dive`, `T&D World`, `Electrek`, `Windpowernl`, `WindTAIWAN`), global & European Google News queries, auctions (`CfD`, `BOEM`, `Crown Estate`), OEMs, and trade press (`reNEWS`, `4C Offshore`, `Offshore Energy`, `The Guardian`).
+  - **All (`#/all`):** Deduplicated union of all 58 unique feeds.
 - **Topic Tags & Filter Bar:**
   - `Wind Farm Update` · `Government & Policy` · `Tenders & Permitting` · `Supply Chain & Contracts` · `Finance & CPPA` · `Floating Wind` · `Grid & Storage` · `Non-Wind`
 - **Story Clustering:** Groups overlapping reports covering the same news event across outlets, keeping the highest-priority primary source visible with a `+N other sources` drawer.
@@ -26,7 +26,7 @@ Bilingual (Traditional Chinese & English) RSS news aggregator focused on **Taiwa
 All search feeds, relevance keywords, PRC/foreign exclusions, and topic classification regexes are documented verbatim in **[KEYWORDS.md](./KEYWORDS.md)** and match `server.ts` 1:1.
 
 ### Summary of Active Taiwan Search Scopes (`TAIWAN_FEEDS`)
-1. **Direct Industry RSS:** `offshorewind.biz/feed/` (filtered through Taiwan relevance scorer)
+1. **Direct Industry & Taiwan News Feeds:** `offshorewind.biz/feed/`, `windtaiwan.com` (6 sections), `cdn.technews.tw/feed/`, `feeds.feedburner.com/rsscna/finance`, `feeds.feedburner.com/rsscna/technology`, `taipeitimes.com/xml/index.rss`
 2. **English Broad & Projects:** `Hai Long`, `Fengmiao`, `Formosa 1/2/4`, `Yunneng`, `Zhong Neng`, `Orsted`, `Synera`, `CIP`, `Northland Power`, `RWE`, `EDF`, `Iberdrola`, `Skyborn`, `Corio`, `JERA`
 3. **English Taiwanese Media:** `Focus Taiwan`, `Taipei Times`, `Taipower`, `MOEA`
 4. **ZH Core & Wind Farms:** `離岸風電`, `離岸風場`, `風電場`, `浮動式風電`, `浮式風電`, `風力發電`
@@ -43,19 +43,19 @@ All search feeds, relevance keywords, PRC/foreign exclusions, and topic classifi
 
 1. **Batched RSS Ingestion (`fetchArticles`)**
    - Fetches feeds in batches of 4 with a `150 ms` pause and automatic retry on HTTP `429` rate limits, caching each category for 3 minutes.
-   - URL-deduplicates exact links (stripping `#` fragments, query strings, and trailing slashes) and discards articles older than **7 days** or matching junk placeholder titles.
+   - URL-deduplicates exact links (stripping `#` fragments and tracking parameters like `fbclid`/`utm_*` while preserving article query IDs such as `?ID=ART02618`), and discards articles older than **7 days** or matching junk placeholder titles.
 2. **Energy & Wind Relevance Gate**
-   - Dedicated trade feeds (`offshorewind.biz`, `koreawindintel.com`) pass directly; Google News RSS articles must match either `WIND_CORE_KEYWORDS` or `NON_WIND_ENERGY_KEYWORDS` in `title + summary`.
-3. **Taiwan Relevance Scoring (`scoreTaiwanRelevance >= 2`, Taiwan tab only)**
+   - Dedicated wind feeds (`offshorewind.biz`, `koreawindintel.com`, `windtaiwan.com`, `windpowermonthly.com`, `WindpowerEngineering`, `cleantechnica.com/.../wind-energy`, `gwec.net`, `evwind.es`, `windfair.net`, `windpowernl.com`) pass directly.
+   - Non-dedicated general feeds on **Global/All** must match `WIND_CORE_KEYWORDS`; regional tabs allow `WIND_CORE_KEYWORDS` or `NON_WIND_ENERGY_KEYWORDS` (`Non-Wind` tag). Pure onshore-only articles are excluded everywhere.
+3. **Per-Tab Regional Relevance Scoring (Taiwan / Japan / Korea tabs only; no penalty on Global / All)**
    - Strips `" - Source Name"` suffixes from headlines/summaries so publisher names (like `"Taiwan News"`) don't inflate geographic scores.
-   - **Hard-blocks (`-99`)** mainland/HK wire outlets (`BLOCKED_PRC_SOURCES`) and mainland-only terms (`PRC_ONLY_TERMS`, e.g. `海上風電`, `中廣核`, `陽江`, `明陽智能`) unless Taiwan geo/entities are also present.
-   - Adds **`+3`** for Taiwan wind entities/projects/supply chain/agencies (`TW_STRONG_ENTITIES`), **`+2`** for Taiwan geographic references (`TW_GEO`), and **`+2`** for Taiwanese publishers (`TW_PUBLISHER`).
-   - Penalizes **`-4`** if the core headline names a foreign market (`FOREIGN_GEO`) without any Taiwan geo/entity in the headline.
+   - **Hard-blocks (`-99`)** mainland/HK wire outlets (`BLOCKED_PRC_SOURCES`) and mainland-only terms (`PRC_ONLY_TERMS`, e.g. `海上風電`, `中廣核`, `陽江`, `明陽智能`) unless target-market geo/entities are also present.
+   - Adds **`+3`** for regional wind entities/projects/supply chain/agencies, **`+2`** for regional geo references, and **`+2`** for local publishers; penalizes **`-4`** if the core headline names a foreign market without a target-region entity/geo in the headline.
 4. **Cross-Source Story Clustering**
    - Within a **72-hour window**, headlines are normalized (removing publisher tags and stock tickers):
-     - **Chinese (`>= 4` CJK chars):** Uses normalized substring containment or character **bigram Dice similarity `>= 0.58`**.
+     - **CJK / Japanese / Korean:** Uses normalized substring containment or character **bigram Dice similarity `>= 0.58`** within matching scripts.
      - **English:** Uses non-stopword **token Jaccard similarity `>= 0.45`** with at least 2 shared meaningful tokens.
    - Each cluster selects the highest-priority primary source (`Tier-1 Originals: 3` > `Standard: 2` > `Aggregators like Yahoo/LINE TODAY/CMoney: 1`), attaches duplicates under `relatedSources`, and merges top topic tags.
 5. **Topic Tagging (`classifyArticleTopics`)**
-   - Combines native RSS `<category>` metadata with bilingual keyword scoring to assign up to 3 tags per article.
+   - Combines native RSS `<category>` metadata with multilingual keyword scoring to assign up to 3 tags per article.
    - Articles focused on solar, hydro, geothermal, nuclear, biomass, or hydrogen without wind in the headline (or without any wind terms) are quarantined into **`Non-Wind`** rather than defaulting to `Wind Farm Update`.
