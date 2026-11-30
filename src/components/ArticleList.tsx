@@ -38,14 +38,22 @@ interface ArticleListProps {
 }
 
 const TOPIC_BADGE_STYLES: Record<TopicTag, string> = {
-  'Wind Farm Update': 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100',
-  'Government & Policy': 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
-  'Tenders & Permitting': 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100',
-  'Supply Chain & Contracts': 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100',
-  'Finance & CPPA': 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
-  'Floating Wind': 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100',
-  'Grid & Storage': 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200',
-  'Non-Wind': 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
+  'Wind Farm Update':
+    'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/80 dark:hover:bg-sky-900/60',
+  'Government & Policy':
+    'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80 dark:hover:bg-rose-900/60',
+  'Tenders & Permitting':
+    'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/80 dark:hover:bg-indigo-900/60',
+  'Supply Chain & Contracts':
+    'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/80 dark:hover:bg-teal-900/60',
+  'Finance & CPPA':
+    'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80 dark:hover:bg-emerald-900/60',
+  'Floating Wind':
+    'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80 dark:hover:bg-violet-900/60',
+  'Grid & Storage':
+    'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700/80',
+  'Non-Wind':
+    'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/80 dark:hover:bg-amber-900/60',
 };
 
 const TOPIC_ACTIVE_STYLES: Record<TopicTag, string> = {
@@ -476,12 +484,12 @@ export default function ArticleList({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search articles, companies, topics, locations..."
-            className="w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 py-2 px-3 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
           {searchTerm && (
             <button
               onClick={() => setSearchTerm('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
             >
               Clear
             </button>
@@ -493,15 +501,15 @@ export default function ArticleList({
           <div className="flex flex-wrap items-center gap-3">
             {/* Sort / Training Mode */}
             <div className="flex items-center gap-1.5">
-              <span className="text-gray-500 font-medium">Feed:</span>
-              <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5">
+              <span className="text-gray-500 dark:text-gray-400 font-medium">Feed:</span>
+              <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => setSortMode('top')}
                   className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     sortMode === 'top'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   Top Stories
@@ -511,8 +519,8 @@ export default function ArticleList({
                   onClick={() => setSortMode('latest')}
                   className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     sortMode === 'latest'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   Latest
@@ -522,15 +530,15 @@ export default function ArticleList({
 
             {/* Language filter */}
             <div className="flex items-center gap-1.5">
-              <span className="text-gray-500 font-medium">Language:</span>
-              <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5">
+              <span className="text-gray-500 dark:text-gray-400 font-medium">Language:</span>
+              <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => setLangFilter('all')}
                   className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     langFilter === 'all'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   All
@@ -540,8 +548,8 @@ export default function ArticleList({
                   onClick={() => setLangFilter('en')}
                   className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     langFilter === 'en'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   EN
@@ -552,8 +560,8 @@ export default function ArticleList({
                     onClick={() => setLangFilter('zh')}
                     className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                       langFilter === 'zh'
-                        ? 'bg-white text-gray-900 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                     }`}
                   >
                     繁中
@@ -565,8 +573,8 @@ export default function ArticleList({
                     onClick={() => setLangFilter('ja')}
                     className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                       langFilter === 'ja'
-                        ? 'bg-white text-gray-900 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                     }`}
                   >
                     日本語
@@ -578,8 +586,8 @@ export default function ArticleList({
                     onClick={() => setLangFilter('ko')}
                     className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                       langFilter === 'ko'
-                        ? 'bg-white text-gray-900 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                     }`}
                   >
                     한국어
@@ -590,15 +598,15 @@ export default function ArticleList({
 
             {/* Time window filter */}
             <div className="flex items-center gap-1.5">
-              <span className="text-gray-500 font-medium">Time:</span>
-              <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5">
+              <span className="text-gray-500 dark:text-gray-400 font-medium">Time:</span>
+              <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => setTimeFilter('24h')}
                   className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                     timeFilter === '24h'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   24h
@@ -608,8 +616,8 @@ export default function ArticleList({
                   onClick={() => setTimeFilter('3d')}
                   className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                     timeFilter === '3d'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   3d
@@ -619,8 +627,8 @@ export default function ArticleList({
                   onClick={() => setTimeFilter('7d')}
                   className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                     timeFilter === '7d'
-                      ? 'bg-white text-gray-900 shadow-xs'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }`}
                 >
                   7d
@@ -635,8 +643,8 @@ export default function ArticleList({
             onClick={() => setShowPrefs((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition-colors cursor-pointer ${
               showPrefs || weightEntries.length > 0
-                ? 'bg-gray-900 text-white border-gray-900 hover:bg-gray-800'
-                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                ? 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 border-gray-900 dark:border-gray-100 hover:bg-gray-800 dark:hover:bg-gray-200'
+                : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -648,13 +656,13 @@ export default function ArticleList({
 
         {/* Collapsible Trained Preferences Panel */}
         {showPrefs && (
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5 text-xs space-y-3">
+          <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/90 p-3.5 text-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-gray-900 dark:text-gray-100">
                   Trained Feed Weights
                 </span>
-                <span className="text-gray-500 ml-2">
+                <span className="text-gray-500 dark:text-gray-400 ml-2">
                   {voteStats.likes} like{voteStats.likes === 1 ? '' : 's'} ·{' '}
                   {voteStats.dislikes} dislike{voteStats.dislikes === 1 ? '' : 's'}
                 </span>
@@ -663,7 +671,7 @@ export default function ArticleList({
                 <button
                   type="button"
                   onClick={exportPreferences}
-                  className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-gray-700 hover:bg-gray-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
                 >
                   <Download className="w-3 h-3" />
                   <span>Export JSON</span>
@@ -671,7 +679,7 @@ export default function ArticleList({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-gray-700 hover:bg-gray-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
                 >
                   <Upload className="w-3 h-3" />
                   <span>Import JSON</span>
@@ -688,7 +696,7 @@ export default function ArticleList({
                   <button
                     type="button"
                     onClick={resetTraining}
-                    className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2 py-1 text-red-600 hover:bg-red-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded border border-red-200 dark:border-red-800/80 bg-white dark:bg-gray-800 px-2 py-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Reset</span>
@@ -697,15 +705,15 @@ export default function ArticleList({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-200 text-gray-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300">
               <div className="flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-gray-500" />
+                <Building2 className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
                 {workspaceStatus === 'connected' ? (
                   <span>
                     {allowedDomain ? (
                       <>
                         Shared Company Memory active for{' '}
-                        <strong className="text-emerald-700">@{allowedDomain}</strong>
+                        <strong className="text-emerald-700 dark:text-emerald-400">@{allowedDomain}</strong>
                       </>
                     ) : (
                       <>
@@ -720,7 +728,7 @@ export default function ArticleList({
                       type="button"
                       onClick={() => void onSignIn()}
                       disabled={authBusy}
-                      className="text-blue-600 hover:underline font-medium cursor-pointer"
+                      className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                     >
                       Sign in with Google
                     </button>{' '}
@@ -733,27 +741,29 @@ export default function ArticleList({
             {isBootstrapAdmin && workspaceStatus === 'connected' && (
               <form
                 onSubmit={handleSavePrefsDomain}
-                className="flex flex-wrap items-center gap-2 pb-2 border-b border-gray-200"
+                className="flex flex-wrap items-center gap-2 pb-2 border-b border-gray-200 dark:border-gray-800"
               >
-                <label className="font-medium text-gray-700">Company Email Domain:</label>
+                <label className="font-medium text-gray-700 dark:text-gray-300">Company Email Domain:</label>
                 <input
                   type="text"
                   value={prefsDomainInput}
                   onChange={(e) => setPrefsDomainInput(e.target.value)}
                   placeholder="company.com"
-                  className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  className="rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={savingDomain}
-                  className="rounded border border-gray-300 bg-white px-2.5 py-1 font-medium text-gray-800 hover:bg-gray-100 cursor-pointer disabled:opacity-60"
+                  className="rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2.5 py-1 font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:opacity-60"
                 >
                   {savingDomain ? 'Saving...' : 'Update Domain'}
                 </button>
                 {prefsDomainMsg && (
                   <span
                     className={
-                      prefsDomainMsg.type === 'err' ? 'text-red-600' : 'text-emerald-700'
+                      prefsDomainMsg.type === 'err'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
                     }
                   >
                     {prefsDomainMsg.text}
@@ -763,11 +773,11 @@ export default function ArticleList({
             )}
 
             {importError && (
-              <p className="text-red-600">⚠️ {importError}</p>
+              <p className="text-red-600 dark:text-red-400">⚠️ {importError}</p>
             )}
 
             {weightEntries.length === 0 ? (
-              <p className="text-gray-500">
+              <p className="text-gray-500 dark:text-gray-400">
                 Click <strong>Like</strong> or <strong>Dislike</strong> on any article
                 below to train which companies, topics, and sources appear first in{' '}
                 <strong>Top Stories</strong>.
@@ -784,8 +794,8 @@ export default function ArticleList({
                       key={key}
                       className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-medium ${
                         isPos
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          : 'bg-rose-50 text-rose-800 border-rose-200'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80'
+                          : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/80'
                       }`}
                     >
                       <span>
@@ -809,14 +819,14 @@ export default function ArticleList({
 
         {/* Filter Row 2: Topic Tags */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
-          <span className="text-gray-500 font-medium mr-0.5">Topics:</span>
+          <span className="text-gray-500 dark:text-gray-400 font-medium mr-0.5">Topics:</span>
           <button
             type="button"
             onClick={() => setTopicFilter('all')}
             className={`rounded border px-2 py-0.5 font-medium transition-colors cursor-pointer ${
               topicFilter === 'all'
-                ? 'bg-gray-900 text-white border-gray-900'
-                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                ? 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 border-gray-900 dark:border-gray-100'
+                : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
             }`}
           >
             All ({baseFilteredArticles.length})
@@ -843,9 +853,9 @@ export default function ArticleList({
 
       {/* Empty State */}
       {visibleItems.length === 0 && (
-        <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
-          <p className="font-medium text-gray-700">No articles found</p>
-          <p className="text-xs text-gray-500 mt-1">
+        <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-gray-500 dark:text-gray-400">
+          <p className="font-medium text-gray-700 dark:text-gray-200">No articles found</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {searchTerm
               ? `No articles matched "${searchTerm}". Try another keyword or clear filters.`
               : 'No articles found for the selected topic, language, or time range.'}
@@ -857,7 +867,7 @@ export default function ArticleList({
               setTimeFilter('7d');
               setTopicFilter('all');
             }}
-            className="mt-3 text-xs font-medium text-blue-600 hover:underline cursor-pointer"
+            className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
           >
             Reset filters
           </button>
@@ -892,10 +902,10 @@ export default function ArticleList({
               key={article.id}
               className={`border rounded-lg p-4 shadow-xs transition-colors ${
                 vote === 'like'
-                  ? 'border-emerald-300 bg-emerald-50/20 hover:bg-emerald-50/40'
+                  ? 'border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/25 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/40'
                   : vote === 'dislike'
-                    ? 'border-gray-200 bg-gray-50 opacity-65'
-                    : 'border-gray-200 bg-white hover:bg-gray-50'
+                    ? 'border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 opacity-65'
+                    : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/70 hover:bg-gray-50 dark:hover:bg-gray-900'
               }`}
             >
               <a
@@ -904,20 +914,20 @@ export default function ArticleList({
                 rel="noopener noreferrer"
                 className="block group"
               >
-                <h2 className="text-xl font-semibold text-gray-900 leading-snug group-hover:text-blue-700 transition-colors">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 leading-snug group-hover:text-blue-700 dark:group-hover:text-sky-400 transition-colors">
                   {isShowingTranslation ? cachedTranslation : article.title}
                 </h2>
                 {isShowingTranslation && (
-                  <p className="text-xs text-gray-500 mt-0.5 font-normal">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-normal">
                     {article.title}
                   </p>
                 )}
               </a>
 
-              <div className="text-sm text-gray-500 mb-2 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-medium text-gray-700">{article.source}</span>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mb-2 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-medium text-gray-700 dark:text-gray-200">{article.source}</span>
                 {langBadgeLabel && (
-                  <span className="rounded bg-amber-50 px-1.5 py-0.2 text-[11px] font-medium text-amber-700 border border-amber-200">
+                  <span className="rounded bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.2 text-[11px] font-medium text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
                     {langBadgeLabel}
                   </span>
                 )}
@@ -925,14 +935,14 @@ export default function ArticleList({
                   <>
                     <span>·</span>
                     <span>{formatRelativeTime(article.pubDate)}</span>
-                    <span className="text-gray-400">({formatDate(article.pubDate)})</span>
+                    <span className="text-gray-400 dark:text-gray-500">({formatDate(article.pubDate)})</span>
                   </>
                 )}
                 {relatedCount > 0 && (
                   <button
                     type="button"
                     onClick={(e) => toggleCluster(e, article.id)}
-                    className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors cursor-pointer"
+                    className="rounded bg-blue-50 dark:bg-sky-950/60 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-sky-800/70 hover:bg-blue-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer"
                   >
                     {isExpanded
                       ? 'Hide other sources'
@@ -949,7 +959,7 @@ export default function ArticleList({
                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                       vote === 'like'
                         ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-gray-500 border-gray-200 hover:text-emerald-700 hover:border-emerald-300'
+                        : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-700'
                     }`}
                   >
                     <ThumbsUp className="w-3 h-3" />
@@ -962,7 +972,7 @@ export default function ArticleList({
                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                       vote === 'dislike'
                         ? 'bg-rose-600 text-white border-rose-600'
-                        : 'bg-white text-gray-500 border-gray-200 hover:text-rose-700 hover:border-rose-300'
+                        : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:text-rose-700 dark:hover:text-rose-400 hover:border-rose-300 dark:hover:border-rose-700'
                     }`}
                   >
                     <ThumbsDown className="w-3 h-3" />
@@ -974,8 +984,8 @@ export default function ArticleList({
                       disabled={isTranslatingThis}
                       className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                         isShowingTranslation
-                          ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100 hover:text-gray-900'
+                          ? 'bg-blue-50 dark:bg-sky-950/60 text-blue-700 dark:text-sky-300 border-blue-200 dark:border-sky-800/70 hover:bg-blue-100 dark:hover:bg-sky-900/60'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white'
                       }`}
                     >
                       <Languages className="w-3 h-3" />
@@ -993,7 +1003,7 @@ export default function ArticleList({
                   <button
                     type="button"
                     onClick={(e) => copyUrl(e, article.link, article.id)}
-                    className="text-xs text-gray-400 hover:text-gray-600 transition-colors cursor-pointer ml-1"
+                    className="text-xs text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors cursor-pointer ml-1"
                   >
                     {copiedId === article.id ? '✓ Copied' : 'Copy link'}
                   </button>
@@ -1001,7 +1011,7 @@ export default function ArticleList({
               </div>
 
               {articleError && (
-                <p className="text-xs text-red-600 mb-2">⚠️ {articleError}</p>
+                <p className="text-xs text-red-600 dark:text-red-400 mb-2">⚠️ {articleError}</p>
               )}
 
               {/* Topic Badges + Trained Boost Hint */}
@@ -1027,7 +1037,9 @@ export default function ArticleList({
                     Math.abs(prefScore) >= 0.4 && (
                       <span
                         className={`text-[11px] ml-1 ${
-                          prefScore > 0 ? 'text-emerald-700' : 'text-rose-600'
+                          prefScore > 0
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
                         {prefScore > 0 ? 'Boosted:' : 'Lowered:'}{' '}
@@ -1043,12 +1055,12 @@ export default function ArticleList({
                 rel="noopener noreferrer"
                 className="block"
               >
-                <p className="text-gray-700 text-sm leading-relaxed">{article.summary}</p>
+                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">{article.summary}</p>
               </a>
 
               {relatedCount > 0 && isExpanded && (
-                <div className="mt-3 pt-2.5 border-t border-gray-100 space-y-1.5">
-                  <div className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">
+                <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 space-y-1.5">
+                  <div className="text-[11px] font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide">
                     Also covered by
                   </div>
                   {article.relatedSources!.map((rel) => (
@@ -1057,10 +1069,10 @@ export default function ArticleList({
                       href={rel.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-baseline justify-between gap-2 text-xs text-gray-600 hover:text-blue-600 hover:underline"
+                      className="flex items-baseline justify-between gap-2 text-xs text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-sky-400 hover:underline"
                     >
                       <span className="truncate">{rel.title}</span>
-                      <span className="shrink-0 font-medium text-gray-500">
+                      <span className="shrink-0 font-medium text-gray-500 dark:text-gray-400">
                         {rel.source}
                       </span>
                     </a>
@@ -1074,11 +1086,11 @@ export default function ArticleList({
 
       {/* Collapsed Disliked Articles Drawer in Top Stories Mode */}
       {dislikedItems.length > 0 && (
-        <div className="mt-6 pt-4 border-t border-gray-200">
+        <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-800">
           <button
             type="button"
             onClick={() => setShowDisliked((prev) => !prev)}
-            className="text-xs text-gray-500 hover:text-gray-800 font-medium cursor-pointer"
+            className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 font-medium cursor-pointer"
           >
             {showDisliked
               ? `Hide ${dislikedItems.length} disliked article${dislikedItems.length === 1 ? '' : 's'}`
@@ -1089,7 +1101,7 @@ export default function ArticleList({
               {dislikedItems.map(({ article }) => (
                 <div
                   key={article.id}
-                  className="flex items-center justify-between gap-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600"
+                  className="flex items-center justify-between gap-3 rounded border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-xs text-gray-600 dark:text-gray-300"
                 >
                   <a
                     href={article.link}
@@ -1102,7 +1114,7 @@ export default function ArticleList({
                   <button
                     type="button"
                     onClick={(e) => handleVote(e, article, 'dislike')}
-                    className="shrink-0 text-blue-600 hover:underline font-medium cursor-pointer"
+                    className="shrink-0 text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                   >
                     Undo
                   </button>

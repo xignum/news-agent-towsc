@@ -20,6 +20,22 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      return document.documentElement.classList.contains('dark');
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem('theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+  }, [darkMode]);
+
   const shared = useSharedTraining();
   const [domainInput, setDomainInput] = useState('');
   const [domainError, setDomainError] = useState<string | null>(null);
@@ -84,10 +100,12 @@ export default function App() {
   }, [category]);
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex flex-col font-sans">
+    <div className="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col font-sans transition-colors">
       <Nav
         currentCategory={category}
         onSelectCategory={setCategory}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((prev) => !prev)}
         user={shared.user}
         authReady={shared.authReady}
         authBusy={shared.authBusy}
@@ -98,24 +116,24 @@ export default function App() {
       />
 
       <main className="max-w-2xl mx-auto p-6 w-full flex-1">
-        <h1 className="text-3xl font-bold mb-2 text-gray-900">{pageTitle}</h1>
+        <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-gray-50">{pageTitle}</h1>
 
-        <p className="text-sm text-gray-500 mb-3">
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
           {loading
             ? 'Loading articles from the last 7 days...'
             : `Showing ${articles.length} article${articles.length === 1 ? '' : 's'} from the last 7 days`}
         </p>
 
         {shared.authError && (
-          <p className="text-xs text-red-600 mb-4">⚠️ {shared.authError}</p>
+          <p className="text-xs text-red-600 dark:text-red-400 mb-4">⚠️ {shared.authError}</p>
         )}
 
         {shared.syncError && (
-          <p className="text-xs text-red-600 mb-4">⚠️ {shared.syncError}</p>
+          <p className="text-xs text-red-600 dark:text-red-400 mb-4">⚠️ {shared.syncError}</p>
         )}
 
         {shared.workspaceStatus === 'unauthorized' && shared.user && (
-          <div className="mb-5 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-5 rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-xs text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2">
             <span>
               {!shared.user.emailVerified ? (
                 <>
@@ -132,7 +150,7 @@ export default function App() {
             <button
               type="button"
               onClick={shared.handleSignOut}
-              className="rounded border border-rose-300 bg-white px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
+              className="rounded border border-rose-300 dark:border-rose-700 bg-white dark:bg-gray-900 px-2.5 py-1 font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
             >
               Switch Account
             </button>
@@ -140,7 +158,7 @@ export default function App() {
         )}
 
         {shared.workspaceStatus === 'uninitialized' && shared.user && (
-          <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <div className="mb-5 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200">
             The shared company workspace has not been initialized by the administrator yet. Browsing in local browser mode.
           </div>
         )}
@@ -150,12 +168,12 @@ export default function App() {
           !shared.allowedDomain && (
             <form
               onSubmit={handleSaveCompanyDomain}
-              className="mb-5 rounded-lg border border-amber-200 bg-amber-50/60 p-3.5 text-xs space-y-2"
+              className="mb-5 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/30 p-3.5 text-xs space-y-2"
             >
-              <div className="font-semibold text-gray-900">
+              <div className="font-semibold text-gray-900 dark:text-gray-100">
                 Set Your Company Email Domain for Shared Team Memory
               </div>
-              <p className="text-gray-600">
+              <p className="text-gray-600 dark:text-gray-300">
                 Enter your company domain (e.g. <code>yourcompany.com</code>). Every verified teammate who signs in with <code>@yourcompany.com</code> will share the same Likes, Dislikes, and learned keyword weights across all devices.
               </p>
               <div className="flex flex-wrap items-center gap-2">
@@ -164,30 +182,30 @@ export default function App() {
                   value={domainInput}
                   onChange={(e) => setDomainInput(e.target.value)}
                   placeholder="yourcompany.com"
-                  className="rounded border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  className="rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-1 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={domainSaving}
-                  className="rounded bg-gray-900 px-3 py-1 font-medium text-white hover:bg-gray-800 cursor-pointer disabled:opacity-60"
+                  className="rounded bg-gray-900 dark:bg-gray-100 px-3 py-1 font-medium text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-200 cursor-pointer disabled:opacity-60"
                 >
                   {domainSaving ? 'Saving...' : 'Save Company Domain'}
                 </button>
               </div>
               {domainError && (
-                <p className="text-red-600">⚠️ {domainError}</p>
+                <p className="text-red-600 dark:text-red-400">⚠️ {domainError}</p>
               )}
             </form>
           )}
 
         {failedFeedCount > 0 && (
-          <p className="text-sm text-amber-600 mb-4">
+          <p className="text-sm text-amber-600 dark:text-amber-400 mb-4">
             ⚠️ {failedFeedCount} source{failedFeedCount === 1 ? '' : 's'} could not be loaded right now.
           </p>
         )}
 
         {error && (
-          <p className="text-sm text-red-600 mb-4">
+          <p className="text-sm text-red-600 dark:text-red-400 mb-4">
             ⚠️ {error}
           </p>
         )}
@@ -195,10 +213,10 @@ export default function App() {
         {loading ? (
           <div className="space-y-4 pt-2">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="animate-pulse border border-gray-200 rounded-lg p-4 shadow-sm">
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-2" />
-                <div className="h-4 bg-gray-100 rounded w-1/3 mb-3" />
-                <div className="h-4 bg-gray-100 rounded w-full" />
+              <div key={i} className="animate-pulse border border-gray-200 dark:border-gray-800 rounded-lg p-4 shadow-sm">
+                <div className="h-6 bg-gray-200 dark:bg-gray-800 rounded w-3/4 mb-2" />
+                <div className="h-4 bg-gray-100 dark:bg-gray-800/70 rounded w-1/3 mb-3" />
+                <div className="h-4 bg-gray-100 dark:bg-gray-800/70 rounded w-full" />
               </div>
             ))}
           </div>
