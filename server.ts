@@ -6,6 +6,7 @@ import Parser from 'rss-parser';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { TopicTag, ArticleFeature } from './src/types.js';
+import { buildMasterSourcesCatalog } from './serverSources.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,7 +38,6 @@ function googleNewsRss(
 export const GLOBAL_FEEDS = [
   // Dedicated offshore/wind & maritime trade RSS
   'https://www.offshorewind.biz/feed/',
-  'https://www.koreawindintel.com/rss/',
   'https://services.rechargenews.com/api/feed/rss',
   'https://www.windpowermonthly.com/rss/news',
   'https://feeds.feedburner.com/WindpowerEngineering',
@@ -68,13 +68,13 @@ export const GLOBAL_FEEDS = [
     'en'
   ),
   googleNewsRss(
-    '("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com OR site:offshore-energy.biz OR site:theguardian.com) when:7d',
+    '("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com OR site:offshore-energy.biz OR site:theguardian.com OR site:renewableuk.com) when:7d',
     'en'
   ),
 ];
 
 export const TAIWAN_FEEDS = [
-  // 0. Direct industry trade & Taiwanese news RSS/HTML feeds
+  // 0a. Direct industry trade & Taiwanese news RSS feeds
   'https://www.offshorewind.biz/feed/',
   'https://windtaiwan.com/Article.aspx?cate=ARC00000',
   'https://windtaiwan.com/Article.aspx?cate=ARC00001',
@@ -83,9 +83,30 @@ export const TAIWAN_FEEDS = [
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   'https://windtaiwan.com/Article.aspx?cate=FreeLancerArticl',
   'https://cdn.technews.tw/feed/',
+  'https://technews.tw/category/%e8%83%bd%e6%ba%90%e7%a7%91%e6%8a%80/feed/',
   'https://feeds.feedburner.com/rsscna/finance',
   'https://feeds.feedburner.com/rsscna/technology',
   'https://www.taipeitimes.com/xml/index.rss',
+  'https://news.pts.org.tw/xml/newsfeed.xml',
+  'https://www.twreporter.org/a/rss2.xml',
+  'https://money.udn.com/rssfeed/news/1001/5591',
+  'https://udn.com/rssfeed/news/2/6644',
+  'https://news.ltn.com.tw/rss/business.xml',
+  'https://www.moeaea.gov.tw/ECW/populace/news/NewsRSSdetail.aspx?Kind=1',
+  'https://www.moeaea.gov.tw/ECW/populace/news/NewsRSSdetail.aspx?Kind=3',
+  'https://www.motcmpb.gov.tw/Information/RSS?SiteId=1&NodeId=483',
+  'https://www.motcmpb.gov.tw/Information/RSS?SiteId=1&NodeId=10094',
+  // 0b. Direct Taiwan HTML portals & topic feeds (server-rendered)
+  'https://ea01.moeaea.gov.tw/d0107/News',
+  'https://www.moeaea.gov.tw/ECW/populace/news/News.aspx?kind=1&menu_id=41',
+  'https://www.storm.mg/keyword/%E9%9B%A2%E5%B2%B8%E9%A2%A8%E9%9B%BB',
+  'https://www.energy-omni.com/news/categories',
+  'https://www.energy-omni.com/en/news/categories',
+  'https://info.poxa.io/',
+  'https://www.reccessary.com/zh-tw/news/list/re-procurement?page=1',
+  'https://www.reccessary.com/zh-tw/news/list/re-energy',
+  'https://www.reccessary.com/zh-tw/news/list/green-policy',
+  'https://www.trec.org.tw/hot-news',
   // 1. English: Broad Taiwan offshore wind, wind farms & wind power
   googleNewsRss(
     'Taiwan ("offshore wind" OR "wind farm" OR "wind power" OR "wind energy") when:7d',
@@ -96,26 +117,26 @@ export const TAIWAN_FEEDS = [
     '("Hai Long" OR "Fengmiao" OR "Formosa 1" OR "Formosa 2" OR "Formosa 4" OR "Yunneng" OR "Zhong Neng" OR "Orsted" OR "Synera" OR "CIP" OR "Northland Power" OR "RWE" OR "EDF" OR "Iberdrola" OR "Skyborn" OR "Corio" OR "JERA") Taiwan (wind OR energy) when:7d',
     'en'
   ),
-  // 3. English: Taiwanese & regional industry coverage (policy, Taipower, MOEA, developers)
+  // 3. English: Taiwanese & regional industry coverage + Cloudflare/JS-gated English portals
   googleNewsRss(
-    'Taiwan ("floating wind" OR "wind turbine" OR "wind energy" OR "offshore wind") ("Focus Taiwan" OR "Taipei Times" OR Taipower OR MOEA OR Orsted OR Synera OR CIP OR Northland OR Yunneng OR Fengmiao) when:7d',
+    'Taiwan ("floating wind" OR "wind turbine" OR "wind energy" OR "offshore wind" OR "wind farm") ("Focus Taiwan" OR "Taipei Times" OR Taipower OR MOEA OR Orsted OR Synera OR CIP OR Northland OR Yunneng OR Fengmiao OR site:taiwannews.com.tw OR site:focustaiwan.tw OR site:windtech-international.com OR site:energy-omni.com OR site:orsted.tw OR site:cip.dk OR site:sreglobal.com OR site:yunlin-offshore.com OR site:hailongoffshorewind.com OR site:tpc-offshorewind-p2.tw OR site:linkedin.com/company/synerarenewableenergy OR site:linkedin.com/company/skyborn-renewables OR site:linkedin.com/company/hai-long-offshore-wind-project) when:7d',
     'en'
   ),
   // 4. Traditional Chinese: Core offshore wind
   googleNewsRss('離岸風電 when:7d', 'zh-TW'),
-  // 5. Traditional Chinese: Wind farms, floating wind & wind power generation in Taiwan
+  // 5. Traditional Chinese: Windfarms & floating wind in Taiwan
   googleNewsRss(
     '(離岸風場 OR 風電場 OR 浮動式風電 OR 浮式風電 OR 風力發電) 台灣 when:7d',
     'zh-TW'
   ),
-  // 6. Traditional Chinese: Policy, Zonal Development, Localization & Government Agencies
+  // 6. Traditional Chinese: Policies, Zonal Development, EIA & Government Agencies
   googleNewsRss(
-    '(區塊開發 OR 風電國產化 OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署) (離岸風電 OR 風力發電) when:7d',
+    '(區塊開發 OR 風電國產化 OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署 OR 環境部環評) (離岸風電 OR 風力發電 OR 綠電) when:7d',
     'zh-TW'
   ),
-  // 7. Traditional Chinese: Green power trading, CPPA, project finance & corporate buyers
+  // 7. Traditional Chinese: CPPA / PPA / Green Power trading, RE100, T-REC & Project Finance
   googleNewsRss(
-    '(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電) when:7d',
+    '(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 綠電轉供 OR 再生能源憑證 OR T-REC OR RE100 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電 OR 綠電) when:7d',
     'zh-TW'
   ),
   // 8a. Traditional Chinese: Key Taiwan offshore wind projects & developers
@@ -125,22 +146,27 @@ export const TAIWAN_FEEDS = [
   ),
   // 8b. Traditional Chinese: Local supply chain & component manufacturers
   googleNewsRss(
-    '(世紀鋼 OR 世紀風電 OR 世紀能源 OR 興達海基 OR 森崴 OR 永冠 OR 東方風能 OR 台船環海 OR 天力 OR 上緯 OR 華新 OR 大亞 OR 東元 OR 中興電 OR 華城 OR 亞力 OR 金豐) (風電 OR 風場 OR 離岸) when:7d',
+    '(世紀鋼 OR 世紀風電 OR 世紀能源 OR 興達海基 OR 森崴 OR 永冠 OR 東方風能 OR 台船環海 OR 天力 OR 上緯 OR 華新 OR 大亞 OR 東元 OR 中興電 OR 華城 OR 亞力 OR 金豐 OR NKT) (風電 OR 風場 OR 離岸 OR 海底電纜) when:7d',
     'zh-TW'
   ),
-  // 9. Traditional Chinese: Maritime engineering, foundations, vessels, ports & O&M
+  // 9. Traditional Chinese: Vessels, Maritime Engineering, Navigation Warnings & Ports
   googleNewsRss(
-    '(海事工程 OR 風電維運 OR 水下基礎 OR 安裝船 OR 佈纜船 OR 維運船 OR 台中港 OR 台北港 OR 興達港 OR 高雄港 OR 安平港) (離岸風電 OR 風場) when:7d',
+    '(海事工程 OR 風電維運 OR 水下基礎 OR 安裝船 OR 佈纜船 OR 維運船 OR 礙航公告 OR 航行安全 OR 嘉時航運 OR 台中港 OR 台北港 OR 興達港 OR 高雄港 OR 安平港) (離岸風電 OR 風場 OR 風電) when:7d',
     'zh-TW'
   ),
-  // 10. Traditional Chinese: Major Taiwanese financial, business & tech outlets
+  // 10. Traditional Chinese: Major Taiwanese financial, business, tech & general outlets
   googleNewsRss(
-    '(離岸風電 OR 離岸風場) (site:ctee.com.tw OR site:money.udn.com OR site:ltn.com.tw OR site:technews.tw) when:7d',
+    '(離岸風電 OR 離岸風場 OR 綠電交易) (site:ctee.com.tw OR site:udn.com OR site:money.udn.com OR site:ltn.com.tw OR site:technews.tw OR site:nownews.com OR site:storm.mg OR site:setn.com OR site:n.yam.com OR site:uanalyze.com.tw) when:7d',
     'zh-TW'
   ),
-  // 11. Traditional Chinese: CNA + Trade, sustainability & in-depth media
+  // 11. Traditional Chinese: CNA, PTS, The Reporter & energy/business media
   googleNewsRss(
-    '(離岸風電 OR 離岸風場) (source:cna.com.tw OR site:reccessary.com OR site:energytrend.com.tw OR site:e-info.org.tw OR site:cw.com.tw OR site:bnext.com.tw OR site:businesstoday.com.tw) when:7d',
+    '(離岸風電 OR 離岸風場 OR 綠電轉供) (site:cna.com.tw OR site:news.pts.org.tw OR site:twreporter.org OR site:reccessary.com OR site:energy-omni.com OR site:poxa.io OR site:energytrend.com.tw OR site:e-info.org.tw OR site:cw.com.tw OR site:bnext.com.tw OR site:businesstoday.com.tw) when:7d',
+    'zh-TW'
+  ),
+  // 12. Traditional Chinese: Regulatory, EIA, Procurement, TWSE & Maritime/Certification Portals
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 綠電 OR 海底電纜 OR 礙航公告) (site:moeaea.gov.tw OR site:moenv.gov.tw OR site:motcmpb.gov.tw OR site:fa.gov.tw OR site:trec.org.tw OR site:pcc.gov.tw OR site:mops.twse.com.tw OR site:mtic.org.tw OR "政府電子採購網" OR "公開資訊觀測站" OR "國家再生能源憑證中心") when:7d',
     'zh-TW'
   ),
 ];
@@ -194,7 +220,7 @@ export const ALL_FEEDS = Array.from(
 );
 
 const DEDICATED_WIND_FEED_URL =
-  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windfair\.net|windpowernl\.com)/i;
+  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|ea01\.moeaea\.gov\.tw|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windfair\.net|windpowernl\.com)/i;
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -310,6 +336,22 @@ function normalizeFeedSourceName(rawSource: string, feedUrl?: string): string {
   if (/Utility Dive/i.test(s)) return 'Utility Dive';
   if (/TechNews/i.test(s)) return 'TechNews';
   if (/中央社即時新聞/.test(s)) return '中央社';
+  if (/公視新聞網/.test(s) || /news\.pts\.org\.tw/i.test(feedUrl || '')) return '公視新聞網 PTS';
+  if (/報導者/.test(s) || /twreporter\.org/i.test(feedUrl || '')) return '報導者 The Reporter';
+  if (/經濟日報/.test(s) || /money\.udn\.com/i.test(feedUrl || '')) return '經濟日報';
+  if (/聯合新聞網/.test(s) || /udn\.com\/rssfeed/i.test(feedUrl || '')) return 'UDN 聯合新聞網';
+  if (/自由時報|自由財經/.test(s) || /ltn\.com\.tw/i.test(feedUrl || '')) return '自由財經';
+  if (/經濟部能源署/.test(s) || /moeaea\.gov\.tw/i.test(feedUrl || '')) {
+    return /ea01\.moeaea\.gov\.tw/i.test(feedUrl || '') ? '風力發電單一服務窗口' : '經濟部能源署';
+  }
+  if (/航港局|Maritime Port Bureau/i.test(s) || /motcmpb\.gov\.tw/i.test(feedUrl || '')) {
+    return '交通部航港局';
+  }
+  if (/energy-omni\.com/i.test(feedUrl || '') || /EnergyOMNI/i.test(s)) return 'EnergyOMNI 全能源';
+  if (/info\.poxa\.io/i.test(feedUrl || '') || /POXA/i.test(s)) return 'POXA Energy';
+  if (/reccessary\.com/i.test(feedUrl || '') || /Reccessary/i.test(s)) return 'Reccessary';
+  if (/trec\.org\.tw/i.test(feedUrl || '') || /T-REC/i.test(s)) return 'T-REC 憑證中心';
+  if (/storm\.mg/i.test(feedUrl || '') || /風傳媒/.test(s)) return '風傳媒';
   if (/에너지신문/.test(s)) return '에너지신문';
   if (/전기신문/.test(s)) return '전기신문';
   if (/투데이에너지/.test(s)) return '투데이에너지';
@@ -331,13 +373,13 @@ function cleanSource(rawSource: string | undefined, title: string, feedUrl?: str
 }
 
 export const WIND_CORE_KEYWORDS =
-  /離岸風|離岸風場|風電場|風電|風場|風機|風力發電|風力|風能|浮動式|浮式風|水下基礎|海事工程|風機葉片|區塊開發|海龍|沃旭|風睿|渢妙|允能|中能|海盛|又德|海鼎|北陸能源|世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船環海|興達海基|天力|金豐|洋上風力|洋上風車|浮体式|着床式|風力発電|秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|レノバ|해상풍력|부유식|풍력발전|풍력단지|풍력터빈|신안|안마|반딧불이|귀신고래|해울이|두산에너빌리티|씨에스윈드|세아윈드|offshore wind|wind farm|wind power|wind energy|wind turbine|floating wind|hai long|fengmiao|yunneng|zhong neng|formosa\s*[1-4]|orsted|ørsted|synera|northland|rwe|iberdrola|corio|skyborn|jera|tepco|renova|marubeni|doosan|equinor|cs wind|siemens gamesa|vestas|ge vernova|mingyang|goldwind|vattenfall|\bboem\b|crown estate|monopile|jacket|wtiv|\bsov\b|\bctv\b|cppa|substation/i;
+  /離岸風|離岸風場|風電場|風電|風場|風機|風力發電|風力|風能|浮動式|浮式風|水下基礎|海事工程|風機葉片|區塊開發|綠電交易|企業購電|購售電|綠電轉供|綠電分售|綠電採購|再生能源憑證|T-REC|海纜|海底電纜|佈纜|布纜|海龍|沃旭|風睿|渢妙|允能|中能|海盛|又德|海鼎|北陸能源|世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船環海|興達海基|天力|金豐|洋上風力|洋上風車|浮体式|着床式|風力発電|秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|レノバ|해상풍력|부유식|풍력발전|풍력단지|풍력터빈|신안|안마|반딧불이|귀신고래|해울이|두산에너빌리티|씨에스윈드|세아윈드|offshore wind|wind farm|wind power|wind energy|wind turbine|floating wind|hai long|fengmiao|yunneng|zhong neng|formosa\s*[1-4]|orsted|ørsted|synera|northland|rwe|iberdrola|corio|skyborn|jera|tepco|renova|marubeni|doosan|equinor|cs wind|siemens gamesa|vestas|ge vernova|mingyang|goldwind|vattenfall|\bboem\b|crown estate|monopile|jacket|wtiv|\bsov\b|\bcsov\b|\bctv\b|cppa|substation/i;
 
 export const WIND_HEADLINE_STRONG =
-  /離岸風|風電|風場|風機|風力|浮動式|浮式|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|區塊開發|沃旭|風睿|世紀鋼|世紀風電|水下基礎|洋上風力|洋上風車|浮体式|着床式|風力発電|해상풍력|부유식|풍력발전|풍력단지|반딧불이|신안|안마|두산에너빌리티|씨에스윈드|offshore wind|wind farm|wind turbine|floating wind|hai long|fengmiao|yunneng|orsted|ørsted|synera|anma|sinan|shinan|bandibuli|akita|noshiro|choshi|ishikari|goto|dogger bank|nordlicht|siemens gamesa|vestas|ge vernova|mingyang/i;
+  /離岸風|風電|風場|風機|風力|浮動式|浮式|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|台電二期|區塊開發|沃旭|風睿|世紀鋼|世紀風電|水下基礎|洋上風力|洋上風車|浮体式|着床式|風力発電|해상풍력|부유식|풍력발전|풍력단지|반딧불이|신안|안마|두산에너빌리티|씨에스윈드|offshore wind|wind farm|wind turbine|floating wind|hai long|fengmiao|yunneng|orsted|ørsted|synera|anma|sinan|shinan|bandibuli|akita|noshiro|choshi|ishikari|goto|dogger bank|nordlicht|siemens gamesa|vestas|ge vernova|mingyang/i;
 
 export const NON_WIND_ENERGY_KEYWORDS =
-  /太陽能|太陽光電|光電|漁電共生|農電|水力發電|小水力|抽蓄|地熱|生質能|氫能|氨能|核電|核能|核四|核三|核二|太陽光発電|メガソーラー|ペロブスカイト|バイオマス|原発|原子力|태양광|수력|양수|지열|바이오매스|수소|원전|원자력|solar|photovoltaic|\bpv\b|hydropower|hydroelectric|pumped hydro|geothermal|biomass|biogas|nuclear|green hydrogen/i;
+  /太陽能|太陽光電|光電|浮式光電|海上光電|漁電共生|農電|水力發電|小水力|抽蓄|地熱|生質能|氫能|氨能|核電|核能|核四|核三|核二|太陽光発電|メガソーラー|ペロブスカイト|バイオマス|原発|原子力|태양광|수력|양수|지열|바이오매스|수소|원전|원자력|solar|photovoltaic|\bpv\b|hydropower|hydroelectric|pumped hydro|geothermal|biomass|biogas|nuclear|green hydrogen/i;
 
 const JUNK_TITLES = /^(新聞|頭條新聞|即時頭條|財經資訊.*)$/;
 
@@ -363,58 +405,73 @@ function classifyArticleTopics(
     addScore('Non-Wind', 8);
   }
 
-  // 1. Native RSS <category> signals (e.g. from OffshoreWIND.biz & Korea Wind Intelligence)
+  // 1. Native RSS <category> signals (e.g. from OffshoreWIND.biz, Korea Wind Intelligence, WindTAIWAN)
   for (const rawCat of rawCategories) {
     const c = rawCat.toLowerCase();
     if (/floating/.test(c)) addScore('Floating Wind', 5);
-    if (/authorit|government|policy|regulat|ministry/.test(c))
+    if (/authorit|government|policy|regulat|ministry|政策解析/.test(c))
       addScore('Government & Policy', 4);
     if (/planning|permitting|tender|auction|cfd/.test(c))
       addScore('Tenders & Permitting', 4);
-    if (/business|finance|investment|ppa|offtake/.test(c))
+    if (/vessel|maritime|shipping|cable-lay|installation vessel|port/.test(c))
+      addScore('Vessel & Maritime', 5);
+    if (/business|finance|investment|ppa|cppa|offtake|綠電/.test(c))
       addScore('Finance & CPPA', 4);
     if (!isPrimarilyNonWind && /wind farm|project update/.test(c))
       addScore('Wind Farm Update', 3);
-    if (/foundation|turbine|vessel|cable|supply chain|installation|port|epc|contract/.test(c))
+    if (/foundation|turbine|cable|supply chain|installation|epc|contract|產業動態/.test(c))
       addScore('Supply Chain & Contracts', 4);
     if (/substation|grid|storage|bess/.test(c)) addScore('Grid & Storage', 4);
   }
 
-  // 2. Multilingual ZH + JA + KO + EN industry keyword rules
+  // 2. Multilingual ZH + JA + KO + EN industry keyword rules (aligned with Taiwan 6-category taxonomy)
   if (
-    /浮動式|浮式風|浮動平台|浮式風機|示範風場|半潛式|張力腿|動態海纜|浮体式|浮体|부유식|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|dynamic cable|mooring/i.test(
+    /浮動式|浮式風|浮動平台|浮式風機|示範風場|半潛式|張力腿|動態海纜|深水區|浮体式|浮体|부유식|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|dynamic cable|mooring/i.test(
       text
     )
   ) {
     addScore('Floating Wind', 5);
   }
 
+  // Category 1 (Taiwan table): Policies
   if (
-    /經濟部|能源署|產發署|行政院|環境部|交通部|航港局|海委會|海保署|漁業署|標準局|國發會|立法院|立院|政府|部長|次長|經濟部長|官員|政策|法規|條例|國產化|躉購|放寬|放行|補貼|能源轉型|賴建信|郭智輝|龔明鑫|経産省|経済産業省|国交省|国土交通省|環境省|再エネ海域利用法|促進区域|有望区域|制度|補助金|政府|産業通商資源部|산업통상자원부|산업부|해수부|국회|특별법|정책|규제|국산화|government|gov't|ministry|minister|moea|motie|meti|mlit|doe|boem|crown estate|european commission|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local content|energy transition|president|mayor/i.test(
+    /經濟部|能源署|產發署|行政院|環境部|交通部|海委會|海保署|標準局|標檢局|國發會|立法院|立院|單一服務窗口|政府|部長|次長|經濟部長|官員|政策|法規|條例|電業法|國產化|在地化|躉購|保底|併網展延|放寬|放行|補貼|能源轉型|二次能源轉型|淨零|賴建信|郭智輝|龔明鑫|経産省|経済産業省|国交省|国土交通省|環境省|再エネ海域利用法|促進区域|有望区域|制度|補助金|産業通商資源部|산업통상자원부|산업부|해수부|국회|특별법|정책|규제|국산화|government|gov't|ministry|minister|moea|motie|meti|mlit|doe|boem|crown estate|european commission|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local content|energy transition|president|mayor/i.test(
       text
     )
   ) {
     addScore('Government & Policy', 4);
   }
 
+  // Category 4 (Taiwan table): Tender & Permitting
   if (
-    /區塊開發|R3\.[1234]|3-[1234]|選商|競標|招標|開標|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|海纜上岸|審查|許可|行政契約|申設|公募|ラウンド|第[1234]弾|事業者選定|環境アセス|アセスメント|占有許可|입찰|경쟁입찰|공모|고정가격계약|환경영향평가|발전사업허가|공유수면|auction|tender|bid\b|bidding|bid review|cfd|permitting|permit|consent|consenting|planning|allocation|lease auction|site exclusivity|round\s*[1-4]/i.test(
+    /區塊開發|R3\.[1234]|3-[1234]|2\+1|選商|選商規則|競標|招標|決標|開標|流標|截標|標案|投標|得標金額|政府電子採購網|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|環評書件|海纜上岸|審查|許可|行政契約|申設|代墊工程款|優分析|UAnalyze|公募|ラウンド|第[1234]弾|事業者選定|環境アセス|アセスメント|占有許可|입찰|경쟁입찰|공모|고정가격계약|환경영향평가|발전사업허가|공유수면|auction|tender|bid\b|bidding|bid review|cfd|permitting|permit|consent|consenting|planning|allocation|lease auction|site exclusivity|eia\b|round\s*[1-4]/i.test(
       text
     )
   ) {
     addScore('Tenders & Permitting', 4);
   }
 
+  // Category 5 (Taiwan table): Vessel & Maritime
   if (
-    /聯貸|融資|融保|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|CPPA|\bPPA\b|併購|入股|股權|外資投資|發債|綠色債|台積電|TSMC|ファイナンス|プロジェクトファイナンス|融資|出資|買収|株式|撤退|採算|PF|프로젝트 파이낸싱|투자|지분|인수|금융|전력구매계약|REC|finan|loan|acquire|acquisition|stake|equity|fund|cppa|offtake|revenue|earnings|bank|credit/i.test(
+    /航港局|漁業署|礙航公告|航船布告|航行安全|航行空間|航道|海事工程|風電維運船|安裝船|佈纜船|布纜船|敷設船|工作船|維運船|工程船|風電船|運輸船|船舶|造船|船廠|海上模擬|動態定位|動態補償棧橋|東方風能|Orient Wind Power|Orient Adventurer|嘉時航運|MP Wind Archer|\bPKR\b|台船環海|\bCDWE\b|SEAONICS|翡翠輪|Green Jade|台中港|台北港|興達港|高雄港|安平港|港埠|作業船|SEP船|港湾|基地港|설치선|전용항만|조선소|\bwtiv\b|\bsov\b|\bcsov\b|\bctv\b|vessel|cable[- ]?lay(?:ing)? vessel|service operation vessel|offshore support vessel|crew transfer vessel|heavy[- ]lift|shipyard|maritime|navigation warning|exclusion zone|gangway/i.test(
       text
     )
   ) {
-    addScore('Finance & CPPA', 3);
+    addScore('Vessel & Maritime', 5);
   }
 
+  // Category 6 (Taiwan table): CPPA / PPA / Green Power & Project Finance
   if (
-    /世紀鋼|世紀風電|世紀能源|永冠|森崴|東方風能|台船|興達海基|上緯|華新|大亞|天力|金豐|東元|中興電|華城|亞力|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|葉片|風機|變壓器|海纜|海事工程|安裝船|佈纜船|工作船|維運船|台中港|台北港|興達港|高雄港|安平港|採購|合約|得標|訂單|供應鏈|サプライチェーン|モノパイル|ジャケット|基礎|作業船|SEP船|敷設船|港湾|基地港|海底ケーブル|風車|ブレード|ナセル|受注|계약|수주|공급망|터빈|하부구조물|모노파일|재킷|해저케이블|설치선|전용항만|조선소|두산에너빌리티|한화오션|씨에스윈드|세아윈드|foundation|turbine|vessel|cable|epc|contract|supply chain|manufacturer|shipyard|monopile|jacket|nacelle|blade|tower|geotechnical|subsea|\bwtiv\b|\bsov\b|\bctv\b|deme|siemens gamesa|vestas|doosan|hanwha|hyundai|cs wind/i.test(
+    /聯貸|融資|融保|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|綠電轉供|綠電分售|綠電採購|綠市集|餘電|電力交易市場|輔助服務|電力週報|\bT-REC\b|再生能源憑證|憑證中心|\bPOXA\b|璞克斯|\bRE100\b|\bAIDC\b|資料中心|半導體|台積電|\bTSMC\b|併購|入股|股權|外資投資|發債|綠色債|ファイナンス|プロジェクトファイナンス|出資|買収|株式|撤退|採算|\bPF\b|프로젝트 파이낸싱|투자|지분|인수|금융|전력구매계약|\bREC\b|finan|loan|acquire|acquisition|stake|equity|\bfund(?:s|ing)?\b|cppa|\bppa\b|offtake|green power|wheeling|revenue|earnings|\bbank(?:ing|s)?\b|credit/i.test(
+      text
+    )
+  ) {
+    addScore('Finance & CPPA', 4);
+  }
+
+  // Category 3 (Taiwan table): Supply chain & Contracts
+  if (
+    /公開資訊觀測站|海洋科技產業創新專區|MTIC|重訊|在手訂單|世紀鋼|世紀風電|世紀能源|永冠|森崴|台船|CSBC|DEME|興達海基|上緯|華新|華新麗華|Walsin|NKT|大亞|天力|金豐|東元|中興電|華城|亞力|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|鋼構|葉片|風機|變壓器|海纜|海底電纜|海纜廠|海底電纜廠|採購|合約|得標|訂單|供應鏈|供應商|サプライチェーン|モノパイル|ジャケット|基礎|海底ケーブル|風車|ブレード|ナセル|受注|계약|수주|공급망|터빈|하부구조물|모노파일|재킷|해저케이블|두산에너빌리티|한화오션|씨에스윈드|세아윈드|foundation|turbine|cable|epc|contract|supply chain|manufacturer|monopile|jacket|nacelle|blade|tower|geotechnical|subsea|siemens gamesa|vestas|doosan|hanwha|hyundai|cs wind/i.test(
       text
     )
   ) {
@@ -422,20 +479,21 @@ function classifyArticleTopics(
   }
 
   if (
-    /併網|併聯點|電網|電網強韌|變電站|升降壓站|輸電|配電|饋線|儲能|系統連系|送電網|送電線|連系線|変電所|蓄電池|電力網|계통|전력망|송전|변전소|에너지저장|ESS|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment/i.test(
+    /併網|併聯點|電網|電網強韌|變電站|升降壓站|輸電|配電|饋線|儲能|E-dReg|系統連系|送電網|送電線|連系線|変電所|蓄電池|電力網|계통|전력망|송전|변전소|에너지저장|ESS|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment/i.test(
       text
     )
   ) {
     addScore('Grid & Storage', 3);
   }
 
+  // Category 2 (Taiwan table): Windfarms & Project Updates
   if (
     !isPrimarilyNonWind &&
-    /商轉|完工|併聯|安裝|吊裝|運維|維運|開工|動工|風場|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海盛|又德|海鼎|運転開始|着工|建設|保守|点検|洋上風力発電所|준공|착공|상업운전|가동|단지|운영|유지보수|wind farm|installation|installed|commissioned|commissioning|full capacity|full throttle|operation|o&m|construction|milestone|remediation|anma|sinan|shinan|bandibuli|akita|noshiro|choshi|ishikari|goto|dogger bank|nordlicht/i.test(
+    /商轉|完工|併聯|全數併網|併網目標|安裝|吊裝|運維|維運|開工|動工|風場|離岸風場|海龍|渢妙|大彰化|彰芳|西島|中能|允能|海洋風電|台電二期|海盛|又德|海鼎|EnergyOMNI|全能源|運転開始|着工|建設|保守|点検|洋上風力発電所|준공|착공|상업운전|가동|단지|운영|유지보수|wind farm|installation|installed|commissioned|commissioning|full capacity|full throttle|operation|o&m|construction|milestone|remediation|anma|sinan|shinan|bandibuli|akita|noshiro|choshi|ishikari|goto|dogger bank|nordlicht/i.test(
       text
     )
   ) {
-    addScore('Wind Farm Update', 2);
+    addScore('Wind Farm Update', 3);
   }
 
   const ranked = Array.from(scores.entries())
@@ -475,21 +533,24 @@ const ENTITY_FEATURE_PATTERNS: {
   { key: 'entity:century_wind', label: 'Century Wind / 世紀鋼', pattern: /世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy/i },
   { key: 'entity:shinfox', label: 'Shinfox / 森崴', pattern: /森崴|Shinfox/i },
   { key: 'entity:yeong_guan', label: 'Yeong Guan / 永冠', pattern: /永冠|Yeong Guan/i },
-  { key: 'entity:dong_fang', label: 'Dong Fang / 東方風能', pattern: /東方風能|Dong Fang/i },
+  { key: 'entity:dong_fang', label: 'Dong Fang / 東方風能', pattern: /東方風能|Dong Fang|Orient Wind Power|Orient Adventurer/i },
+  { key: 'entity:pkr', label: 'PKR Offshore / 嘉時航運', pattern: /嘉時航運|MP Wind Archer|\bPKR\b/i },
   { key: 'entity:cdwe', label: 'CDWE / 台船環海', pattern: /台船環海|台船|\bCSBC\b|\bCDWE\b/i },
   { key: 'entity:hsinda', label: 'Hsinda Marine / 興達海基', pattern: /興達海基/i },
   { key: 'entity:swancor', label: 'Swancor / 上緯', pattern: /上緯|Swancor/i },
   { key: 'entity:tien_li', label: 'Tien Li / 天力', pattern: /天力/i },
-  { key: 'entity:walsin', label: 'Walsin / 華新麗華', pattern: /華新麗華|華新/i },
+  { key: 'entity:walsin', label: 'Walsin & NKT / 華新麗華', pattern: /華新麗華|華新|\bNKT\b/i },
   { key: 'entity:fortune_elec', label: 'Fortune Electric / 華城', pattern: /華城/i },
   { key: 'entity:teco', label: 'TECO / 東元', pattern: /東元/i },
   { key: 'entity:chem', label: 'CHEM / 中興電', pattern: /中興電/i },
   { key: 'entity:zonal_dev', label: 'Zonal Dev / 區塊開發', pattern: /區塊開發|R3\.[1234]|3-[1234]/i },
   { key: 'entity:localization', label: 'Localization / 國產化', pattern: /國產化|localization|local content/i },
   { key: 'entity:moea_ea', label: 'MOEA & EA / 經濟部能源署', pattern: /經濟部|能源署|產發署|\bMOEA\b/i },
+  { key: 'entity:motcmpb_fa', label: 'MOTCMPB & FA / 航港局·漁業署', pattern: /航港局|漁業署|礙航公告/i },
+  { key: 'entity:moenv', label: 'MOENV EIA / 環境部環評', pattern: /環境部|環評/i },
   { key: 'entity:taipower', label: 'Taipower / 台電', pattern: /台電|Taipower/i },
   { key: 'entity:tsmc', label: 'TSMC / 台積電', pattern: /台積電|\bTSMC\b/i },
-  { key: 'entity:cppa', label: 'CPPA / 購售電', pattern: /CPPA|\bPPA\b|購售電|綠電交易|企業購電/i },
+  { key: 'entity:cppa', label: 'CPPA & T-REC / 購售電與憑證', pattern: /CPPA|\bPPA\b|購售電|綠電交易|企業購電|綠電轉供|T-REC|再生能源憑證|RE100/i },
   { key: 'entity:floating', label: 'Floating Wind / 浮動式', pattern: /浮動式|浮式風|floating\s+(?:offshore\s+)?wind/i },
   { key: 'entity:ports', label: 'Ports / 港口基建', pattern: /台中港|台北港|興達港|高雄港|安平港|馬公港/i },
   { key: 'entity:solar_pv', label: 'Solar PV / 太陽能光電', pattern: /太陽能|太陽光電|光電|太陽光|メガソーラー|태양광|solar|photovoltaic/i },
@@ -559,7 +620,7 @@ function extractArticleFeatures(
 }
 
 const TIER_1_ORIGINALS =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|Taipei Times|Focus Taiwan|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|4C Offshore|GWEC|REVE|Windfair|Windpower Engineering|Windpowernl|CleanTechnica|gCaptain|Splash247|Canary Media|Heatmap News|Utility Dive|T&D World|Energy-Storage\.News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스|에너지신문)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|報導者|公視新聞網|公視|太報|民報|Taipei Times|Focus Taiwan|Taiwan News|EnergyOMNI|POXA|T-REC|經濟部能源署|風力發電單一服務窗口|交通部航港局|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|4C Offshore|GWEC|REVE|Windfair|Windpower Engineering|Windpowernl|CleanTechnica|gCaptain|Splash247|Canary Media|Heatmap News|Utility Dive|T&D World|Energy-Storage\.News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스|에너지신문)/i;
 const AGGREGATORS =
   /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam|ライブドア|livedoor|naver|네이버/i;
 
@@ -671,10 +732,10 @@ export const BLOCKED_PRC_SOURCES =
 export const PRC_ONLY_TERMS =
   /海上風電|中廣核|三峽集團|國家電投|華能|大唐|華電|國家能源集團|龍源電力|明陽智能|金風科技|遠景能源|東方電氣|運達股份|上海電氣|十四五|十五五|深圳|廣東|江蘇|陽江|揭陽|海南|遼寧|廣西|寧波|鹽城|如東|珠海|汕頭|湛江|青島|大連|渤海|東海風電/i;
 export const TW_STRONG_ENTITIES =
-  /海龍|Hai Long|渢妙|Fengmiao|海洋風電|Formosa|海能|允能|Yunneng|彰芳|西島|大彰化|Greater Changhua|中能|Zhong Neng|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|台電|Taipower|區塊開發|R3\.1|R3\.2|R3\.3|3-1|3-2|3-3|3-4|國產化|躉購|融保|台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科|世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy|台船|CSBC|森崴|Shinfox|永冠|Yeong Guan|東方風能|Dong Fang|上緯|Swancor|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|Northland|哥本哈根基礎建設|萊茵|台積電|TSMC|華城|亞力|大亞|華新|兆豐|中鋼|星能|歐商|歐洲商會|\bECCT\b|賴建信/i;
+  /海龍|Hai Long|渢妙|Fengmiao|海洋風電|Formosa|海能|允能|Yunneng|彰芳|西島|大彰化|Greater Changhua|中能|Zhong Neng|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|環境部|標檢局|憑證中心|T-REC|台電|Taipower|區塊開發|R3\.1|R3\.2|R3\.3|3-1|3-2|3-3|3-4|國產化|躉購|融保|台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科|世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy|台船|CSBC|森崴|Shinfox|永冠|Yeong Guan|東方風能|Dong Fang|Orient Wind Power|Orient Adventurer|嘉時航運|MP Wind Archer|上緯|Swancor|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|Northland|哥本哈根基礎建設|萊茵|台積電|TSMC|華城|亞力|大亞|華新|兆豐|中鋼|星能|歐商|歐洲商會|\bECCT\b|賴建信|POXA|EnergyOMNI|綠電轉供|綠電交易|企業購電/i;
 export const TW_GEO = /台灣|臺灣|Taiwan|中華民國/i;
 export const TW_PUBLISHER =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|公視|Yahoo|LINE TODAY|鉅亨網|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|Rti|中央廣播|BigGo|聚財網|CMoney|WindTAIWAN)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|報導者|公視新聞網|公視|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|EnergyOMNI|POXA|T-REC|經濟部能源署|風力發電單一服務窗口|交通部航港局|優分析|UAnalyze|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|三立|SETN|Yahoo|LINE TODAY|鉅亨網|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|Rti|中央廣播|BigGo|聚財網|CMoney|WindTAIWAN|蕃新聞|yam)/i;
 export const FOREIGN_GEO =
   /中國|大陸|廣東|江蘇|浙江|福建|山東|陽江|揭陽|深圳|海南|遼寧|廣西|香港|澳門|美國|紐澤西|川普|新英格蘭|麻州|紐約|英國|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|越南|菲律賓|澳洲|印度|紐西蘭|United States|New Jersey|New England|Massachusetts|New York|Trump|Britain|North Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South Korea|Australia|Philippines|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
 
@@ -938,6 +999,266 @@ async function parseWindTaiwanFeed(url: string) {
   };
 }
 
+async function parseEa01WindNewsFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from EA01 Wind Portal`);
+  const html = await res.text();
+  const now = Date.now();
+  const matches = [
+    ...html.matchAll(
+      /<a\s+href="(\/d0107\/NewsDetail\/[^"]+)"[^>]*title="([^"]*)"[^>]*>\s*<span>(\d{4}-\d{2}-\d{2})<\/span>/gi
+    ),
+  ];
+  const items = matches.map((m) => {
+    const link = `https://ea01.moeaea.gov.tw${m[1]}`;
+    const title = decodeHtmlEntities(m[2]).replace(/\s+/g, ' ').trim();
+    const ms = Date.parse(`${m[3]}T09:00:00+08:00`);
+    const safeMs = isNaN(ms) ? now : Math.min(now, ms);
+    return {
+      guid: `ea01-${m[1]}`,
+      title,
+      link,
+      pubDate: new Date(safeMs).toUTCString(),
+      contentSnippet: '經濟部能源署「風力發電單一服務窗口」最新公告與政策資訊。',
+      categories: ['Policies'],
+    };
+  });
+  return { title: '風力發電單一服務窗口', items };
+}
+
+async function parseMoeaeaNewsHtmlFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from MOEA EA`);
+  const html = await res.text();
+  const now = Date.now();
+  const matches = [
+    ...html.matchAll(
+      /<a[^>]+href="(?:\.\.\/\.\.\/populace\/news\/)?(News\.aspx\?kind=1&(?:amp;)?menu_id=41&(?:amp;)?news_id=\d+)"[^>]*>([\s\S]*?)<\/a>\s*<span[^>]*>\((\d{2,3})-(\d{2})-(\d{2})\)<\/span>/gi
+    ),
+  ];
+  const items = matches.map((m) => {
+    const rel = m[1].replace(/&amp;/g, '&');
+    const title = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    const yyyy = Number(m[3]) + 1911;
+    const ms = Date.parse(`${yyyy}-${m[4]}-${m[5]}T09:00:00+08:00`);
+    const safeMs = isNaN(ms) ? now : Math.min(now, ms);
+    return {
+      guid: `moeaea-${rel}`,
+      title,
+      link: `https://www.moeaea.gov.tw/ECW/populace/news/${rel}`,
+      pubDate: new Date(safeMs).toUTCString(),
+      contentSnippet: '經濟部能源署新聞稿與再生能源政策動態。',
+      categories: ['Policies'],
+    };
+  });
+  return { title: '經濟部能源署', items };
+}
+
+async function parseStormKeywordFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from Storm Media`);
+  const html = await res.text();
+  const items: any[] = [];
+  const seen = new Set<string>();
+  const scripts = [
+    ...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi),
+  ];
+  for (const s of scripts) {
+    try {
+      const parsed = JSON.parse(s[1]);
+      const graph = Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
+      for (const node of graph) {
+        if (node?.['@type'] === 'ItemList' && Array.isArray(node.itemListElement)) {
+          for (const el of node.itemListElement) {
+            const art = el?.item;
+            if (!art?.headline || !art?.url) continue;
+            const cleanUrl = String(art.url).replace('storm.mg//article/', 'storm.mg/article/');
+            if (seen.has(cleanUrl)) continue;
+            seen.add(cleanUrl);
+            items.push({
+              guid: cleanUrl,
+              title: decodeHtmlEntities(String(art.headline)).trim(),
+              link: cleanUrl,
+              pubDate: art.datePublished || undefined,
+              contentSnippet: '風傳媒離岸風電專區報導。',
+              categories: ['Wind Farm Update'],
+            });
+          }
+        }
+      }
+    } catch {
+      // Skip non-JSON or unrelated schema blocks
+    }
+  }
+  return { title: '風傳媒', items };
+}
+
+async function parseEnergyOmniFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from EnergyOMNI`);
+  const html = await res.text();
+  const now = Date.now();
+  const anchors = [
+    ...html.matchAll(
+      /<a\s+href="(https:\/\/www\.energy-omni\.com\/(?:en\/)?news\/article\/[^"]+)">([\s\S]*?)<\/a>/gi
+    ),
+  ];
+  const items: any[] = [];
+  const seen = new Set<string>();
+  for (const m of anchors) {
+    const link = m[1];
+    if (seen.has(link)) continue;
+    const body = m[2];
+    const dateMatch = body.match(/<span class="date[^"]*">([^<]+)<\/span>/i);
+    const titleMatch = body.match(/<span class="itemTitle[^"]*">([\s\S]*?)<\/span>/i);
+    if (!dateMatch || !titleMatch) continue;
+    seen.add(link);
+    const contentMatch = body.match(/<span class="content[^"]*">([\s\S]*?)<\/span>/i);
+    const parsedMs = Date.parse(dateMatch[1].replace(/\./g, '').trim());
+    if (isNaN(parsedMs)) continue;
+    const safeMs = Math.min(now, parsedMs + 9 * 3600 * 1000);
+    items.push({
+      guid: link,
+      title: decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim(),
+      link,
+      pubDate: new Date(safeMs).toUTCString(),
+      contentSnippet: contentMatch
+        ? decodeHtmlEntities(contentMatch[1].replace(/<[^>]+>/g, ' '))
+            .replace(/\s+/g, ' ')
+            .trim()
+        : '',
+      categories: [],
+    });
+  }
+  return { title: 'EnergyOMNI 全能源', items };
+}
+
+async function parsePoxaFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from POXA Energy`);
+  const html = await res.text();
+  const now = Date.now();
+  const matches = [...html.matchAll(/<a\s+href="(\/report\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
+  const items: any[] = [];
+  const seen = new Set<string>();
+  for (const m of matches.slice(0, 25)) {
+    const link = `https://info.poxa.io${m[1]}`;
+    if (seen.has(link)) continue;
+    const h2 = m[2].match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    if (!h2) continue;
+    const rawTitle = decodeHtmlEntities(h2[1].replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    const dateMatch = rawTitle.match(/^(\d{4})\/(\d{2})\/(\d{2})\s*/);
+    if (!dateMatch) continue;
+    seen.add(link);
+    const title = rawTitle.slice(dateMatch[0].length).trim() || rawTitle;
+    const pMatch = m[2].match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    const ms = Date.parse(`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}T09:00:00+08:00`);
+    const safeMs = isNaN(ms) ? now : Math.min(now, ms);
+    items.push({
+      guid: link,
+      title,
+      link,
+      pubDate: new Date(safeMs).toUTCString(),
+      contentSnippet: pMatch
+        ? decodeHtmlEntities(pMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+        : '',
+      categories: ['CPPA'],
+    });
+  }
+  return { title: 'POXA Energy', items };
+}
+
+async function parseReccessaryFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from Reccessary`);
+  const html = await res.text();
+  const now = Date.now();
+  const matches = [
+    ...html.matchAll(/<a\s+href="(\/zh-tw\/news\/[^"]+)"\s+class="item"[^>]*>([\s\S]*?)<\/a>/gi),
+  ];
+  const items: any[] = [];
+  for (const m of matches) {
+    const link = `https://www.reccessary.com${m[1]}`;
+    const body = m[2];
+    const dateMatch = body.match(/<i\s+class="date">(\d{4}-\d{2}-\d{2})<\/i>/i);
+    const nameMatch = body.match(/<h3\s+class="name">([\s\S]*?)<\/h3>/i);
+    if (!dateMatch || !nameMatch) continue;
+    const sumMatch = body.match(/<div\s+class="summary">([\s\S]*?)<\/div>/i);
+    const ms = Date.parse(`${dateMatch[1]}T09:00:00+08:00`);
+    const safeMs = isNaN(ms) ? now : Math.min(now, ms);
+    items.push({
+      guid: link,
+      title: decodeHtmlEntities(nameMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim(),
+      link,
+      pubDate: new Date(safeMs).toUTCString(),
+      contentSnippet: sumMatch
+        ? decodeHtmlEntities(sumMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+        : '',
+      categories: ['CPPA'],
+    });
+  }
+  return { title: 'Reccessary', items };
+}
+
+async function parseTrecFeed(url: string) {
+  const res = await fetch(url, {
+    headers: WIND_TAIWAN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from T-REC`);
+  const html = await res.text();
+  const now = Date.now();
+  const matches = [
+    ...html.matchAll(
+      /<a\s+href="(https?:\/\/www\.trec\.org\.tw\/(?:hot-news|activity)\/(\d{4}-\d{2}-\d{2})[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi
+    ),
+  ];
+  const items: any[] = [];
+  const seen = new Set<string>();
+  for (const m of matches) {
+    const link = m[1];
+    if (seen.has(link)) continue;
+    seen.add(link);
+    const title = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (!title) continue;
+    const ms = Date.parse(`${m[2]}T09:00:00+08:00`);
+    const safeMs = isNaN(ms) ? now : Math.min(now, ms);
+    items.push({
+      guid: link,
+      title,
+      link,
+      pubDate: new Date(safeMs).toUTCString(),
+      contentSnippet: '國家再生能源憑證中心（T-REC）最新消息與綠電憑證動態。',
+      categories: ['CPPA'],
+    });
+  }
+  return { title: 'T-REC 憑證中心', items };
+}
+
 const feedCache = new Map<string, { data: any; timestamp: number }>();
 const inFlightFeeds = new Map<string, Promise<any>>();
 const FEED_CACHE_TTL_MS = 2 * 60 * 1000;
@@ -957,6 +1278,20 @@ async function parseWithRetry(parser: Parser, url: string) {
       let data: any;
       if (/^https:\/\/(?:www\.)?windtaiwan\.com\/Article\.aspx/i.test(url)) {
         data = await parseWindTaiwanFeed(url);
+      } else if (/^https:\/\/ea01\.moeaea\.gov\.tw\/d0107\/News/i.test(url)) {
+        data = await parseEa01WindNewsFeed(url);
+      } else if (/^https:\/\/(?:www\.)?moeaea\.gov\.tw\/ECW\/populace\/news\/News\.aspx/i.test(url)) {
+        data = await parseMoeaeaNewsHtmlFeed(url);
+      } else if (/^https:\/\/(?:www\.)?storm\.mg\/keyword\//i.test(url)) {
+        data = await parseStormKeywordFeed(url);
+      } else if (/^https:\/\/(?:www\.)?energy-omni\.com\/(?:en\/)?news\/categories/i.test(url)) {
+        data = await parseEnergyOmniFeed(url);
+      } else if (/^https:\/\/info\.poxa\.io\/?$/i.test(url)) {
+        data = await parsePoxaFeed(url);
+      } else if (/^https:\/\/(?:www\.)?reccessary\.com\/zh-tw\/news\/list\//i.test(url)) {
+        data = await parseReccessaryFeed(url);
+      } else if (/^https:\/\/(?:www\.)?trec\.org\.tw\/hot-news/i.test(url)) {
+        data = await parseTrecFeed(url);
       } else {
         try {
           data = await parser.parseURL(url);
@@ -986,6 +1321,9 @@ async function fetchArticles(
 ) {
   const parser = new Parser({
     timeout: 10000,
+    customFields: {
+      item: [['a10:updated', 'a10Updated']],
+    },
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -1041,13 +1379,14 @@ async function fetchArticles(
       const language = detectLanguage(title + ' ' + summary);
       const topics = classifyArticleTopics(title, summary, rawCategories);
 
+      const resolvedPubDate = item.pubDate || item.isoDate || item.a10Updated;
       return {
         id: item.guid ?? `${feed.title || 'source'}-${item.link || index}`,
         title,
         source,
         summary,
         link: item.link ?? '#',
-        pubDate: item.pubDate,
+        pubDate: resolvedPubDate,
         language,
         topics,
         isDedicatedWindFeed,
@@ -1215,6 +1554,17 @@ async function fetchArticles(
 }
 
 // API Routes
+app.get('/api/sources', (_req, res) => {
+  const sources = buildMasterSourcesCatalog(googleNewsRss);
+  const totalFeeds = sources.filter((s) => s.kind === 'feed').length;
+  const totalPortals = sources.filter((s) => s.kind === 'indexed_portal').length;
+  res.json({
+    sources,
+    totalFeeds,
+    totalPortals,
+  });
+});
+
 app.get('/api/articles', async (req, res) => {
   try {
     const category = (req.query.category as string) || 'taiwan';

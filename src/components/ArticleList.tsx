@@ -46,6 +46,8 @@ const TOPIC_BADGE_STYLES: Record<TopicTag, string> = {
     'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/80 dark:hover:bg-indigo-900/60',
   'Supply Chain & Contracts':
     'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/80 dark:hover:bg-teal-900/60',
+  'Vessel & Maritime':
+    'bg-cyan-50 text-cyan-800 border-cyan-200 hover:bg-cyan-100 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/80 dark:hover:bg-cyan-900/60',
   'Finance & CPPA':
     'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80 dark:hover:bg-emerald-900/60',
   'Floating Wind':
@@ -61,6 +63,7 @@ const TOPIC_ACTIVE_STYLES: Record<TopicTag, string> = {
   'Government & Policy': 'bg-rose-600 text-white border-rose-600',
   'Tenders & Permitting': 'bg-indigo-600 text-white border-indigo-600',
   'Supply Chain & Contracts': 'bg-teal-600 text-white border-teal-600',
+  'Vessel & Maritime': 'bg-cyan-600 text-white border-cyan-600',
   'Finance & CPPA': 'bg-emerald-600 text-white border-emerald-600',
   'Floating Wind': 'bg-violet-600 text-white border-violet-600',
   'Grid & Storage': 'bg-slate-700 text-white border-slate-700',

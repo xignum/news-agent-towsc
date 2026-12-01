@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Nav from './components/Nav';
 import ArticleList from './components/ArticleList';
+import SheetsSyncModal from './components/SheetsSyncModal';
 import { Article, FeedCategory, ArticlesResponse } from './types';
 import { useSharedTraining } from './hooks/useSharedTraining';
 
@@ -37,6 +38,7 @@ export default function App() {
   }, [darkMode]);
 
   const shared = useSharedTraining();
+  const [sheetsModalOpen, setSheetsModalOpen] = useState(false);
   const [domainInput, setDomainInput] = useState('');
   const [domainError, setDomainError] = useState<string | null>(null);
   const [domainSaving, setDomainSaving] = useState(false);
@@ -106,6 +108,7 @@ export default function App() {
         onSelectCategory={setCategory}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+        onOpenSheetsSync={() => setSheetsModalOpen(true)}
         user={shared.user}
         authReady={shared.authReady}
         authBusy={shared.authBusy}
@@ -238,6 +241,13 @@ export default function App() {
           />
         )}
       </main>
+
+      <SheetsSyncModal
+        isOpen={sheetsModalOpen}
+        onClose={() => setSheetsModalOpen(false)}
+        articles={articles}
+        currentCategory={category}
+      />
     </div>
   );
 }

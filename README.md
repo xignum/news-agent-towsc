@@ -7,13 +7,13 @@ Bilingual (Traditional Chinese & English) RSS news aggregator focused on **Taiwa
 ## Features
 
 - **Five Curated Views:**
-  - **Taiwan (`#/taiwan`):** 23 targeted feeds combining `OffshoreWIND.biz`, `WindTAIWAN` (6 sections), `TechNews`, `CNA Finance/Technology`, `Taipei Times`, and bilingual Google News queries covering policy, Zonal Development, developers, supply chain, CPPA, ports/maritime, and business media.
+  - **Taiwan (`#/taiwan`):** 44 targeted feeds combining `OffshoreWIND.biz`, `WindTAIWAN` (6 sections), `PTS (公視新聞網)`, `The Reporter (報導者)`, `Economic Daily / UDN (經濟日報・聯合報產經)`, `LTN Business (自由財經)`, `MOEA Energy Administration` (RSS & News archive), `Wind Power Single Service Window`, `Maritime & Port Bureau (航港局)` (Navigation Warnings & Wind Channel Safety), `Storm Media`, `EnergyOMNI`, `POXA Energy`, `Reccessary` (3 sections), `T-REC`, `TechNews` (Main & Energy Tech), `CNA Finance/Technology`, `Taipei Times`, and bilingual Google News `site:` queries covering all 6 Taiwan categories (`Policies`, `Windfarms`, `Supply chain`, `Tender`, `Vessel`, `CPPA / PPA / Green Power`).
   - **Japan (`#/japan`):** 8 bilingual feeds combining `OffshoreWIND.biz`, `Smart Japan`, `WindTAIWAN`, and EN/JA queries covering METI rounds, Akita/Choshi/Ishikari/Goto projects, and Japanese utilities/consortia.
   - **Korea (`#/korea`):** 12 bilingual feeds combining `Korea Wind Intelligence`, `OffshoreWIND.biz`, `Electric Times (전기신문)`, `Energy News (에너지신문)`, `Today Energy (투데이에너지)`, `E2 News (이투뉴스)`, `WindTAIWAN`, and EN/KO MOTIE/tender queries.
-  - **Global (`#/global`):** 24 feeds combining direct wind/maritime/energy RSS (`OffshoreWIND.biz`, `Korea Wind Intelligence`, `Recharge`, `Windpower Monthly`, `Windpower Engineering`, `CleanTechnica Wind`, `GWEC`, `REVE`, `Windfair`, `Energy-Storage.News`, `gCaptain`, `Splash247`, `Canary Media`, `Heatmap News`, `Utility Dive`, `T&D World`, `Electrek`, `Windpowernl`, `WindTAIWAN`), global & European Google News queries, auctions (`CfD`, `BOEM`, `Crown Estate`), OEMs, and trade press (`reNEWS`, `4C Offshore`, `Offshore Energy`, `The Guardian`).
-  - **All (`#/all`):** Deduplicated union of all 58 unique feeds.
+  - **Global (`#/global`):** 23 feeds combining direct wind/maritime/energy RSS (`OffshoreWIND.biz`, `Recharge`, `Windpower Monthly`, `Windpower Engineering`, `CleanTechnica Wind`, `GWEC`, `REVE`, `Windfair`, `Energy-Storage.News`, `gCaptain`, `Splash247`, `Canary Media`, `Heatmap News`, `Utility Dive`, `T&D World`, `Electrek`, `Windpowernl`, `WindTAIWAN`), global & European Google News queries, auctions (`CfD`, `BOEM`, `Crown Estate`), OEMs, and trade press (`reNEWS`, `4C Offshore`, `Offshore Energy`, `The Guardian`, `RenewableUK`).
+  - **All (`#/all`):** Deduplicated union of all 79 unique feeds.
 - **Topic Tags & Filter Bar:**
-  - `Wind Farm Update` · `Government & Policy` · `Tenders & Permitting` · `Supply Chain & Contracts` · `Finance & CPPA` · `Floating Wind` · `Grid & Storage` · `Non-Wind`
+  - `Wind Farm Update` · `Government & Policy` · `Tenders & Permitting` · `Supply Chain & Contracts` · `Vessel & Maritime` · `Finance & CPPA` · `Floating Wind` · `Grid & Storage` · `Non-Wind`
 - **Story Clustering:** Groups overlapping reports covering the same news event across outlets, keeping the highest-priority primary source visible with a `+N other sources` drawer.
 - **Per-Article Headline Translation:** On-demand `Translate` button on Traditional Chinese (`繁中`), Japanese (`日本語`), and Korean (`한국어`) cards to view English offshore-wind-domain translations alongside original headlines.
 - **Trainable Top Stories & Shared Company Memory:** Like/Dislike ranking synced across devices and teammates on your company email domain via Firebase Auth + Firestore (or local browser storage when signed out).
@@ -23,19 +23,16 @@ Bilingual (Traditional Chinese & English) RSS news aggregator focused on **Taiwa
 
 ## Verifiable Keyword & Feed Inventory
 
-All search feeds, relevance keywords, PRC/foreign exclusions, and topic classification regexes are documented verbatim in **[KEYWORDS.md](./KEYWORDS.md)** and match `server.ts` 1:1.
+All search feeds, relevance keywords, and exclusions are documented verbatim in **[KEYWORDS.md](./KEYWORDS.md)** (organized by region) and **[KEYWORDS_BY_CATEGORY.md](./KEYWORDS_BY_CATEGORY.md)** (organized by industry category: `Policies`, `Windfarms`, `Supply chain`, `Tender`, `Vessel`, `CPPA / PPA / Green Power`, `Grid & Storage`), matching `server.ts` 1:1.
 
 ### Summary of Active Taiwan Search Scopes (`TAIWAN_FEEDS`)
-1. **Direct Industry & Taiwan News Feeds:** `offshorewind.biz/feed/`, `windtaiwan.com` (6 sections), `cdn.technews.tw/feed/`, `feeds.feedburner.com/rsscna/finance`, `feeds.feedburner.com/rsscna/technology`, `taipeitimes.com/xml/index.rss`
-2. **English Broad & Projects:** `Hai Long`, `Fengmiao`, `Formosa 1/2/4`, `Yunneng`, `Zhong Neng`, `Orsted`, `Synera`, `CIP`, `Northland Power`, `RWE`, `EDF`, `Iberdrola`, `Skyborn`, `Corio`, `JERA`
-3. **English Taiwanese Media:** `Focus Taiwan`, `Taipei Times`, `Taipower`, `MOEA`
-4. **ZH Core & Wind Farms:** `離岸風電`, `離岸風場`, `風電場`, `浮動式風電`, `浮式風電`, `風力發電`
-5. **ZH Policy & Agencies:** `區塊開發`, `風電國產化`, `能源署`, `經濟部`, `產發署`, `航港局`, `海保署`, `漁業署`
-6. **ZH Green Power & Finance:** `綠電交易`, `企業購電`, `CPPA`, `購售電`, `聯貸`, `融保`, `台積電`
-7. **ZH Projects & Developers:** `沃旭`, `風睿`, `海龍`, `渢妙`, `允能`, `中能`, `海盛`, `又德`, `海鼎`, `北陸能源`, `哥本哈根基礎建設`, `萊茵`, `法電`, `道達爾`, `科理歐`, `捷熱`, `CIP`
-8. **ZH Supply Chain & OEMs:** `世紀鋼`, `世紀風電`, `世紀能源`, `興達海基`, `森崴`, `永冠`, `東方風能`, `台船環海`, `天力`, `上緯`, `華新`, `大亞`, `東元`, `中興電`, `華城`, `亞力`, `金豐`
-9. **ZH Maritime & Ports:** `海事工程`, `風電維運`, `水下基礎`, `安裝船`, `佈纜船`, `維運船`, `台中港`, `台北港`, `興達港`, `高雄港`, `安平港`
-10. **ZH Media Outlets:** `ctee.com.tw`, `money.udn.com`, `ltn.com.tw`, `technews.tw`, `cna.com.tw`, `reccessary.com`, `energytrend.com.tw`, `e-info.org.tw`, `cw.com.tw`, `bnext.com.tw`, `businesstoday.com.tw`
+1. **Direct RSS & Gov/Industry Portals:** `offshorewind.biz/feed/`, `windtaiwan.com` (6 sections), `ea01.moeaea.gov.tw`, `moeaea.gov.tw` (RSS + Archive), `motcmpb.gov.tw` (`483` & `10094`), `news.pts.org.tw`, `twreporter.org`, `money.udn.com`, `news.ltn.com.tw/rss/business.xml`, `cdn.technews.tw/feed/`, `rsscna/{finance,technology}`, `taipeitimes.com`, `storm.mg`, `energy-omni.com` (ZH/EN), `info.poxa.io`, `reccessary.com`, `trec.org.tw`
+2. **Policies:** `經濟部`, `能源署`, `產發署`, `環境部環評`, `區塊開發`, `國產化`, `電業法`, `單一服務窗口`, `moea`, `moenv.gov.tw`
+3. **Windfarms:** `Hai Long`, `Fengmiao`, `Formosa`, `Yunneng`, `Zhong Neng`, `Greater Changhua`, `Taipower Phase 2`, `Orsted`, `CIP`, `Synera`, `EnergyOMNI`, `storm.mg`, `setn.com`, `taiwannews.com.tw`, `windtech-international.com`
+4. **Supply chain:** `mops.twse.com.tw`, `mtic.org.tw`, `focustaiwan.tw`, `Century Wind (世紀鋼/世紀風電)`, `Shinfox (森崴)`, `Yeong Guan (永冠)`, `Walsin & NKT`, `CSBC`, `Taya`, `Tien Li`, `Swancor`, `Fortune Electric`
+5. **Tender:** `web.pcc.gov.tw`, `uanalyze.com.tw`, `區塊開發`, `R3.1–3.4`, `選商`, `競標`, `招標`, `決標`, `環評`, `代墊工程款`
+6. **Vessel:** `motcmpb.gov.tw` (`礙航公告`), `fa.gov.tw`, `Dong Fang (東方風能/Orient Adventurer)`, `PKR (嘉時航運/MP Wind Archer)`, `CDWE`, `海事工程`, `安裝船`, `佈纜船`, `維運船`, `n.yam.com`, `ctee.com.tw`
+7. **CPPA / PPA / Green Power:** `info.poxa.io`, `trec.org.tw` (`T-REC`), `reccessary.com`, `綠電交易`, `企業購電`, `綠電轉供`, `RE100`, `AIDC`, `TSMC`, `CPPA`, `bnext.com.tw`
 
 ---
 

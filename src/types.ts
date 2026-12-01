@@ -3,6 +3,7 @@ export type TopicTag =
   | 'Government & Policy'
   | 'Tenders & Permitting'
   | 'Supply Chain & Contracts'
+  | 'Vessel & Maritime'
   | 'Finance & CPPA'
   | 'Floating Wind'
   | 'Grid & Storage'
@@ -13,6 +14,7 @@ export const TOPIC_TAGS: TopicTag[] = [
   'Government & Policy',
   'Tenders & Permitting',
   'Supply Chain & Contracts',
+  'Vessel & Maritime',
   'Finance & CPPA',
   'Floating Wind',
   'Grid & Storage',
@@ -57,3 +59,18 @@ export interface ArticlesResponse {
   totalFeeds: number;
   lastUpdated: string;
 }
+
+export interface FeedSourceRow {
+  category: string;
+  website: string;
+  links: string;
+  description: string;
+  kind: 'feed' | 'indexed_portal';
+}
+
+export interface SourcesResponse {
+  sources: FeedSourceRow[];
+  totalFeeds: number;
+  totalPortals: number;
+}
+

@@ -1,4 +1,4 @@
-import { LogIn, LogOut, Building2, Sun, Moon } from 'lucide-react';
+import { LogIn, LogOut, Building2, Sun, Moon, FileSpreadsheet } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { FeedCategory } from '../types';
 import { WorkspaceStatus } from '../hooks/useSharedTraining';
@@ -8,6 +8,7 @@ interface NavProps {
   onSelectCategory: (category: FeedCategory) => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  onOpenSheetsSync: () => void;
   user: User | null;
   authReady: boolean;
   authBusy: boolean;
@@ -22,6 +23,7 @@ export default function Nav({
   onSelectCategory,
   darkMode,
   onToggleDarkMode,
+  onOpenSheetsSync,
   user,
   authReady,
   authBusy,
@@ -86,6 +88,16 @@ export default function Nav({
       </div>
 
       <div className="flex items-center gap-2 text-xs">
+        <button
+          type="button"
+          onClick={onOpenSheetsSync}
+          title="Sync news sources to Google Sheets"
+          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/50 px-2 py-1 font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Sheets Sync</span>
+        </button>
+
         <button
           type="button"
           onClick={onToggleDarkMode}
