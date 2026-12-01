@@ -1,0 +1,979 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import type {
+  Article,
+  ArticleEntities,
+  ArticleFeature,
+  ContentStatus,
+  FeedCategory,
+  TopicTag,
+} from './src/types.ts';
+import { FOURTEEN_DAYS_MS, SEVEN_DAYS_MS, getSourcePriority } from './serverTextUtils.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export interface StoredArticleRecord {
+  id: string;
+  canonicalUrl: string;
+  originalUrl: string;
+  title: string;
+  titleEn: string | null;
+  source: string;
+  summary: string;
+  fullText: string | null;
+  contentStatus: ContentStatus;
+  pubDate: string;
+  pubMs: number;
+  firstSeenAt: string;
+  firstSeenMs: number;
+  fetchedAt: string;
+  language: 'en' | 'zh' | 'ja' | 'ko';
+  topics: TopicTag[];
+  features: ArticleFeature[];
+  entities: ArticleEntities | null;
+  sourcePriority: number;
+  embedding: number[] | null;
+  clusterId: string | null;
+  regions: FeedCategory[];
+  feedUrl: string;
+  rawPayload: unknown;
+}
+
+export interface UpsertArticleInput {
+  id: string;
+  canonicalUrl: string;
+  originalUrl: string;
+  title: string;
+  source: string;
+  summary: string;
+  pubDate: string;
+  pubMs: number;
+  fetchedAt: string;
+  language: 'en' | 'zh' | 'ja' | 'ko';
+  topics: TopicTag[];
+  features: ArticleFeature[];
+  sourcePriority: number;
+  regions: FeedCategory[];
+  feedUrl: string;
+  rawPayload: unknown;
+  pubDateIsFallback?: boolean;
+}
+
+export interface FeedHealthRecord {
+  feedUrl: string;
+  feedName: string | null;
+  etag: string | null;
+  lastModified: string | null;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastStatus: number | null;
+  lastItemCount: number;
+  consecutiveFailures: number;
+  lastError: string | null;
+}
+
+export interface ClusterRecord {
+  clusterId: string;
+  canonicalTitle: string;
+  canonicalTitleEn: string | null;
+  centroidEmbedding: number[] | null;
+  primaryArticleId: string | null;
+  firstPubMs: number;
+  lastPubMs: number;
+  articleCount: number;
+  updatedAt: string;
+}
+
+export interface DigestRecord {
+  digestDate: string;
+  generatedAt: string;
+  articleCount: number;
+  clusterCount: number;
+  markdown: string;
+  payload: unknown;
+}
+
+function getDbFilePath(): string {
+  const configured = process.env.HUB_DB_PATH?.trim();
+  if (configured) return path.resolve(configured);
+  return path.resolve(__dirname, 'data', 'hub.sqlite');
+}
+
+function safeJsonParse<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string' || !raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function rowToArticle(row: Record<string, unknown>): StoredArticleRecord {
+  return {
+    id: String(row.id),
+    canonicalUrl: String(row.canonical_url),
+    originalUrl: String(row.original_url),
+    title: String(row.title),
+    titleEn: typeof row.title_en === 'string' ? row.title_en : null,
+    source: String(row.source),
+    summary: String(row.summary),
+    fullText: typeof row.full_text === 'string' ? row.full_text : null,
+    contentStatus: (row.content_status as ContentStatus) || 'snippet_only',
+    pubDate: String(row.pub_date),
+    pubMs: Number(row.pub_ms),
+    firstSeenAt: String(row.first_seen_at),
+    firstSeenMs: Number(row.first_seen_ms),
+    fetchedAt: String(row.fetched_at),
+    language: (row.language as 'en' | 'zh' | 'ja' | 'ko') || 'en',
+    topics: safeJsonParse<TopicTag[]>(row.topics_json, []),
+    features: safeJsonParse<ArticleFeature[]>(row.features_json, []),
+    entities: safeJsonParse<ArticleEntities | null>(row.entities_json, null),
+    sourcePriority: Number(row.source_priority || 2),
+    embedding: safeJsonParse<number[] | null>(row.embedding_json, null),
+    clusterId: typeof row.cluster_id === 'string' ? row.cluster_id : null,
+    regions: safeJsonParse<FeedCategory[]>(row.regions_json, ['all']),
+    feedUrl: String(row.feed_url),
+    rawPayload: safeJsonParse<unknown>(row.raw_payload_json, null),
+  };
+}
+
+let dbInstance: DatabaseSync | null = null;
+
+export function getHubDb(): DatabaseSync {
+  if (dbInstance) return dbInstance;
+  const dbPath = getDbFilePath();
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA busy_timeout = 5000;
+    PRAGMA synchronous = NORMAL;
+
+    CREATE TABLE IF NOT EXISTS articles (
+      id TEXT PRIMARY KEY,
+      canonical_url TEXT UNIQUE NOT NULL,
+      original_url TEXT NOT NULL,
+      title TEXT NOT NULL,
+      title_en TEXT,
+      source TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      full_text TEXT,
+      content_status TEXT NOT NULL DEFAULT 'snippet_only',
+      pub_date TEXT NOT NULL,
+      pub_ms INTEGER NOT NULL,
+      first_seen_at TEXT NOT NULL,
+      first_seen_ms INTEGER NOT NULL,
+      fetched_at TEXT NOT NULL,
+      language TEXT NOT NULL,
+      topics_json TEXT NOT NULL,
+      features_json TEXT NOT NULL,
+      entities_json TEXT,
+      source_priority INTEGER NOT NULL DEFAULT 2,
+      embedding_json TEXT,
+      cluster_id TEXT,
+      regions_json TEXT NOT NULL,
+      feed_url TEXT NOT NULL,
+      raw_payload_json TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_articles_pub_ms ON articles (pub_ms DESC);
+    CREATE INDEX IF NOT EXISTS idx_articles_first_seen ON articles (first_seen_ms ASC, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_articles_cluster ON articles (cluster_id);
+
+    CREATE TABLE IF NOT EXISTS clusters (
+      cluster_id TEXT PRIMARY KEY,
+      canonical_title TEXT NOT NULL,
+      canonical_title_en TEXT,
+      centroid_embedding_json TEXT,
+      primary_article_id TEXT,
+      first_pub_ms INTEGER NOT NULL,
+      last_pub_ms INTEGER NOT NULL,
+      article_count INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_clusters_last_pub ON clusters (last_pub_ms DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_health (
+      feed_url TEXT PRIMARY KEY,
+      feed_name TEXT,
+      etag TEXT,
+      last_modified TEXT,
+      last_attempt_at TEXT,
+      last_success_at TEXT,
+      last_status INTEGER,
+      last_item_count INTEGER NOT NULL DEFAULT 0,
+      consecutive_failures INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS digests (
+      digest_date TEXT PRIMARY KEY,
+      generated_at TEXT NOT NULL,
+      article_count INTEGER NOT NULL,
+      cluster_count INTEGER NOT NULL,
+      markdown TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS resolved_urls (
+      source_url TEXT PRIMARY KEY,
+      resolved_url TEXT NOT NULL,
+      resolved_at TEXT NOT NULL
+    );
+  `);
+  dbInstance = db;
+  return db;
+}
+
+export function getCachedResolvedUrl(sourceUrl: string): string | null {
+  const db = getHubDb();
+  const row = db
+    .prepare('SELECT resolved_url FROM resolved_urls WHERE source_url = ?')
+    .get(sourceUrl) as { resolved_url?: string } | undefined;
+  return row?.resolved_url || null;
+}
+
+export function saveCachedResolvedUrl(sourceUrl: string, resolvedUrl: string): void {
+  const db = getHubDb();
+  db.prepare(
+    `INSERT INTO resolved_urls (source_url, resolved_url, resolved_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(source_url) DO UPDATE SET
+       resolved_url = excluded.resolved_url,
+       resolved_at = excluded.resolved_at`
+  ).run(sourceUrl, resolvedUrl, new Date().toISOString());
+}
+
+export function upsertIngestedArticles(inputs: UpsertArticleInput[]): {
+  insertedIds: string[];
+  updatedIds: string[];
+} {
+  const db = getHubDb();
+  const insertedIds: string[] = [];
+  const updatedIds: string[] = [];
+
+  const selectExisting = db.prepare(
+    'SELECT id, regions_json, topics_json, first_seen_at, first_seen_ms, pub_date, pub_ms, title_en FROM articles WHERE id = ?'
+  );
+
+  const insertStmt = db.prepare(`
+    INSERT INTO articles (
+      id, canonical_url, original_url, title, title_en, source, summary,
+      full_text, content_status, pub_date, pub_ms, first_seen_at, first_seen_ms,
+      fetched_at, language, topics_json, features_json, entities_json,
+      source_priority, embedding_json, cluster_id, regions_json, feed_url, raw_payload_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'snippet_only', ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?, ?)
+  `);
+
+  const updateStmt = db.prepare(`
+    UPDATE articles SET
+      title = ?,
+      source = ?,
+      summary = CASE WHEN length(?) > length(summary) THEN ? ELSE summary END,
+      pub_date = ?,
+      pub_ms = ?,
+      fetched_at = ?,
+      topics_json = ?,
+      features_json = ?,
+      source_priority = ?,
+      regions_json = ?,
+      raw_payload_json = ?
+    WHERE id = ?
+  `);
+
+  db.exec('BEGIN');
+  try {
+    for (const art of inputs) {
+      const existing = selectExisting.get(art.id) as
+        | {
+            id: string;
+            regions_json: string;
+            topics_json: string;
+            pub_date: string;
+            pub_ms: number;
+          }
+        | undefined;
+      if (!existing) {
+        const nowMs = Date.parse(art.fetchedAt) || Date.now();
+        const titleEnInitial = art.language === 'en' ? art.title : null;
+        insertStmt.run(
+          art.id,
+          art.canonicalUrl,
+          art.originalUrl,
+          art.title,
+          titleEnInitial,
+          art.source,
+          art.summary,
+          art.pubDate,
+          art.pubMs,
+          art.fetchedAt,
+          nowMs,
+          art.fetchedAt,
+          art.language,
+          JSON.stringify(art.topics),
+          JSON.stringify(art.features),
+          art.sourcePriority,
+          JSON.stringify(Array.from(new Set([...art.regions, 'all']))),
+          art.feedUrl,
+          JSON.stringify(art.rawPayload ?? {})
+        );
+        insertedIds.push(art.id);
+      } else {
+        const prevRegions = safeJsonParse<FeedCategory[]>(existing.regions_json, ['all']);
+        const mergedRegions = Array.from(new Set([...prevRegions, ...art.regions, 'all']));
+        const prevTopics = safeJsonParse<TopicTag[]>(existing.topics_json, []);
+        const mergedTopics = Array.from(new Set([...art.topics, ...prevTopics])).slice(0, 3);
+        const effectivePubDate = art.pubDateIsFallback ? existing.pub_date : art.pubDate;
+        const effectivePubMs = art.pubDateIsFallback ? Number(existing.pub_ms) : art.pubMs;
+        updateStmt.run(
+          art.title,
+          art.source,
+          art.summary,
+          art.summary,
+          effectivePubDate,
+          effectivePubMs,
+          art.fetchedAt,
+          JSON.stringify(mergedTopics),
+          JSON.stringify(art.features),
+          art.sourcePriority,
+          JSON.stringify(mergedRegions),
+          JSON.stringify(art.rawPayload ?? {}),
+          art.id
+        );
+        updatedIds.push(art.id);
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  return { insertedIds, updatedIds };
+}
+
+export function getArticlesNeedingFullText(limit = 30): StoredArticleRecord[] {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM articles
+       WHERE full_text IS NULL AND content_status = 'snippet_only'
+       ORDER BY pub_ms DESC
+       LIMIT ?`
+    )
+    .all(limit) as Record<string, unknown>[];
+  return rows.map(rowToArticle);
+}
+
+export function updateArticleFullText(
+  id: string,
+  fullText: string | null,
+  contentStatus: ContentStatus
+): void {
+  const db = getHubDb();
+  db.prepare('UPDATE articles SET full_text = ?, content_status = ? WHERE id = ?').run(
+    fullText,
+    contentStatus,
+    id
+  );
+}
+
+export function getArticlesNeedingEnrichment(limit = 40): StoredArticleRecord[] {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM articles
+       WHERE entities_json IS NULL OR (language != 'en' AND title_en IS NULL)
+       ORDER BY pub_ms DESC
+       LIMIT ?`
+    )
+    .all(limit) as Record<string, unknown>[];
+  return rows.map(rowToArticle);
+}
+
+export function updateArticleEnrichment(
+  id: string,
+  patch: { titleEn?: string | null; entities?: ArticleEntities | null }
+): void {
+  const db = getHubDb();
+  const current = db.prepare('SELECT title_en, entities_json FROM articles WHERE id = ?').get(id) as
+    | { title_en: string | null; entities_json: string | null }
+    | undefined;
+  if (!current) return;
+
+  const nextTitleEn = patch.titleEn !== undefined ? patch.titleEn : current.title_en;
+  const nextEntitiesJson =
+    patch.entities !== undefined ? JSON.stringify(patch.entities) : current.entities_json;
+  db.prepare('UPDATE articles SET title_en = ?, entities_json = ? WHERE id = ?').run(
+    nextTitleEn,
+    nextEntitiesJson,
+    id
+  );
+}
+
+export function getPersistedTranslationByTitle(title: string): string | null {
+  const db = getHubDb();
+  const row = db
+    .prepare('SELECT title_en FROM articles WHERE title = ? AND title_en IS NOT NULL LIMIT 1')
+    .get(title) as { title_en?: string } | undefined;
+  return row?.title_en || null;
+}
+
+export function savePersistedTranslationByTitle(title: string, titleEn: string): void {
+  const db = getHubDb();
+  db.prepare('UPDATE articles SET title_en = ? WHERE title = ?').run(titleEn, title);
+}
+
+export function getArticlesNeedingEmbeddingOrCluster(limit = 80): StoredArticleRecord[] {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM articles
+       WHERE cluster_id IS NULL OR embedding_json IS NULL
+       ORDER BY pub_ms DESC
+       LIMIT ?`
+    )
+    .all(limit) as Record<string, unknown>[];
+  return rows.map(rowToArticle);
+}
+
+export function getRecentClusters(windowMinMs: number): ClusterRecord[] {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM clusters
+       WHERE last_pub_ms >= ?
+       ORDER BY last_pub_ms DESC`
+    )
+    .all(windowMinMs) as Record<string, unknown>[];
+  return rows.map((r) => ({
+    clusterId: String(r.cluster_id),
+    canonicalTitle: String(r.canonical_title),
+    canonicalTitleEn: typeof r.canonical_title_en === 'string' ? r.canonical_title_en : null,
+    centroidEmbedding: safeJsonParse<number[] | null>(r.centroid_embedding_json, null),
+    primaryArticleId: typeof r.primary_article_id === 'string' ? r.primary_article_id : null,
+    firstPubMs: Number(r.first_pub_ms),
+    lastPubMs: Number(r.last_pub_ms),
+    articleCount: Number(r.article_count || 1),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+export function saveArticleEmbeddingAndCluster(
+  articleId: string,
+  embedding: number[] | null,
+  cluster: {
+    clusterId: string;
+    canonicalTitle: string;
+    canonicalTitleEn: string | null;
+    centroidEmbedding: number[] | null;
+    primaryArticleId: string;
+    firstPubMs: number;
+    lastPubMs: number;
+    articleCount: number;
+    isNew: boolean;
+  }
+): void {
+  const db = getHubDb();
+  const nowIso = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    if (embedding) {
+      db.prepare('UPDATE articles SET embedding_json = ?, cluster_id = ? WHERE id = ?').run(
+        JSON.stringify(embedding),
+        cluster.clusterId,
+        articleId
+      );
+    } else {
+      db.prepare('UPDATE articles SET cluster_id = ? WHERE id = ?').run(cluster.clusterId, articleId);
+    }
+
+    if (cluster.isNew) {
+      db.prepare(
+        `INSERT INTO clusters (
+          cluster_id, canonical_title, canonical_title_en, centroid_embedding_json,
+          primary_article_id, first_pub_ms, last_pub_ms, article_count, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(cluster_id) DO UPDATE SET
+          canonical_title = excluded.canonical_title,
+          canonical_title_en = COALESCE(excluded.canonical_title_en, clusters.canonical_title_en),
+          centroid_embedding_json = COALESCE(excluded.centroid_embedding_json, clusters.centroid_embedding_json),
+          primary_article_id = excluded.primary_article_id,
+          first_pub_ms = MIN(clusters.first_pub_ms, excluded.first_pub_ms),
+          last_pub_ms = MAX(clusters.last_pub_ms, excluded.last_pub_ms),
+          article_count = clusters.article_count + 1,
+          updated_at = excluded.updated_at`
+      ).run(
+        cluster.clusterId,
+        cluster.canonicalTitle,
+        cluster.canonicalTitleEn,
+        cluster.centroidEmbedding ? JSON.stringify(cluster.centroidEmbedding) : null,
+        cluster.primaryArticleId,
+        cluster.firstPubMs,
+        cluster.lastPubMs,
+        cluster.articleCount,
+        nowIso
+      );
+    } else {
+      db.prepare(
+        `UPDATE clusters SET
+          canonical_title = ?,
+          canonical_title_en = COALESCE(?, canonical_title_en),
+          centroid_embedding_json = COALESCE(?, centroid_embedding_json),
+          primary_article_id = ?,
+          first_pub_ms = MIN(first_pub_ms, ?),
+          last_pub_ms = MAX(last_pub_ms, ?),
+          article_count = ?,
+          updated_at = ?
+        WHERE cluster_id = ?`
+      ).run(
+        cluster.canonicalTitle,
+        cluster.canonicalTitleEn,
+        cluster.centroidEmbedding ? JSON.stringify(cluster.centroidEmbedding) : null,
+        cluster.primaryArticleId,
+        cluster.firstPubMs,
+        cluster.lastPubMs,
+        cluster.articleCount,
+        nowIso,
+        cluster.clusterId
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export function getFeedHealthRecord(feedUrl: string): FeedHealthRecord | null {
+  const db = getHubDb();
+  const row = db.prepare('SELECT * FROM feed_health WHERE feed_url = ?').get(feedUrl) as
+    | Record<string, unknown>
+    | undefined;
+  if (!row) return null;
+  return {
+    feedUrl: String(row.feed_url),
+    feedName: typeof row.feed_name === 'string' ? row.feed_name : null,
+    etag: typeof row.etag === 'string' ? row.etag : null,
+    lastModified: typeof row.last_modified === 'string' ? row.last_modified : null,
+    lastAttemptAt: typeof row.last_attempt_at === 'string' ? row.last_attempt_at : null,
+    lastSuccessAt: typeof row.last_success_at === 'string' ? row.last_success_at : null,
+    lastStatus: typeof row.last_status === 'number' ? row.last_status : null,
+    lastItemCount: Number(row.last_item_count || 0),
+    consecutiveFailures: Number(row.consecutive_failures || 0),
+    lastError: typeof row.last_error === 'string' ? row.last_error : null,
+  };
+}
+
+export function upsertFeedHealth(update: {
+  feedUrl: string;
+  feedName?: string;
+  etag?: string | null;
+  lastModified?: string | null;
+  ok: boolean;
+  status: number;
+  itemCount?: number;
+  error?: string | null;
+}): void {
+  const db = getHubDb();
+  const existing = getFeedHealthRecord(update.feedUrl);
+  const nowIso = new Date().toISOString();
+
+  const nextFailures = update.ok ? 0 : (existing?.consecutiveFailures || 0) + 1;
+  const nextSuccessAt = update.ok ? nowIso : existing?.lastSuccessAt || null;
+  const nextEtag = update.etag !== undefined ? update.etag : existing?.etag || null;
+  const nextLastModified =
+    update.lastModified !== undefined ? update.lastModified : existing?.lastModified || null;
+  const nextItemCount =
+    update.status === 304
+      ? existing?.lastItemCount || 0
+      : update.ok
+        ? update.itemCount || 0
+        : existing?.lastItemCount || 0;
+
+  db.prepare(
+    `INSERT INTO feed_health (
+      feed_url, feed_name, etag, last_modified, last_attempt_at, last_success_at,
+      last_status, last_item_count, consecutive_failures, last_error
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(feed_url) DO UPDATE SET
+      feed_name = COALESCE(excluded.feed_name, feed_health.feed_name),
+      etag = excluded.etag,
+      last_modified = excluded.last_modified,
+      last_attempt_at = excluded.last_attempt_at,
+      last_success_at = excluded.last_success_at,
+      last_status = excluded.last_status,
+      last_item_count = excluded.last_item_count,
+      consecutive_failures = excluded.consecutive_failures,
+      last_error = excluded.last_error`
+  ).run(
+    update.feedUrl,
+    update.feedName || existing?.feedName || null,
+    nextEtag,
+    nextLastModified,
+    nowIso,
+    nextSuccessAt,
+    update.status,
+    nextItemCount,
+    nextFailures,
+    update.ok ? null : update.error || 'Fetch failed'
+  );
+}
+
+export function getAllFeedHealth(): FeedHealthRecord[] {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM feed_health
+       ORDER BY consecutive_failures DESC, last_attempt_at DESC`
+    )
+    .all() as Record<string, unknown>[];
+  return rows.map((row) => ({
+    feedUrl: String(row.feed_url),
+    feedName: typeof row.feed_name === 'string' ? row.feed_name : null,
+    etag: typeof row.etag === 'string' ? row.etag : null,
+    lastModified: typeof row.last_modified === 'string' ? row.last_modified : null,
+    lastAttemptAt: typeof row.last_attempt_at === 'string' ? row.last_attempt_at : null,
+    lastSuccessAt: typeof row.last_success_at === 'string' ? row.last_success_at : null,
+    lastStatus: typeof row.last_status === 'number' ? row.last_status : null,
+    lastItemCount: Number(row.last_item_count || 0),
+    consecutiveFailures: Number(row.consecutive_failures || 0),
+    lastError: typeof row.last_error === 'string' ? row.last_error : null,
+  }));
+}
+
+export function getStoredArticleCount(): number {
+  const db = getHubDb();
+  const row = db.prepare('SELECT COUNT(*) as cnt FROM articles').get() as { cnt: number };
+  return Number(row?.cnt || 0);
+}
+
+export function getArticlesForCategoryFromDb(
+  category: FeedCategory,
+  maxAgeDays: 7 | 14
+): Article[] {
+  const db = getHubDb();
+  const cutoffMs = Date.now() - (maxAgeDays === 14 ? FOURTEEN_DAYS_MS : SEVEN_DAYS_MS);
+  const rows = db
+    .prepare(
+      `SELECT * FROM articles
+       WHERE pub_ms >= ?
+       ORDER BY pub_ms DESC`
+    )
+    .all(cutoffMs) as Record<string, unknown>[];
+
+  const filtered = rows
+    .map(rowToArticle)
+    .filter((art) => category === 'all' || art.regions.includes(category));
+
+  const clusterGroups = new Map<string, StoredArticleRecord[]>();
+  for (const art of filtered) {
+    const key = art.clusterId || art.id;
+    const list = clusterGroups.get(key);
+    if (list) list.push(art);
+    else clusterGroups.set(key, [art]);
+  }
+
+  const uiArticles: Article[] = [];
+  for (const [, group] of clusterGroups.entries()) {
+    group.sort((a, b) => {
+      const pDiff = getSourcePriority(b.source) - getSourcePriority(a.source);
+      if (pDiff !== 0) return pDiff;
+      return b.pubMs - a.pubMs;
+    });
+    const primary = group[0];
+    const mergedTopics = Array.from(new Set(group.flatMap((g) => g.topics))).slice(0, 3);
+    const relatedSources = group.slice(1).map((item) => ({
+      id: item.id,
+      title: item.title,
+      titleEn: item.titleEn || undefined,
+      source: item.source,
+      link: item.canonicalUrl,
+      pubDate: item.pubDate,
+      language: item.language,
+    }));
+
+    uiArticles.push({
+      id: primary.id,
+      title: primary.title,
+      titleEn: primary.titleEn || undefined,
+      source: primary.source,
+      summary: primary.summary,
+      link: primary.canonicalUrl,
+      canonicalUrl: primary.canonicalUrl,
+      pubDate: primary.pubDate,
+      language: primary.language,
+      topics: mergedTopics,
+      features: primary.features,
+      sourcePriority: primary.sourcePriority,
+      clusterId: primary.clusterId || primary.id,
+      contentStatus: primary.contentStatus,
+      entities: primary.entities || undefined,
+      ...(relatedSources.length > 0 ? { relatedSources } : {}),
+    });
+  }
+
+  uiArticles.sort((a, b) => {
+    const ta = a.pubDate ? Date.parse(a.pubDate) : 0;
+    const tb = b.pubDate ? Date.parse(b.pubDate) : 0;
+    return tb - ta;
+  });
+
+  return uiArticles;
+}
+
+export function exportArticlesFromDb(params: {
+  sinceMs: number;
+  cursorMs?: number;
+  cursorId?: string;
+  limit: number;
+  region?: FeedCategory;
+}): {
+  items: StoredArticleRecord[];
+  nextCursor: string | null;
+} {
+  const db = getHubDb();
+  const safeLimit = Math.max(1, Math.min(200, params.limit));
+  const fetchLimit = safeLimit + 1;
+
+  let rows: Record<string, unknown>[];
+  if (params.cursorMs !== undefined && params.cursorId) {
+    rows = db
+      .prepare(
+        `SELECT * FROM articles
+         WHERE first_seen_ms >= ?
+           AND (first_seen_ms > ? OR (first_seen_ms = ? AND id > ?))
+         ORDER BY first_seen_ms ASC, id ASC
+         LIMIT ?`
+      )
+      .all(params.sinceMs, params.cursorMs, params.cursorMs, params.cursorId, fetchLimit * 2) as Record<
+      string,
+      unknown
+    >[];
+  } else {
+    rows = db
+      .prepare(
+        `SELECT * FROM articles
+         WHERE first_seen_ms >= ?
+         ORDER BY first_seen_ms ASC, id ASC
+         LIMIT ?`
+      )
+      .all(params.sinceMs, fetchLimit * 2) as Record<string, unknown>[];
+  }
+
+  let mapped = rows.map(rowToArticle);
+  if (params.region && params.region !== 'all') {
+    mapped = mapped.filter((a) => a.regions.includes(params.region!));
+  }
+
+  const hasMore = mapped.length > safeLimit;
+  const items = mapped.slice(0, safeLimit);
+  const last = items[items.length - 1];
+  const nextCursor =
+    hasMore && last
+      ? Buffer.from(`${last.firstSeenMs}:${last.id}`, 'utf8').toString('base64url')
+      : null;
+
+  return { items, nextCursor };
+}
+
+export function searchArticlesInDb(params: {
+  query?: string;
+  region?: FeedCategory;
+  topic?: TopicTag;
+  language?: 'en' | 'zh' | 'ja' | 'ko';
+  eventType?: string;
+  days?: number;
+  limit?: number;
+}): StoredArticleRecord[] {
+  const db = getHubDb();
+  const days = Math.max(1, Math.min(365, params.days ?? 14));
+  const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+  const limit = Math.max(1, Math.min(100, params.limit ?? 25));
+
+  const rows = db
+    .prepare(
+      `SELECT * FROM articles
+       WHERE pub_ms >= ?
+       ORDER BY pub_ms DESC
+       LIMIT 1500`
+    )
+    .all(cutoffMs) as Record<string, unknown>[];
+
+  const q = params.query?.trim().toLowerCase() || '';
+  const eventType = params.eventType?.trim().toLowerCase() || '';
+
+  const matched: StoredArticleRecord[] = [];
+  for (const row of rows) {
+    const art = rowToArticle(row);
+    if (params.region && params.region !== 'all' && !art.regions.includes(params.region)) continue;
+    if (params.language && art.language !== params.language) continue;
+    if (params.topic && !art.topics.includes(params.topic)) continue;
+    if (eventType && (art.entities?.event_type || '').toLowerCase() !== eventType) continue;
+    if (q) {
+      const hay = [
+        art.title,
+        art.titleEn || '',
+        art.summary,
+        art.fullText || '',
+        art.source,
+        art.entities?.project || '',
+        art.entities?.developer || '',
+        art.entities?.agency || '',
+        art.entities?.country || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    matched.push(art);
+    if (matched.length >= limit) break;
+  }
+  return matched;
+}
+
+export function getArticleDetailFromDb(idOrUrl: string): {
+  article: StoredArticleRecord;
+  clusterSiblings: StoredArticleRecord[];
+} | null {
+  const db = getHubDb();
+  const row = db
+    .prepare('SELECT * FROM articles WHERE id = ? OR canonical_url = ? OR original_url = ? LIMIT 1')
+    .get(idOrUrl, idOrUrl, idOrUrl) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const article = rowToArticle(row);
+  let clusterSiblings: StoredArticleRecord[] = [];
+  if (article.clusterId) {
+    const sibRows = db
+      .prepare('SELECT * FROM articles WHERE cluster_id = ? AND id != ? ORDER BY pub_ms DESC')
+      .all(article.clusterId, article.id) as Record<string, unknown>[];
+    clusterSiblings = sibRows.map(rowToArticle);
+  }
+  return { article, clusterSiblings };
+}
+
+export function listClustersFromDb(params: {
+  region?: FeedCategory;
+  days?: number;
+  minSources?: number;
+  limit?: number;
+}): {
+  clusterId: string;
+  canonicalTitle: string;
+  canonicalTitleEn: string | null;
+  articleCount: number;
+  languages: string[];
+  lastPubDate: string;
+  articles: {
+    id: string;
+    title: string;
+    titleEn: string | null;
+    source: string;
+    language: string;
+    canonicalUrl: string;
+    pubDate: string;
+    topics: TopicTag[];
+    entities: ArticleEntities | null;
+  }[];
+}[] {
+  const db = getHubDb();
+  const days = Math.max(1, Math.min(90, params.days ?? 7));
+  const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+  const minSources = Math.max(1, params.minSources ?? 1);
+  const limit = Math.max(1, Math.min(100, params.limit ?? 30));
+
+  const rows = db
+    .prepare(
+      `SELECT * FROM articles
+       WHERE pub_ms >= ?
+       ORDER BY pub_ms DESC`
+    )
+    .all(cutoffMs) as Record<string, unknown>[];
+
+  const groups = new Map<string, StoredArticleRecord[]>();
+  for (const row of rows) {
+    const art = rowToArticle(row);
+    if (params.region && params.region !== 'all' && !art.regions.includes(params.region)) continue;
+    const cid = art.clusterId || art.id;
+    const list = groups.get(cid);
+    if (list) list.push(art);
+    else groups.set(cid, [art]);
+  }
+
+  const out = Array.from(groups.entries())
+    .map(([clusterId, items]) => {
+      items.sort((a, b) => b.sourcePriority - a.sourcePriority || b.pubMs - a.pubMs);
+      const primary = items[0];
+      return {
+        clusterId,
+        canonicalTitle: primary.title,
+        canonicalTitleEn: primary.titleEn || items.find((i) => i.titleEn)?.titleEn || null,
+        articleCount: items.length,
+        languages: Array.from(new Set(items.map((i) => i.language))),
+        lastPubDate: new Date(Math.max(...items.map((i) => i.pubMs))).toISOString(),
+        lastPubMs: Math.max(...items.map((i) => i.pubMs)),
+        articles: items.map((i) => ({
+          id: i.id,
+          title: i.title,
+          titleEn: i.titleEn,
+          source: i.source,
+          language: i.language,
+          canonicalUrl: i.canonicalUrl,
+          pubDate: i.pubDate,
+          topics: i.topics,
+          entities: i.entities,
+        })),
+      };
+    })
+    .filter((c) => c.articleCount >= minSources)
+    .sort((a, b) => b.articleCount - a.articleCount || b.lastPubMs - a.lastPubMs)
+    .slice(0, limit)
+    .map(({ lastPubMs: _m, ...rest }) => rest);
+
+  return out;
+}
+
+export function saveDigestToDb(digest: DigestRecord): void {
+  const db = getHubDb();
+  db.prepare(
+    `INSERT INTO digests (digest_date, generated_at, article_count, cluster_count, markdown, payload_json)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(digest_date) DO UPDATE SET
+       generated_at = excluded.generated_at,
+       article_count = excluded.article_count,
+       cluster_count = excluded.cluster_count,
+       markdown = excluded.markdown,
+       payload_json = excluded.payload_json`
+  ).run(
+    digest.digestDate,
+    digest.generatedAt,
+    digest.articleCount,
+    digest.clusterCount,
+    digest.markdown,
+    JSON.stringify(digest.payload)
+  );
+}
+
+export function getDigestFromDb(digestDate?: string): DigestRecord | null {
+  const db = getHubDb();
+  const row = digestDate
+    ? (db.prepare('SELECT * FROM digests WHERE digest_date = ?').get(digestDate) as
+        | Record<string, unknown>
+        | undefined)
+    : (db.prepare('SELECT * FROM digests ORDER BY digest_date DESC LIMIT 1').get() as
+        | Record<string, unknown>
+        | undefined);
+  if (!row) return null;
+  return {
+    digestDate: String(row.digest_date),
+    generatedAt: String(row.generated_at),
+    articleCount: Number(row.article_count),
+    clusterCount: Number(row.cluster_count),
+    markdown: String(row.markdown),
+    payload: safeJsonParse<unknown>(row.payload_json, null),
+  };
+}

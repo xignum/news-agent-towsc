@@ -56,3 +56,24 @@ All search feeds, relevance keywords, and exclusions are documented verbatim in 
 5. **Topic Tagging (`classifyArticleTopics`)**
    - Combines native RSS `<category>` metadata with multilingual keyword scoring to assign up to 3 tags per article.
    - Articles focused on solar, hydro, geothermal, nuclear, biomass, or hydrogen without wind in the headline (or without any wind terms) are quarantined into **`Non-Wind`** rather than defaulting to `Wind Farm Update`.
+
+---
+
+## Agent & Intelligence Hub Architecture
+
+- **Persistent SQLite Storage (`hubDb.ts`) & Scheduled Ingestion (`hubIngest.ts`):**
+  - Runs a `node-cron` ingestion cycle every **20 minutes** (`*/20 * * * *`) persisting `articles`, `clusters`, `feed_health`, `digests`, and `resolved_urls` in SQLite (`data/hub.sqlite`, configurable via `HUB_DB_PATH`).
+  - Resolves `news.google.com` wrapper links to publisher URLs and assigns deterministic `SHA-256` canonical URL IDs (`art_...`).
+- **Full-Text Extraction & Ingest Enrichment (`hubEnrich.ts`):**
+  - Extracts article bodies at ingest via `@mozilla/readability` for non-paywalled sources (`full`), while respecting paywalls (`FT`, `Bloomberg`, `Recharge`, `Windpower Monthly`, etc.) by retaining RSS snippets (`paywalled_snippet`).
+  - Enriches ingested articles with `gemini-4-hydrogen` English translations, structured entities (`project`, `developer`, `agency`, `country`, `event_type`, `confidence`), and `gemini-embedding-2` multilingual embeddings for cross-language (`EN` / `ZH` / `JA` / `KO`) story clustering.
+- **Pluggable Site Adapters (`serverAdapters.ts`) & Conditional Feed Health:**
+  - Config-driven `SITE_ADAPTERS` registry for non-RSS portals (`WindTAIWAN`, `MOEA`, `EA01`, `Storm Media`, `EnergyOMNI`, `POXA`, `Reccessary`, `T-REC`).
+  - Sends `If-None-Match` (`ETag`) and `If-Modified-Since` headers, tracking per-feed success timestamps, item yields, and consecutive failures at `GET /api/health/feeds`.
+- **Agent Endpoints & MCP Server (`hubMcp.ts`, `mcp-server.ts`):**
+  - `GET /api/export?since=<ts>&cursor=<token>&format=ndjson|json` (protected by `HUB_API_KEY`)
+  - `GET /api/digest?date=YYYY-MM-DD&format=markdown|json` (plus generated files in `data/digests/`)
+  - `GET /api/clusters` and `GET /api/articles/:id` (protected by `HUB_API_KEY`)
+  - `ALL /mcp` (Streamable HTTP MCP endpoint protected by `HUB_API_KEY`) and standalone stdio MCP server via `npm run mcp` (`search_articles`, `get_article`, `list_clusters`, `get_daily_digest`, `get_feed_health`)
+  - `POST /api/translate-headlines` (requires verified Firebase Auth Bearer ID token with per-user sliding-window rate limiting)
+

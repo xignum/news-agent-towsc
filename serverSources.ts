@@ -668,10 +668,10 @@ export function buildMasterSourcesCatalog(
       category: 'Global - Search Query',
       website: 'Google News (EN-US) - Global Offshore/Floating',
       links: googleNewsRss(
-        '("offshore wind" OR "floating wind") -onshore when:7d',
+        '("offshore wind" OR "floating wind") when:7d',
         'en'
       ),
-      description: 'Broad global offshore and floating wind coverage (last 7 days, excluding onshore-only).',
+      description: 'Broad global offshore and floating wind coverage (last 7 days; onshore-only stories filtered at ingest).',
       kind: 'feed',
     },
     {

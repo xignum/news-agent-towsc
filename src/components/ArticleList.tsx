@@ -11,6 +11,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { Article, TopicTag, TOPIC_TAGS, FeedSortMode } from '../types';
+import { auth } from '../firebase';
 import {
   TrainingState,
   WorkspaceStatus,
@@ -146,6 +147,24 @@ export default function ArticleList({
   useEffect(() => {
     setPrefsDomainInput(allowedDomain);
   }, [allowedDomain]);
+
+  // Seed translations cache from persisted server-side ingest translations
+  useEffect(() => {
+    const prefilled: Record<string, string> = {};
+    for (const art of articles) {
+      if (art.language && art.language !== 'en' && art.titleEn) {
+        prefilled[art.title] = art.titleEn;
+      }
+      for (const rel of art.relatedSources || []) {
+        if (rel.language && rel.language !== 'en' && rel.titleEn) {
+          prefilled[rel.title] = rel.titleEn;
+        }
+      }
+    }
+    if (Object.keys(prefilled).length > 0) {
+      setTranslationsByTitle((prev) => ({ ...prefilled, ...prev }));
+    }
+  }, [articles]);
 
   // Reset topic and language filters if selected value no longer has items after category switch
   useEffect(() => {
@@ -437,9 +456,18 @@ export default function ArticleList({
 
     setTranslatingIds((prev) => new Set(prev).add(article.id));
     try {
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        throw new Error('Please sign in with Google to translate non-English headlines.');
+      }
+      const idToken = await currentUser.getIdToken();
+
       const res = await fetch('/api/translate-headlines', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           items: [{ id: article.id, title: article.title }],
         }),
