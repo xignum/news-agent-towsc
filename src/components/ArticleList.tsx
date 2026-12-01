@@ -10,7 +10,7 @@ import {
   X,
   Building2,
 } from 'lucide-react';
-import { Article, TopicTag, TOPIC_TAGS } from '../types';
+import { Article, TopicTag, TOPIC_TAGS, FeedSortMode } from '../types';
 import {
   TrainingState,
   WorkspaceStatus,
@@ -20,6 +20,9 @@ import {
 
 interface ArticleListProps {
   articles: Article[];
+  loading?: boolean;
+  sortMode: FeedSortMode;
+  onSortModeChange: (mode: FeedSortMode) => void;
   training: TrainingState;
   pendingVoteIds: Set<string>;
   workspaceStatus: WorkspaceStatus;
@@ -102,6 +105,9 @@ function formatDate(dateString?: string): string {
 
 export default function ArticleList({
   articles,
+  loading = false,
+  sortMode,
+  onSortModeChange,
   training,
   pendingVoteIds,
   workspaceStatus,
@@ -118,8 +124,8 @@ export default function ArticleList({
   const [searchTerm, setSearchTerm] = useState('');
   const [langFilter, setLangFilter] = useState<'all' | 'en' | 'zh' | 'ja' | 'ko'>('all');
   const [timeFilter, setTimeFilter] = useState<'7d' | '3d' | '24h'>('7d');
+  const [olderTimeFilter, setOlderTimeFilter] = useState<'8-14d' | '14d'>('8-14d');
   const [topicFilter, setTopicFilter] = useState<TopicTag | 'all'>('all');
-  const [sortMode, setSortMode] = useState<'top' | 'latest'>('top');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedClusterIds, setExpandedClusterIds] = useState<Set<string>>(new Set());
 
@@ -143,6 +149,7 @@ export default function ArticleList({
 
   // Reset topic and language filters if selected value no longer has items after category switch
   useEffect(() => {
+    if (loading) return;
     if (
       topicFilter !== 'all' &&
       !articles.some((a) => a.topics?.includes(topicFilter))
@@ -155,7 +162,7 @@ export default function ArticleList({
     ) {
       setLangFilter('all');
     }
-  }, [articles, topicFilter, langFilter]);
+  }, [articles, loading, topicFilter, langFilter]);
 
   const availableLanguages = useMemo(() => {
     const langs = new Set<'en' | 'zh' | 'ja' | 'ko'>();
@@ -254,6 +261,8 @@ export default function ArticleList({
   // Articles matching language + time + search (used to calculate accurate topic counts)
   const baseFilteredArticles = useMemo(() => {
     const now = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
     return articles.filter((item) => {
       if (langFilter !== 'all' && item.language !== langFilter) return false;
 
@@ -261,10 +270,17 @@ export default function ArticleList({
         const itemTime = new Date(item.pubDate).getTime();
         if (!isNaN(itemTime)) {
           const diffMs = now - itemTime;
-          if (timeFilter === '24h' && diffMs > 24 * 60 * 60 * 1000) return false;
-          if (timeFilter === '3d' && diffMs > 3 * 24 * 60 * 60 * 1000) return false;
-          if (timeFilter === '7d' && diffMs > 7 * 24 * 60 * 60 * 1000) return false;
+          if (sortMode === 'older') {
+            if (diffMs > fourteenDaysMs) return false;
+            if (olderTimeFilter === '8-14d' && diffMs <= sevenDaysMs) return false;
+          } else {
+            if (timeFilter === '24h' && diffMs > 24 * 60 * 60 * 1000) return false;
+            if (timeFilter === '3d' && diffMs > 3 * 24 * 60 * 60 * 1000) return false;
+            if (timeFilter === '7d' && diffMs > sevenDaysMs) return false;
+          }
         }
+      } else if (sortMode === 'older' && olderTimeFilter === '8-14d') {
+        return false;
       }
 
       if (searchTerm.trim()) {
@@ -292,7 +308,7 @@ export default function ArticleList({
 
       return true;
     });
-  }, [articles, searchTerm, langFilter, timeFilter, translationsByTitle]);
+  }, [articles, searchTerm, langFilter, timeFilter, olderTimeFilter, sortMode, translationsByTitle]);
 
   const topicCounts = useMemo(() => {
     const counts = new Map<TopicTag, number>();
@@ -365,12 +381,12 @@ export default function ArticleList({
   }, [baseFilteredArticles, topicFilter, training, sortMode]);
 
   const visibleItems = useMemo(() => {
-    if (sortMode === 'latest') return scoredAndFiltered;
+    if (sortMode !== 'top') return scoredAndFiltered;
     return scoredAndFiltered.filter((item) => item.vote !== 'dislike');
   }, [scoredAndFiltered, sortMode]);
 
   const dislikedItems = useMemo(() => {
-    if (sortMode === 'latest') return [];
+    if (sortMode !== 'top') return [];
     return scoredAndFiltered.filter((item) => item.vote === 'dislike');
   }, [scoredAndFiltered, sortMode]);
 
@@ -508,7 +524,7 @@ export default function ArticleList({
               <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
                 <button
                   type="button"
-                  onClick={() => setSortMode('top')}
+                  onClick={() => onSortModeChange('top')}
                   className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     sortMode === 'top'
                       ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -519,7 +535,7 @@ export default function ArticleList({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSortMode('latest')}
+                  onClick={() => onSortModeChange('latest')}
                   className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                     sortMode === 'latest'
                       ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -527,6 +543,17 @@ export default function ArticleList({
                   }`}
                 >
                   Latest
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSortModeChange('older')}
+                  className={`rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                    sortMode === 'older'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                  }`}
+                >
+                  Older News
                 </button>
               </div>
             </div>
@@ -602,41 +629,68 @@ export default function ArticleList({
             {/* Time window filter */}
             <div className="flex items-center gap-1.5">
               <span className="text-gray-500 dark:text-gray-400 font-medium">Time:</span>
-              <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setTimeFilter('24h')}
-                  className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
-                    timeFilter === '24h'
-                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-                  }`}
-                >
-                  24h
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTimeFilter('3d')}
-                  className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
-                    timeFilter === '3d'
-                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-                  }`}
-                >
-                  3d
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTimeFilter('7d')}
-                  className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
-                    timeFilter === '7d'
-                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-                  }`}
-                >
-                  7d
-                </button>
-              </div>
+              {sortMode === 'older' ? (
+                <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setOlderTimeFilter('8-14d')}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      olderTimeFilter === '8-14d'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    8–14d
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOlderTimeFilter('14d')}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      olderTimeFilter === '14d'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    All 14d
+                  </button>
+                </div>
+              ) : (
+                <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setTimeFilter('24h')}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      timeFilter === '24h'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    24h
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimeFilter('3d')}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      timeFilter === '3d'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    3d
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimeFilter('7d')}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      timeFilter === '7d'
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    7d
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -854,31 +908,47 @@ export default function ArticleList({
         </div>
       </div>
 
-      {/* Empty State */}
-      {visibleItems.length === 0 && (
-        <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-gray-500 dark:text-gray-400">
-          <p className="font-medium text-gray-700 dark:text-gray-200">No articles found</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {searchTerm
-              ? `No articles matched "${searchTerm}". Try another keyword or clear filters.`
-              : 'No articles found for the selected topic, language, or time range.'}
-          </p>
-          <button
-            onClick={() => {
-              setSearchTerm('');
-              setLangFilter('all');
-              setTimeFilter('7d');
-              setTopicFilter('all');
-            }}
-            className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-          >
-            Reset filters
-          </button>
+      {loading ? (
+        <div className="space-y-4 pt-2">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="animate-pulse border border-gray-200 dark:border-gray-800 rounded-lg p-4 shadow-sm"
+            >
+              <div className="h-6 bg-gray-200 dark:bg-gray-800 rounded w-3/4 mb-2" />
+              <div className="h-4 bg-gray-100 dark:bg-gray-800/70 rounded w-1/3 mb-3" />
+              <div className="h-4 bg-gray-100 dark:bg-gray-800/70 rounded w-full" />
+            </div>
+          ))}
         </div>
-      )}
+      ) : (
+        <>
+          {/* Empty State */}
+          {visibleItems.length === 0 && (
+            <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-gray-500 dark:text-gray-400">
+              <p className="font-medium text-gray-700 dark:text-gray-200">No articles found</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                {searchTerm
+                  ? `No articles matched "${searchTerm}". Try another keyword or clear filters.`
+                  : 'No articles found for the selected topic, language, or time range.'}
+              </p>
+              <button
+                onClick={() => {
+                  setSearchTerm('');
+                  setLangFilter('all');
+                  setTimeFilter('7d');
+                  setOlderTimeFilter('8-14d');
+                  setTopicFilter('all');
+                }}
+                className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
 
-      {/* Article List */}
-      <div className="space-y-4">
+          {/* Article List */}
+          <div className="space-y-4">
         {visibleItems.map(({ article, vote, prefScore, topReasons }) => {
           const isNonEnglish = Boolean(article.language && article.language !== 'en');
           const langBadgeLabel =
@@ -1126,6 +1196,8 @@ export default function ArticleList({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

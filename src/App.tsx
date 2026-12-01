@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Nav from './components/Nav';
 import ArticleList from './components/ArticleList';
 import SheetsSyncModal from './components/SheetsSyncModal';
-import { Article, FeedCategory, ArticlesResponse } from './types';
+import { Article, FeedCategory, FeedSortMode, ArticlesResponse } from './types';
 import { useSharedTraining } from './hooks/useSharedTraining';
+
+const CLIENT_CACHE_TTL_MS = 3 * 60 * 1000;
 
 export default function App() {
   const [category, setCategory] = useState<FeedCategory>(() => {
@@ -16,10 +18,15 @@ export default function App() {
     return 'taiwan';
   });
 
+  const [sortMode, setSortMode] = useState<FeedSortMode>('top');
   const [articles, setArticles] = useState<Article[]>([]);
   const [failedFeedCount, setFailedFeedCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const clientCacheRef = useRef<
+    Map<string, { articles: Article[]; failedFeedCount: number; timestamp: number }>
+  >(new Map());
+  const requestSeqRef = useRef<number>(0);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof document !== 'undefined') {
@@ -61,29 +68,56 @@ export default function App() {
     }
   };
 
-  const fetchCategoryArticles = useCallback(async (cat: FeedCategory) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/articles?category=${cat}`);
-      if (!res.ok) {
-        throw new Error(`Failed to load articles (HTTP ${res.status})`);
+  const requiredDays: 7 | 14 = sortMode === 'older' ? 14 : 7;
+
+  const fetchCategoryArticles = useCallback(
+    async (cat: FeedCategory, days: 7 | 14) => {
+      const cacheKey = `${cat}:${days}`;
+      const cached = clientCacheRef.current.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < CLIENT_CACHE_TTL_MS) {
+        setArticles(cached.articles);
+        setFailedFeedCount(cached.failedFeedCount);
+        setError(null);
+        setLoading(false);
+        return;
       }
-      const data: ArticlesResponse = await res.json();
-      setArticles(data.articles || []);
-      setFailedFeedCount(data.failedFeedCount || 0);
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Unable to fetch feeds at this moment.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      const seq = ++requestSeqRef.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/articles?category=${cat}&days=${days}`);
+        if (!res.ok) {
+          throw new Error(`Failed to load articles (HTTP ${res.status})`);
+        }
+        const data: ArticlesResponse = await res.json();
+        if (seq !== requestSeqRef.current) return;
+        const nextArticles = data.articles || [];
+        const nextFailed = data.failedFeedCount || 0;
+        clientCacheRef.current.set(cacheKey, {
+          articles: nextArticles,
+          failedFeedCount: nextFailed,
+          timestamp: Date.now(),
+        });
+        setArticles(nextArticles);
+        setFailedFeedCount(nextFailed);
+      } catch (err: any) {
+        if (seq !== requestSeqRef.current) return;
+        console.error(err);
+        setError(err.message || 'Unable to fetch feeds at this moment.');
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
-    fetchCategoryArticles(category);
+    fetchCategoryArticles(category, requiredDays);
     window.history.replaceState(null, '', `#/${category}`);
-  }, [category, fetchCategoryArticles]);
+  }, [category, requiredDays, fetchCategoryArticles]);
 
   const pageTitle = useMemo(() => {
     switch (category) {
@@ -123,8 +157,12 @@ export default function App() {
 
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
           {loading
-            ? 'Loading articles from the last 7 days...'
-            : `Showing ${articles.length} article${articles.length === 1 ? '' : 's'} from the last 7 days`}
+            ? requiredDays === 14
+              ? 'Compiling older news from up to 14 days ago...'
+              : 'Loading articles from the last 7 days...'
+            : requiredDays === 14
+              ? `Compiled ${articles.length} article${articles.length === 1 ? '' : 's'} from up to 14 days ago`
+              : `Showing ${articles.length} article${articles.length === 1 ? '' : 's'} from the last 7 days`}
         </p>
 
         {shared.authError && (
@@ -213,33 +251,24 @@ export default function App() {
           </p>
         )}
 
-        {loading ? (
-          <div className="space-y-4 pt-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="animate-pulse border border-gray-200 dark:border-gray-800 rounded-lg p-4 shadow-sm">
-                <div className="h-6 bg-gray-200 dark:bg-gray-800 rounded w-3/4 mb-2" />
-                <div className="h-4 bg-gray-100 dark:bg-gray-800/70 rounded w-1/3 mb-3" />
-                <div className="h-4 bg-gray-100 dark:bg-gray-800/70 rounded w-full" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <ArticleList
-            articles={articles}
-            training={shared.training}
-            pendingVoteIds={shared.pendingVoteIds}
-            workspaceStatus={shared.workspaceStatus}
-            allowedDomain={shared.allowedDomain}
-            isBootstrapAdmin={shared.isBootstrapAdmin}
-            authBusy={shared.authBusy}
-            onVote={shared.castVote}
-            onRemoveWeight={shared.removeWeightKey}
-            onResetTraining={shared.resetTraining}
-            onImportTraining={shared.importTraining}
-            onUpdateCompanyDomain={shared.updateCompanyDomain}
-            onSignIn={shared.handleSignIn}
-          />
-        )}
+        <ArticleList
+          articles={articles}
+          loading={loading}
+          sortMode={sortMode}
+          onSortModeChange={setSortMode}
+          training={shared.training}
+          pendingVoteIds={shared.pendingVoteIds}
+          workspaceStatus={shared.workspaceStatus}
+          allowedDomain={shared.allowedDomain}
+          isBootstrapAdmin={shared.isBootstrapAdmin}
+          authBusy={shared.authBusy}
+          onVote={shared.castVote}
+          onRemoveWeight={shared.removeWeightKey}
+          onResetTraining={shared.resetTraining}
+          onImportTraining={shared.importTraining}
+          onUpdateCompanyDomain={shared.updateCompanyDomain}
+          onSignIn={shared.handleSignIn}
+        />
       </main>
 
       <SheetsSyncModal

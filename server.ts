@@ -3,10 +3,9 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import Parser from 'rss-parser';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import type { TopicTag, ArticleFeature } from './src/types.js';
-import { buildMasterSourcesCatalog } from './serverSources.js';
+import type { TopicTag, ArticleFeature } from './src/types.ts';
+import { buildMasterSourcesCatalog } from './serverSources.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,7 +47,24 @@ export const GLOBAL_FEEDS = [
   'https://www.energy-storage.news/feed/',
   'https://gcaptain.com/feed/',
   'https://splash247.com/feed/',
-  // US & Europe clean energy / grid / offshore wind RSS
+  'https://windeurope.org/feed/',
+  'https://www.energyconnects.com/rss.xml',
+  'https://www.oedigital.com/news/latest?format=feed',
+  'https://www.offshore-mag.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22renewable-energy%22%7D',
+  'https://www.offshore-technology.com/feed/',
+  'https://www.power-technology.com/feed/',
+  'https://www.nsenergybusiness.com/feed/',
+  'https://www.cleanenergywire.org/rss.xml',
+  'https://maritime-executive.com/articles.rss',
+  'https://www.marinelink.com/news/rss',
+  'https://www.shipuniverse.com/feed/',
+  'https://www.seatrade-maritime.com/rss.xml',
+  // Global wires, analysts & US/Europe clean energy / grid RSS
+  'https://asia.nikkei.com/rss/feed/nar',
+  'https://www.ft.com/energy?format=rss',
+  'https://about.bnef.com/feed/',
+  'https://www.carbonbrief.org/feed/',
+  'https://www.energymonitor.ai/feed/',
   'https://www.canarymedia.com/rss/',
   'https://heatmap.news/feeds/feed.rss',
   'https://www.utilitydive.com/feeds/news/',
@@ -56,7 +72,12 @@ export const GLOBAL_FEEDS = [
   'https://electrek.co/feed/',
   'https://windpowernl.com/feed/',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
-  // Google News RSS (Global, Europe UK-edition, tenders, OEMs & Cloudflare/403-protected trade outlets)
+  'https://insideclimatenews.org/tags/offshore-wind/feed/',
+  'https://www.powermag.com/feed/',
+  'https://www.rtoinsider.com/feed/',
+  'https://www.latitudemedia.com/feed/',
+  'https://rss.nytimes.com/services/xml/rss/nyt/Climate.xml',
+  // Google News RSS (Global, Europe UK-edition, tenders, OEMs & Cloudflare/paywall/non-RSS outlets)
   googleNewsRss('("offshore wind" OR "floating wind") -onshore when:7d', 'en'),
   googleNewsRss('"offshore wind" Europe', 'en-GB'),
   googleNewsRss(
@@ -69,6 +90,14 @@ export const GLOBAL_FEEDS = [
   ),
   googleNewsRss(
     '("offshore wind" OR "floating wind") (site:renews.biz OR site:windpowermonthly.com OR site:rechargenews.com OR site:4coffshore.com OR site:offshore-energy.biz OR site:theguardian.com OR site:renewableuk.com) when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind farm") (site:reuters.com OR site:bloomberg.com OR site:apnews.com OR site:intellinews.com OR site:enerdata.net OR site:woodmac.com OR site:rystadenergy.com OR site:spglobal.com OR site:argusmedia.com OR site:montelnews.com OR site:carbontrust.com OR site:pinsentmasons.com) when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind vessel") (site:energyglobal.com OR site:energyvoice.com OR site:current-news.co.uk OR site:euractiv.com OR site:rivieramm.com OR site:lloydslist.com OR site:tradewindsnews.com OR site:eenews.net) when:7d',
     'en'
   ),
 ];
@@ -86,6 +115,9 @@ export const TAIWAN_FEEDS = [
   'https://technews.tw/category/%e8%83%bd%e6%ba%90%e7%a7%91%e6%8a%80/feed/',
   'https://feeds.feedburner.com/rsscna/finance',
   'https://feeds.feedburner.com/rsscna/technology',
+  'https://feeds.feedburner.com/ettoday/finance',
+  'https://tw.stock.yahoo.com/rss',
+  'https://topics.amcham.com.tw/feed/',
   'https://www.taipeitimes.com/xml/index.rss',
   'https://news.pts.org.tw/xml/newsfeed.xml',
   'https://www.twreporter.org/a/rss2.xml',
@@ -120,6 +152,11 @@ export const TAIWAN_FEEDS = [
   // 3. English: Taiwanese & regional industry coverage + Cloudflare/JS-gated English portals
   googleNewsRss(
     'Taiwan ("floating wind" OR "wind turbine" OR "wind energy" OR "offshore wind" OR "wind farm") ("Focus Taiwan" OR "Taipei Times" OR Taipower OR MOEA OR Orsted OR Synera OR CIP OR Northland OR Yunneng OR Fengmiao OR site:taiwannews.com.tw OR site:focustaiwan.tw OR site:windtech-international.com OR site:energy-omni.com OR site:orsted.tw OR site:cip.dk OR site:sreglobal.com OR site:yunlin-offshore.com OR site:hailongoffshorewind.com OR site:tpc-offshorewind-p2.tw OR site:linkedin.com/company/synerarenewableenergy OR site:linkedin.com/company/skyborn-renewables OR site:linkedin.com/company/hai-long-offshore-wind-project) when:7d',
+    'en'
+  ),
+  // 3b. English: Taiwan English press, business & policy journals
+  googleNewsRss(
+    'Taiwan ("offshore wind" OR "wind farm" OR "green power" OR "renewable energy") (site:digitimes.com OR site:taiwanplus.com OR site:taiwantoday.tw OR site:english.cw.com.tw OR site:topics.amcham.com.tw) when:7d',
     'en'
   ),
   // 4. Traditional Chinese: Core offshore wind
@@ -159,6 +196,11 @@ export const TAIWAN_FEEDS = [
     '(離岸風電 OR 離岸風場 OR 綠電交易) (site:ctee.com.tw OR site:udn.com OR site:money.udn.com OR site:ltn.com.tw OR site:technews.tw OR site:nownews.com OR site:storm.mg OR site:setn.com OR site:n.yam.com OR site:uanalyze.com.tw) when:7d',
     'zh-TW'
   ),
+  // 10b. Traditional Chinese: Broadcast, weekly, financial & environment press
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 綠電交易 OR 風電) (site:chinatimes.com OR site:wantrich.chinatimes.com OR site:mirrormedia.mg OR site:ettoday.net OR site:tvbs.com.tw OR site:ftvnews.com.tw OR site:cnyes.com OR site:moneydj.com OR site:tw.stock.yahoo.com OR site:wealth.com.tw OR site:gvm.com.tw OR site:managertoday.com.tw OR site:inside.com.tw OR site:newsmarket.com.tw) when:7d',
+    'zh-TW'
+  ),
   // 11. Traditional Chinese: CNA, PTS, The Reporter & energy/business media
   googleNewsRss(
     '(離岸風電 OR 離岸風場 OR 綠電轉供) (site:cna.com.tw OR site:news.pts.org.tw OR site:twreporter.org OR site:reccessary.com OR site:energy-omni.com OR site:poxa.io OR site:energytrend.com.tw OR site:e-info.org.tw OR site:cw.com.tw OR site:bnext.com.tw OR site:businesstoday.com.tw) when:7d',
@@ -174,6 +216,9 @@ export const TAIWAN_FEEDS = [
 export const JAPAN_FEEDS = [
   'https://www.offshorewind.biz/feed/',
   'https://rss.itmedia.co.jp/rss/2.0/smartjapan.xml',
+  'https://xtech.nikkei.com/rss/xtech-ene.rdf',
+  'https://www.japantimes.co.jp/feed/',
+  'https://www3.nhk.or.jp/rss/news/cat0.xml',
   'https://windtaiwan.com/Article.aspx?cate=ARC00001',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss(
@@ -184,9 +229,17 @@ export const JAPAN_FEEDS = [
     '(Akita OR Noshiro OR Yurihonjo OR Choshi OR Ishikari OR Goto OR Murakami OR Saikai OR Oga OR Happo OR Enoshima OR METI OR JERA OR TEPCO OR Renova OR Marubeni OR Mitsubishi) "offshore wind" when:7d',
     'en'
   ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind") (site:renewable-ei.org OR site:japantimes.co.jp OR site:asia.nikkei.com) when:7d',
+    'en'
+  ),
   googleNewsRss('洋上風力', 'ja'),
   googleNewsRss(
     '(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d',
+    'ja'
+  ),
+  googleNewsRss(
+    '(洋上風力 OR 浮体式洋上風力) (site:newswitch.jp OR site:nikkei.com OR site:denkishimbun.com OR site:kankyo-business.jp OR site:xtech.nikkei.com OR site:jwpa.jp OR site:nhk.or.jp) when:7d',
     'ja'
   ),
 ];
@@ -198,6 +251,15 @@ export const KOREA_FEEDS = [
   'https://www.energy-news.co.kr/rss/allArticle.xml',
   'https://www.todayenergy.kr/rss/allArticle.xml',
   'https://www.e2news.com/rss/allArticle.xml',
+  'https://rss.mt.co.kr/mt_news.xml',
+  'https://www.segye.com/Articles/RSSList/segye_recent.xml',
+  'https://newstapa.org/rss',
+  'https://www.yna.co.kr/rss/news.xml',
+  'https://rss.etnews.com/Section901.xml',
+  'https://www.hankyung.com/feed/all-news',
+  'https://cdn.energydaily.co.kr/rss/gn_rss_allArticle.xml',
+  'https://www.businesskorea.co.kr/rss/gns_allArticle.xml',
+  'https://www.koreaherald.com/rss/newsAll',
   'https://windtaiwan.com/Article.aspx?cate=ARC00004',
   'https://windtaiwan.com/Article.aspx?cate=ARC00005',
   googleNewsRss(
@@ -208,9 +270,17 @@ export const KOREA_FEEDS = [
     '(Sinan OR Shinan OR Anma OR Jeonnam OR Ulsan OR Boryeong OR Haeundae OR Bandibuli OR Firefly OR KEPCO OR Doosan OR Hanwha OR Equinor OR "CS Wind" OR MOTIE) ("offshore wind" OR wind) when:7d',
     'en'
   ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind") (site:businesskorea.co.kr OR site:koreaherald.com) when:7d',
+    'en'
+  ),
   googleNewsRss('해상풍력 when:7d', 'ko'),
   googleNewsRss(
     '(해상풍력 OR 부유식) (신안 OR 안마 OR 울산 OR 전남 OR 태안 OR 보령 OR 영광 OR 한전 OR 두산에너빌리티 OR 한화오션 OR SK에코플랜트 OR SK이터닉스 OR 씨에스윈드 OR 산업부 OR 입찰) when:7d',
+    'ko'
+  ),
+  googleNewsRss(
+    '(해상풍력 OR 부유식) (site:mt.co.kr OR site:segye.com OR site:sidae.com OR site:sisajournal-e.com OR site:newstapa.org OR site:korea.kr OR site:yna.co.kr OR site:etnews.com OR site:hankyung.com OR site:mk.co.kr OR site:sedaily.com OR site:ekn.kr OR site:energydaily.co.kr) when:7d',
     'ko'
   ),
 ];
@@ -220,15 +290,17 @@ export const ALL_FEEDS = Array.from(
 );
 
 const DEDICATED_WIND_FEED_URL =
-  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|ea01\.moeaea\.gov\.tw|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windfair\.net|windpowernl\.com)/i;
+  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|ea01\.moeaea\.gov\.tw|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windfair\.net|windpowernl\.com|windeurope\.org|insideclimatenews\.org\/tags\/offshore-wind)/i;
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Cache memory to prevent excessive scraping and keep performance high
 interface CacheEntry {
   data: {
     category: string;
     categoryName: string;
+    days: 7 | 14;
     articles: any[];
     failedFeedCount: number;
     totalFeeds: number;
@@ -357,6 +429,43 @@ function normalizeFeedSourceName(rawSource: string, feedUrl?: string): string {
   if (/투데이에너지/.test(s)) return '투데이에너지';
   if (/이투뉴스/.test(s)) return '이투뉴스';
   if (/スマートジャパン/.test(s) || /smartjapan/i.test(feedUrl || '')) return 'Smart Japan';
+  if (/asia\.nikkei\.com/i.test(feedUrl || '')) return 'Nikkei Asia';
+  if (/ft\.com/i.test(feedUrl || '')) return 'Financial Times';
+  if (/about\.bnef\.com/i.test(feedUrl || '')) return 'BloombergNEF';
+  if (/carbonbrief\.org/i.test(feedUrl || '')) return 'Carbon Brief';
+  if (/energymonitor\.ai/i.test(feedUrl || '')) return 'Energy Monitor';
+  if (/energyconnects\.com/i.test(feedUrl || '')) return 'EnergyConnects';
+  if (/oedigital\.com/i.test(feedUrl || '')) return 'OE Digital';
+  if (/offshore-mag\.com/i.test(feedUrl || '')) return 'Offshore Magazine';
+  if (/offshore-technology\.com/i.test(feedUrl || '')) return 'Offshore Technology';
+  if (/power-technology\.com/i.test(feedUrl || '')) return 'Power Technology';
+  if (/nsenergybusiness\.com/i.test(feedUrl || '')) return 'NS Energy';
+  if (/windeurope\.org/i.test(feedUrl || '')) return 'WindEurope';
+  if (/cleanenergywire\.org/i.test(feedUrl || '')) return 'Clean Energy Wire';
+  if (/maritime-executive\.com/i.test(feedUrl || '')) return 'Maritime Executive';
+  if (/marinelink\.com/i.test(feedUrl || '')) return 'MarineLink';
+  if (/shipuniverse\.com/i.test(feedUrl || '')) return 'ShipUniverse';
+  if (/seatrade-maritime\.com/i.test(feedUrl || '')) return 'Seatrade Maritime';
+  if (/insideclimatenews\.org/i.test(feedUrl || '')) return 'Inside Climate News';
+  if (/powermag\.com/i.test(feedUrl || '')) return 'POWER Magazine';
+  if (/rtoinsider\.com/i.test(feedUrl || '')) return 'RTO Insider';
+  if (/latitudemedia\.com/i.test(feedUrl || '')) return 'Latitude Media';
+  if (/nytimes\.com/i.test(feedUrl || '')) return 'The New York Times';
+  if (/ettoday/i.test(feedUrl || '') || /ETtoday/i.test(s)) return 'ETtoday 財經';
+  if (/tw\.stock\.yahoo\.com/i.test(feedUrl || '')) return 'Yahoo 奇摩股市';
+  if (/topics\.amcham\.com\.tw/i.test(feedUrl || '')) return 'Taiwan Business Topics';
+  if (/mt\.co\.kr/i.test(feedUrl || '') || /머니투데이/.test(s)) return '머니투데이';
+  if (/segye\.com/i.test(feedUrl || '') || /세계일보/.test(s)) return '세계일보';
+  if (/newstapa\.org/i.test(feedUrl || '') || /뉴스타파/.test(s)) return '뉴스타파';
+  if (/yna\.co\.kr/i.test(feedUrl || '') || /연합뉴스/.test(s)) return '연합뉴스';
+  if (/etnews\.com/i.test(feedUrl || '') || /전자신문/.test(s)) return '전자신문';
+  if (/hankyung\.com/i.test(feedUrl || '') || /한국경제/.test(s)) return '한국경제';
+  if (/energydaily\.co\.kr/i.test(feedUrl || '') || /에너지데일리/.test(s)) return '에너지데일리';
+  if (/businesskorea\.co\.kr/i.test(feedUrl || '')) return 'Business Korea';
+  if (/koreaherald\.com/i.test(feedUrl || '')) return 'Korea Herald';
+  if (/xtech\.nikkei\.com/i.test(feedUrl || '')) return '日経xTECH';
+  if (/japantimes\.co\.jp/i.test(feedUrl || '')) return 'The Japan Times';
+  if (/nhk\.or\.jp/i.test(feedUrl || '')) return 'NHK News';
   return s;
 }
 
@@ -620,7 +729,7 @@ function extractArticleFeatures(
 }
 
 const TIER_1_ORIGINALS =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|報導者|公視新聞網|公視|太報|民報|Taipei Times|Focus Taiwan|Taiwan News|EnergyOMNI|POXA|T-REC|經濟部能源署|風力發電單一服務窗口|交通部航港局|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|4C Offshore|GWEC|REVE|Windfair|Windpower Engineering|Windpowernl|CleanTechnica|gCaptain|Splash247|Canary Media|Heatmap News|Utility Dive|T&D World|Energy-Storage\.News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|Windtech|日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|Nikkei|Japan Times|Kyodo|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|전기신문|투데이에너지|이투뉴스|에너지신문)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|報導者|公視新聞網|公視|太報|民報|Taipei Times|Focus Taiwan|Taiwan News|Taiwan Today|TaiwanPlus|Taiwan Business Topics|CommonWealth|上下游|EnergyOMNI|POXA|T-REC|經濟部能源署|風力發電單一服務窗口|交通部航港局|Offshore Wind|OffshoreWind|Korea Wind Intelligence|WindTAIWAN|reNEWS|Recharge|Windpower Monthly|WindEurope|4C Offshore|GWEC|REVE|Windfair|Windpower Engineering|Windpowernl|CleanTechnica|gCaptain|Splash247|Canary Media|Heatmap News|Utility Dive|T&D World|Energy-Storage\.News|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|鏡週刊|財訊|遠見|DIGITIMES|鉅亨網|MoneyDJ|ETtoday|TVBS|民視|Windtech|Reuters|Bloomberg|BloombergNEF|Nikkei Asia|Financial Times|AP News|Wood Mackenzie|Rystad Energy|S&P Global|Carbon Brief|Energy Monitor|EnergyConnects|OE Digital|Offshore Magazine|Offshore Technology|Power Technology|NS Energy|Energy Voice|Current News|Clean Energy Wire|Euractiv|Riviera|Maritime Executive|MarineLink|ShipUniverse|Lloyd's List|TradeWinds|Seatrade Maritime|E&E News|Inside Climate News|POWER Magazine|RTO Insider|Latitude Media|The New York Times|日本経済新聞|日経|日経xTECH|日刊工業新聞|NHK|朝日新聞|読売新聞|毎日新聞|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|Nikkei|The Japan Times|Japan Times|Kyodo|JWPA|Korea Herald|Korea Times|Business Korea|Yonhap|연합뉴스|한국경제|매일경제|서울경제|머니투데이|세계일보|시사저널e|뉴스타파|정책브리핑|전자신문|전기신문|투데이에너지|이투뉴스|에너지신문|에너지경제신문|에너지데일리)/i;
 const AGGREGATORS =
   /yahoo|line today|msn|pchome|cmoney|股市爆料|聚財網|中時新聞網|match生活網|yam|ライブドア|livedoor|naver|네이버/i;
 
@@ -735,7 +844,7 @@ export const TW_STRONG_ENTITIES =
   /海龍|Hai Long|渢妙|Fengmiao|海洋風電|Formosa|海能|允能|Yunneng|彰芳|西島|大彰化|Greater Changhua|中能|Zhong Neng|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|環境部|標檢局|憑證中心|T-REC|台電|Taipower|區塊開發|R3\.1|R3\.2|R3\.3|3-1|3-2|3-3|3-4|國產化|躉購|融保|台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科|世紀鋼|世紀風電|世紀能源|Century Wind|Century Energy|台船|CSBC|森崴|Shinfox|永冠|Yeong Guan|東方風能|Dong Fang|Orient Wind Power|Orient Adventurer|嘉時航運|MP Wind Archer|上緯|Swancor|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|Northland|哥本哈根基礎建設|萊茵|台積電|TSMC|華城|亞力|大亞|華新|兆豐|中鋼|星能|歐商|歐洲商會|\bECCT\b|賴建信|POXA|EnergyOMNI|綠電轉供|綠電交易|企業購電/i;
 export const TW_GEO = /台灣|臺灣|Taiwan|中華民國/i;
 export const TW_PUBLISHER =
-  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|報導者|公視新聞網|公視|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|EnergyOMNI|POXA|T-REC|經濟部能源署|風力發電單一服務窗口|交通部航港局|優分析|UAnalyze|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|三立|SETN|Yahoo|LINE TODAY|鉅亨網|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|Rti|中央廣播|BigGo|聚財網|CMoney|WindTAIWAN|蕃新聞|yam)/i;
+  /^(中央社|經濟日報|工商時報|自由時報|自由財經|TechNews|科技新報|Reccessary|報導者|公視新聞網|公視|太報|民報|TNL|The News Lens|關鍵評論網|Taipei Times|Focus Taiwan|Taiwan News|Taiwan Today|TaiwanPlus|Taiwan Business Topics|CommonWealth|上下游|News&Market|EnergyOMNI|POXA|T-REC|經濟部能源署|風力發電單一服務窗口|交通部航港局|優分析|UAnalyze|EnergyTrend|環境資訊中心|天下雜誌|今周刊|數位時代|風傳媒|鏡週刊|鏡新聞|三立|SETN|ETtoday|TVBS|民視|鉅亨網|Anue|財訊|遠見|經理人|Inside|DIGITIMES|中時新聞網|UDN|NOWnews|人間福報|商傳媒|壹蘋|MoneyDJ|中國時報|中時|旺得富|Rti|中央廣播|BigGo|聚財網|CMoney|WindTAIWAN|蕃新聞|yam|Yahoo)/i;
 export const FOREIGN_GEO =
   /中國|大陸|廣東|江蘇|浙江|福建|山東|陽江|揭陽|深圳|海南|遼寧|廣西|香港|澳門|美國|紐澤西|川普|新英格蘭|麻州|紐約|英國|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|越南|菲律賓|澳洲|印度|紐西蘭|United States|New Jersey|New England|Massachusetts|New York|Trump|Britain|North Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South Korea|Australia|Philippines|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
 
@@ -781,11 +890,11 @@ function scoreTaiwanRelevance(article: {
 }
 
 export const JP_STRONG_ENTITIES =
-  /秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|男鹿|潟上|八峰|江島|西海|檜山|松前|遊佐|いすみ|経産省|経済産業省|再エネ海域利用法|促進区域|有望区域|東京電力|東電|関西電力|東北電力|九州電力|電源開発|\bTEPCO\b|\bJERA\b|レノバ|\bRenova\b|三菱商事|丸紅|住友商事|\bENEOS\b|グリーンパワーインベストメント|Akita|Noshiro|Yurihonjo|Choshi|Ishikari|Goto|Murakami|Tainai|Saikai|Oga|Happo|\bMETI\b|J-POWER/i;
+  /秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|男鹿|潟上|八峰|江島|西海|檜山|松前|遊佐|いすみ|経産省|経済産業省|再エネ海域利用法|促進区域|有望区域|東京電力|東電|関西電力|東北電力|九州電力|電源開発|\bTEPCO\b|\bJERA\b|レノバ|\bRenova\b|三菱商事|丸紅|住友商事|\bENEOS\b|グリーンパワーインベストメント|Akita|Noshiro|Yurihonjo|Choshi|Ishikari|Goto|Murakami|Tainai|Saikai|Oga|Happo|\bMETI\b|J-POWER|JWPA|日本風力発電協会/i;
 export const JP_GEO =
   /日本|秋田|北海道|長崎|千葉|新潟|青森|山形|福岡|佐賀|茨城|東京|Japan|Japanese/i;
 export const JP_PUBLISHER =
-  /^(日本経済新聞|日経|NHK|朝日新聞|読売新聞|毎日新聞|産経|時事通信|共同通信|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|SOLAR JOURNAL|MONOist|Nikkei|Japan Times|Kyodo|Yahoo!ニュース|秋田朝日放送|エネルギーフォーラム)/i;
+  /^(日本経済新聞|日経|日経xTECH|日経クロステック|日刊工業新聞|Newswitch|NHK|朝日新聞|読売新聞|毎日新聞|産経|時事通信|共同通信|電気新聞|環境ビジネス|Smart Japan|スマートジャパン|SOLAR JOURNAL|MONOist|Nikkei|The Japan Times|Japan Times|Kyodo|Renewable Energy Institute|JWPA|Yahoo!ニュース|秋田朝日放送|エネルギーフォーラム)/i;
 const FOREIGN_FOR_JP =
   /台湾|臺灣|Taiwan|中国|大陸|China|韓国|南韓|South Korea|Korea|米国|アメリカ|United States|Trump|英国|イギリス|Britain|スコットランド|ポーランド|ドイツ|デンマーク|ノルウェー|オランダ|フランス|ベルギー|欧州|North Sea|Europe|Germany|Denmark|Norway|Poland|Vietnam|ベトナム|Australia|オーストラリア|Philippines|フィリピン/i;
 
@@ -830,7 +939,7 @@ export const KR_STRONG_ENTITIES =
 export const KR_GEO =
   /한국|대한민국|국내|Korea|South Korea|Korean/i;
 export const KR_PUBLISHER =
-  /^(Korea Wind Intelligence|Korea Herald|Korea Times|Yonhap|연합뉴스|한국경제|매일경제|조선일보|중앙일보|동아일보|전자신문|전기신문|투데이에너지|이투뉴스|에너지신문|비즈니스포스트|뉴시스|뉴스토마토|쿠키뉴스)/i;
+  /^(Korea Wind Intelligence|Korea Herald|The Korea Herald|Korea Times|Business Korea|Yonhap|연합뉴스|한국경제|매일경제|서울경제|머니투데이|세계일보|시사저널e|뉴스타파|정책브리핑|조선일보|중앙일보|동아일보|전자신문|전기신문|투데이에너지|이투뉴스|에너지신문|에너지경제신문|에너지데일리|비즈니스포스트|뉴시스|뉴스토마토|쿠키뉴스)/i;
 const FOREIGN_FOR_KR =
   /대만|台灣|臺灣|Taiwan|일본|日本|Japan|중국|中國|大陸|China|미국|美國|United States|Trump|영국|英國|Britain|폴란드|독일|덴마크|노르웨이|네덜란드|프랑스|유럽|North Sea|Europe|Germany|Denmark|Norway|Vietnam|베트남|Australia|호주|Philippines/i;
 
@@ -969,11 +1078,11 @@ async function parseWindTaiwanFeed(url: string) {
       link: `https://windtaiwan.com/${relPath}`,
       pubDate: new Date(safeMs).toUTCString(),
       publishedMs: safeMs,
-      isRecent: !isNaN(twMs) && now - safeMs <= SEVEN_DAYS_MS,
+      isRecent: !isNaN(twMs) && now - safeMs <= FOURTEEN_DAYS_MS,
     };
   });
 
-  // Enrich only recent (<=7d) articles with their public lead summary & section tag
+  // Enrich recent (<=14d) articles with their public lead summary & section tag
   const recentCards = parsedCards.filter((c) => c.isRecent);
   const teaserMap = new Map<string, { snippet: string; section?: string }>();
   await Promise.all(
@@ -1315,10 +1424,35 @@ async function parseWithRetry(parser: Parser, url: string) {
   return await promise;
 }
 
+function expandFeedUrlsForDays(feedUrls: string[], days: 7 | 14): string[] {
+  if (days !== 14) return feedUrls;
+  return feedUrls.map((rawUrl) => {
+    if (!rawUrl.startsWith('https://news.google.com/rss/search?')) {
+      return rawUrl;
+    }
+    try {
+      const u = new URL(rawUrl);
+      const q = u.searchParams.get('q');
+      if (!q) return rawUrl;
+      const expandedQ = /\bwhen:\d+d\b/i.test(q)
+        ? q.replace(/\bwhen:\d+d\b/gi, 'when:14d')
+        : `${q} when:14d`;
+      u.searchParams.set('q', expandedQ);
+      return u.toString();
+    } catch {
+      return rawUrl;
+    }
+  });
+}
+
 async function fetchArticles(
   feedUrls: string[],
-  options: { regionFilter?: 'taiwan' | 'japan' | 'korea' } = {}
+  options: { regionFilter?: 'taiwan' | 'japan' | 'korea'; maxAgeDays?: 7 | 14 } = {}
 ) {
+  const maxAgeDays: 7 | 14 = options.maxAgeDays === 14 ? 14 : 7;
+  const maxAgeMs = maxAgeDays === 14 ? FOURTEEN_DAYS_MS : SEVEN_DAYS_MS;
+  const resolvedFeedUrls = expandFeedUrlsForDays(feedUrls, maxAgeDays);
+
   const parser = new Parser({
     timeout: 10000,
     customFields: {
@@ -1332,15 +1466,15 @@ async function fetchArticles(
 
   // Fetch in gentle batches to avoid Google News rate-limiting (HTTP 429)
   const results: PromiseSettledResult<any>[] = [];
-  const batchSize = 4;
-  for (let i = 0; i < feedUrls.length; i += batchSize) {
-    const batch = feedUrls.slice(i, i + batchSize);
+  const batchSize = 6;
+  for (let i = 0; i < resolvedFeedUrls.length; i += batchSize) {
+    const batch = resolvedFeedUrls.slice(i, i + batchSize);
     const batchResults = await Promise.allSettled(
       batch.map((url) => parseWithRetry(parser, url))
     );
     results.push(...batchResults);
-    if (i + batchSize < feedUrls.length) {
-      await new Promise((r) => setTimeout(r, 150));
+    if (i + batchSize < resolvedFeedUrls.length) {
+      await new Promise((r) => setTimeout(r, 100));
     }
   }
 
@@ -1350,10 +1484,10 @@ async function fetchArticles(
   for (let i = 0; i < results.length; i++) {
     const result = results[i];
     if (result.status === 'fulfilled') {
-      feeds.push({ feedUrl: feedUrls[i], data: result.value });
+      feeds.push({ feedUrl: resolvedFeedUrls[i], data: result.value });
     } else {
       failedFeedCount++;
-      console.warn(`[news-agent] Feed failed: ${feedUrls[i]}`);
+      console.warn(`[news-agent] Feed failed: ${resolvedFeedUrls[i]}`);
     }
   }
 
@@ -1433,12 +1567,12 @@ async function fetchArticles(
   const uniqueArticles = Array.from(uniqueArticlesMap.values());
   const now = Date.now();
 
-  // Filter within last 7 days + drop junk/sidebar noise + optional Taiwan relevance filter
+  // Filter within target age window (7 or 14 days) + drop junk/sidebar noise + optional regional relevance filter
   const recentArticles = uniqueArticles.filter((article) => {
     if (!article.pubDate) return false;
     const published = new Date(article.pubDate).getTime();
     if (isNaN(published)) return false;
-    if (now - published > SEVEN_DAYS_MS) return false;
+    if (now - published > maxAgeMs) return false;
 
     const core = extractCoreHeadline(article.title);
     if (JUNK_TITLES.test(core)) return false;
@@ -1549,7 +1683,7 @@ async function fetchArticles(
   return {
     articles: deduplicatedArticles,
     failedFeedCount,
-    totalFeeds: feedUrls.length,
+    totalFeeds: resolvedFeedUrls.length,
   };
 }
 
@@ -1569,6 +1703,7 @@ app.get('/api/articles', async (req, res) => {
   try {
     const category = (req.query.category as string) || 'taiwan';
     const forceRefresh = req.query.refresh === 'true';
+    const days: 7 | 14 = req.query.days === '14' ? 14 : 7;
 
     let feedUrls: string[] = TAIWAN_FEEDS;
     let categoryName = 'Taiwan Offshore Wind';
@@ -1592,26 +1727,28 @@ app.get('/api/articles', async (req, res) => {
       regionFilter = undefined;
     }
 
-    const cached = cache.get(category);
+    const cacheKey = `${category}:${days}d`;
+    const cached = cache.get(cacheKey);
     if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
       return res.json(cached.data);
     }
 
     const { articles, failedFeedCount, totalFeeds } = await fetchArticles(
       feedUrls,
-      { regionFilter }
+      { regionFilter, maxAgeDays: days }
     );
 
     const responseData = {
       category,
       categoryName,
+      days,
       articles,
       failedFeedCount,
       totalFeeds,
       lastUpdated: new Date().toISOString(),
     };
 
-    cache.set(category, {
+    cache.set(cacheKey, {
       data: responseData,
       timestamp: Date.now(),
     });
@@ -1736,6 +1873,7 @@ async function startServer() {
       res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

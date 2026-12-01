@@ -34,9 +34,12 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct News RSS | UDN 聯合新聞網 / 經濟日報 – 產經 | `https://udn.com/rssfeed/news/2/6644` |
 | Direct Industry HTML | Reccessary 綠色政策 | `https://www.reccessary.com/zh-tw/news/list/green-policy` |
 | Direct Trade HTML | WindTAIWAN — Policy Analysis (政策解析) | `https://windtaiwan.com/Article.aspx?cate=ARC00004` |
-| Direct Energy RSS | Canary Media *(filtered by wind keywords)* | `https://www.canarymedia.com/rss/` |
-| Direct Energy RSS | Heatmap News *(filtered by wind keywords)* | `https://heatmap.news/feeds/feed.rss` |
-| `site:` Indexed Portals | MOENV EIA (`eiadoc.moenv.gov.tw/eiaweb/`), NOWnews (`nownews.com/cat/finance/industry/`), RenewableUK (`renewableuk.com`) | Indexed via Google News `site:` queries |
+| Direct Trade RSS | WindEurope *(policy & auctions)* | `https://windeurope.org/feed/` |
+| Direct Energy RSS | Carbon Brief / Clean Energy Wire *(wind-filtered)* | `https://www.carbonbrief.org/feed/`, `https://www.cleanenergywire.org/rss.xml` |
+| Direct Energy RSS | Canary Media / Heatmap News *(wind-filtered)* | `https://www.canarymedia.com/rss/`, `https://heatmap.news/feeds/feed.rss` |
+| Direct US Policy RSS | Inside Climate News (Offshore Wind) / NYT Climate | `https://insideclimatenews.org/tags/offshore-wind/feed/`, `https://rss.nytimes.com/services/xml/rss/nyt/Climate.xml` |
+| Direct English RSS | Taiwan Business Topics (AmCham) / Korea Herald / NHK News | `https://topics.amcham.com.tw/feed/`, `https://www.koreaherald.com/rss/newsAll`, `https://www3.nhk.or.jp/rss/news/cat0.xml` |
+| `site:` Indexed Portals | MOENV EIA (`eiadoc.moenv.gov.tw/eiaweb/`), NOWnews (`nownews.com`), Taiwan Today (`taiwantoday.tw`), TaiwanPlus (`taiwanplus.com`), RenewableUK (`renewableuk.com`), Euractiv (`euractiv.com`), E&E News (`eenews.net`), korea.kr (`korea.kr`), Carbon Trust (`carbontrust.com`), Pinsent Masons (`pinsentmasons.com`) | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus (`zh-TW` / `en`):**
@@ -64,11 +67,12 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct Trade RSS | REVE (Wind Energy & EV Review) | `https://www.evwind.es/feed` |
 | Direct Trade RSS | Windpowernl | `https://windpowernl.com/feed/` |
 | Direct Trade RSS | Korea Wind Intelligence | `https://www.koreawindintel.com/rss/` |
+| Direct Trade RSS | EnergyConnects / Offshore Technology / Power Technology / NS Energy | `https://www.energyconnects.com/rss.xml`, `https://www.offshore-technology.com/feed/`, `https://www.power-technology.com/feed/`, `https://www.nsenergybusiness.com/feed/` |
 | Direct Industry HTML | EnergyOMNI 全能源 (繁中 & EN) | `https://www.energy-omni.com/news/categories`, `https://www.energy-omni.com/en/news/categories` |
 | Direct Topic HTML | Storm Media 風傳媒 (離岸風電專區) | `https://www.storm.mg/keyword/%E9%9B%A2%E5%B2%B8%E9%A2%A8%E9%9B%BB` |
-| Direct News RSS | Taipei Times | `https://www.taipeitimes.com/xml/index.rss` |
+| Direct News RSS | Taipei Times / Yonhap / Segye Ilbo / The Japan Times | `https://www.taipeitimes.com/xml/index.rss`, `https://www.yna.co.kr/rss/news.xml`, `https://www.segye.com/Articles/RSSList/segye_recent.xml`, `https://www.japantimes.co.jp/feed/` |
 | Direct Trade HTML | WindTAIWAN (`最新消息`, `焦點話題`, `國際趨勢`) | `https://windtaiwan.com/Article.aspx?cate={ARC00000,ARC00001,ARC00005}` |
-| `site:` Indexed Portals | Ørsted TW (`orsted.tw/en`), CIP (`cip.dk`), SRE 風睿 (`sreglobal.com` + LinkedIn), Yunlin (`yunlin-offshore.com/en`), Skyborn (LinkedIn), Hai Long (`hailongoffshorewind.com/en` + LinkedIn), TPC Phase 2 (`tpc-offshorewind-p2.tw`), Windtech (`windtech-international.com`), SETN (`setn.com/klist/243912`), Taiwan News (`taiwannews.com.tw/topic/wind%20farm`), reNEWS, 4C Offshore, Offshore Energy | Indexed via Google News `site:` queries |
+| `site:` Indexed Portals | Ørsted TW (`orsted.tw/en`), CIP (`cip.dk`), SRE 風睿 (`sreglobal.com` + LinkedIn), Yunlin (`yunlin-offshore.com/en`), Skyborn (LinkedIn), Hai Long (`hailongoffshorewind.com/en` + LinkedIn), TPC Phase 2 (`tpc-offshorewind-p2.tw`), Windtech, SETN, Taiwan News, Mirror Media (`mirrormedia.mg`), TVBS, FTV, 上下游 (`newsmarket.com.tw`), Reuters, Bloomberg, AP News, Energy Global, Energy Voice, Current News, reNEWS, 4C Offshore, Offshore Energy | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus:**
@@ -99,11 +103,11 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct News RSS | The Reporter 報導者 | `https://www.twreporter.org/a/rss2.xml` |
 | Direct News RSS | Economic Daily News UDN 經濟日報 | `https://money.udn.com/rssfeed/news/1001/5591` |
 | Direct News RSS | Liberty Times Business 自由時報自由財經 | `https://news.ltn.com.tw/rss/business.xml` |
-| Direct News RSS | CNA Technology 中央社科技 | `https://feeds.feedburner.com/rsscna/technology` |
-| Direct Trade RSS | Windpower Engineering & Development | `https://feeds.feedburner.com/WindpowerEngineering` |
-| Direct Trade RSS | Windfair | `https://w3.windfair.net/wind-energy/news.rss` |
+| Direct News RSS | CNA Technology 中央社科技 / ETtoday 財經 | `https://feeds.feedburner.com/rsscna/technology`, `https://feeds.feedburner.com/ettoday/finance` |
+| Direct Trade RSS | Windpower Engineering / Windfair / OE Digital / Offshore Magazine | `https://feeds.feedburner.com/WindpowerEngineering`, `https://w3.windfair.net/wind-energy/news.rss`, `https://www.oedigital.com/news/latest?format=feed`, `https://www.offshore-mag.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22renewable-energy%22%7D` |
+| Direct Regional RSS | Nikkei Asia / 日経xTECH / ETNews 전자신문 / Hankyung / Business Korea | `asia.nikkei.com/rss/feed/nar`, `xtech.nikkei.com/rss/xtech-ene.rdf`, `rss.etnews.com/Section901.xml`, `hankyung.com/feed/all-news`, `businesskorea.co.kr/rss/gns_allArticle.xml` |
 | Direct Trade HTML | WindTAIWAN — Industry Dynamics (產業動態) | `https://windtaiwan.com/Article.aspx?cate=ARC00002` |
-| `site:` Indexed Portals | TWSE MOPS (`mops.twse.com.tw`), MTIC (`mtic.org.tw`), Focus Taiwan (`focustaiwan.tw`), Commercial Times (`ctee.com.tw/industrynews`), SETN (`setn.com/klist/243912`), Storm Media (`storm.mg`) | Indexed via Google News `site:` queries |
+| `site:` Indexed Portals | TWSE MOPS (`mops.twse.com.tw`), MTIC (`mtic.org.tw`), Focus Taiwan, Commercial Times, China Times/Wantrich (`wantrich.chinatimes.com`), MoneyDJ, 鉅亨網 Anue (`cnyes.com`), DIGITIMES, Inside (`inside.com.tw`), Newswitch (`newswitch.jp`), Nikkei (`nikkei.com`), JWPA (`jwpa.jp`), Wood Mackenzie, Rystad Energy | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus:**
@@ -128,8 +132,9 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct Portal HTML | Wind Power Single Service Window | `https://ea01.moeaea.gov.tw/d0107/News` |
 | Direct News RSS | UDN 經濟日報 / 聯合新聞網產經 RSS | `https://money.udn.com/rssfeed/news/1001/5591`, `https://udn.com/rssfeed/news/2/6644` |
 | Direct News RSS | Liberty Times Business 自由財經 | `https://news.ltn.com.tw/rss/business.xml` |
-| Direct Energy RSS | Utility Dive / Electric Times / Energy News / E2 News | `utilitydive.com`, `electimes.com`, `energy-news.co.kr`, `e2news.com` |
-| `site:` Indexed Portals | Government e-Procurement (`web.pcc.gov.tw`), UAnalyze 優分析 (`uanalyze.com.tw`), MOENV EIA (`eiadoc.moenv.gov.tw/eiaweb/`) | Indexed via Google News `site:` queries |
+| Direct Energy RSS | Utility Dive / Electric Times / Energy News / E2 News / Energy Daily (KR) | `utilitydive.com`, `electimes.com`, `energy-news.co.kr`, `e2news.com`, `cdn.energydaily.co.kr` |
+| Direct Analyst RSS | BloombergNEF / Energy Monitor | `https://about.bnef.com/feed/`, `https://www.energymonitor.ai/feed/` |
+| `site:` Indexed Portals | Government e-Procurement (`web.pcc.gov.tw`), UAnalyze (`uanalyze.com.tw`), MOENV EIA (`eiadoc.moenv.gov.tw/eiaweb/`), 에너지경제신문 (`ekn.kr`), 시사저널e (`sidae.com`), 뉴스타파 (`newstapa.org`), Enerdata, S&P Global, Montel News | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus:**
@@ -154,9 +159,9 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct Gov RSS | Maritime & Port Bureau — Navigation Warnings (航港局 礙航公告) | `https://www.motcmpb.gov.tw/Information/RSS?SiteId=1&NodeId=483` |
 | Direct Gov RSS | Maritime & Port Bureau — Wind Farm Channel Safety (離岸風場航行安全) | `https://www.motcmpb.gov.tw/Information/RSS?SiteId=1&NodeId=10094` |
 | Direct News RSS | CNA Finance 中央社產經 | `https://feeds.feedburner.com/rsscna/finance` |
-| Direct Maritime RSS | gCaptain *(wind-filtered)* | `https://gcaptain.com/feed/` |
-| Direct Maritime RSS | Splash247 *(wind-filtered)* | `https://splash247.com/feed/` |
-| `site:` Indexed Portals | Fisheries Agency (`fa.gov.tw`), Commercial Times 工商時報 (`ctee.com.tw/industrynews`), Yam News 蕃新聞 (`n.yam.com`), Offshore Energy (`offshore-energy.biz`) | Indexed via Google News `site:` queries |
+| Direct Maritime RSS | gCaptain / Splash247 *(wind-filtered)* | `https://gcaptain.com/feed/`, `https://splash247.com/feed/` |
+| Direct Maritime RSS | Maritime Executive / MarineLink / ShipUniverse / Seatrade Maritime *(wind-filtered)* | `https://maritime-executive.com/articles.rss`, `https://www.marinelink.com/news/rss`, `https://www.shipuniverse.com/feed/`, `https://www.seatrade-maritime.com/rss.xml` |
+| `site:` Indexed Portals | Fisheries Agency (`fa.gov.tw`), Commercial Times (`ctee.com.tw`), Yam News (`n.yam.com`), Offshore Energy (`offshore-energy.biz`), Riviera Maritime (`rivieramm.com`), Lloyd's List (`lloydslist.com`), TradeWinds (`tradewindsnews.com`) | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus:**
@@ -179,8 +184,8 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct Gov HTML | T-REC 國家再生能源憑證中心 | `https://www.trec.org.tw/hot-news` |
 | Direct Industry HTML | Reccessary 綠電採購專區 | `https://www.reccessary.com/zh-tw/news/list/re-procurement?page=1` |
 | Direct Industry HTML | Reccessary 再生能源 | `https://www.reccessary.com/zh-tw/news/list/re-energy` |
-| Direct News RSS | CNA Finance / Economic Daily / Liberty Times Business | `rsscna/finance`, `money.udn.com`, `news.ltn.com.tw/rss/business.xml` |
-| `site:` Indexed Portals | POXA Main (`poxa.io`), T-REC Main (`trec.org.tw`), BusinessNext 數位時代 (`bnext.com.tw`), CommonWealth (`cw.com.tw`), Business Today (`businesstoday.com.tw`), EnergyTrend (`energytrend.com.tw`) | Indexed via Google News `site:` queries |
+| Direct News & Biz RSS | CNA Finance / Economic Daily / Liberty Times / Yahoo 奇摩股市 / FT Energy / Money Today (KR) | `rsscna/finance`, `money.udn.com`, `news.ltn.com.tw/rss/business.xml`, `tw.stock.yahoo.com/rss`, `ft.com/energy?format=rss`, `rss.mt.co.kr/mt_news.xml` |
+| `site:` Indexed Portals | POXA Main (`poxa.io`), T-REC Main (`trec.org.tw`), BusinessNext (`bnext.com.tw`), CommonWealth ZH/EN (`cw.com.tw` / `english.cw.com.tw`), Business Today, Wealth (`wealth.com.tw`), GVM (`gvm.com.tw`), EnergyTrend, Argus Media (`argusmedia.com`) | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus:**
@@ -201,9 +206,10 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 |------|--------|-----|
 | Direct Energy RSS | T&D World *(wind-filtered)* | `https://www.tdworld.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D` |
 | Direct Energy RSS | Energy-Storage.News *(wind-filtered)* | `https://www.energy-storage.news/feed/` |
-| Direct Energy RSS | Utility Dive *(wind-filtered)* | `https://www.utilitydive.com/feeds/news/` |
-| Direct Energy RSS | Smart Japan (スマートジャパン) | `https://rss.itmedia.co.jp/rss/2.0/smartjapan.xml` |
+| Direct Energy RSS | Utility Dive / POWER Magazine / RTO Insider / Latitude Media *(wind-filtered)* | `https://www.utilitydive.com/feeds/news/`, `https://www.powermag.com/feed/`, `https://www.rtoinsider.com/feed/`, `https://www.latitudemedia.com/feed/` |
+| Direct Energy RSS | Smart Japan (スマートジャパン) / 日経xTECH エネルギー | `https://rss.itmedia.co.jp/rss/2.0/smartjapan.xml`, `https://xtech.nikkei.com/rss/xtech-ene.rdf` |
 | Direct Market HTML | POXA Energy 璞克斯能源 (E-dReg / 電力市場) | `https://info.poxa.io/` |
+| `site:` Indexed Portals | Denki Shimbun (`denkishimbun.com`), 環境ビジネス online (`kankyo-business.jp`), Renewable Energy Institute (`renewable-ei.org`) | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **RSS `<category>` Matches:** `substation`, `grid`, `storage`, `bess`

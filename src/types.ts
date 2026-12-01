@@ -51,9 +51,12 @@ export interface Article {
 
 export type FeedCategory = 'taiwan' | 'japan' | 'korea' | 'global' | 'all';
 
+export type FeedSortMode = 'top' | 'latest' | 'older';
+
 export interface ArticlesResponse {
   category: FeedCategory;
   categoryName: string;
+  days?: 7 | 14;
   articles: Article[];
   failedFeedCount: number;
   totalFeeds: number;
