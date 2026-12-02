@@ -2,15 +2,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import type {
-  Article,
-  ArticleEntities,
-  ArticleFeature,
-  ContentStatus,
-  FeedCategory,
-  TopicTag,
+import {
+  TOPIC_TAGS,
+  type Article,
+  type ArticleEntities,
+  type ArticleFeature,
+  type ArticleScope,
+  type ContentStatus,
+  type FeedCategory,
+  type TopicTag,
 } from './src/types.ts';
-import { FOURTEEN_DAYS_MS, SEVEN_DAYS_MS, getSourcePriority } from './serverTextUtils.ts';
+import {
+  DEDICATED_WIND_FEED_URL,
+  FOURTEEN_DAYS_MS,
+  POWER_MARKET_GRID_TERMS,
+  SEVEN_DAYS_MS,
+  classifyArticleTopics,
+  cleanSource,
+  determineArticleScope,
+  evaluateTaiwanEnergySystemGate,
+  evaluateWindGate,
+  extractArticleFeatures,
+  getSourcePriority,
+  isOnshoreOnlyArticle,
+} from './serverTextUtils.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +46,7 @@ export interface StoredArticleRecord {
   firstSeenMs: number;
   fetchedAt: string;
   language: 'en' | 'zh' | 'ja' | 'ko';
+  scope: ArticleScope;
   topics: TopicTag[];
   features: ArticleFeature[];
   entities: ArticleEntities | null;
@@ -53,6 +69,7 @@ export interface UpsertArticleInput {
   pubMs: number;
   fetchedAt: string;
   language: 'en' | 'zh' | 'ja' | 'ko';
+  scope: ArticleScope;
   topics: TopicTag[];
   features: ArticleFeature[];
   sourcePriority: number;
@@ -111,15 +128,42 @@ function safeJsonParse<T>(raw: unknown, fallback: T): T {
   }
 }
 
+const VALID_TOPIC_SET = new Set<string>(TOPIC_TAGS);
+
+function normalizeScope(raw: unknown): ArticleScope {
+  if (raw === 'energy_system' || raw === 'other_renewable' || raw === 'offshore_wind') {
+    return raw;
+  }
+  return 'offshore_wind';
+}
+
+function normalizeStoredTopics(raw: unknown, title: string, summary: string): TopicTag[] {
+  const parsed = safeJsonParse<string[]>(raw, []);
+  const out: TopicTag[] = [];
+  for (const tag of parsed) {
+    if (tag === 'Non-Wind') {
+      const mapped: TopicTag = POWER_MARKET_GRID_TERMS.test(`${title} ${summary}`)
+        ? 'Power Market & Grid'
+        : 'Energy Mix & Policy';
+      if (!out.includes(mapped)) out.push(mapped);
+    } else if (VALID_TOPIC_SET.has(tag) && !out.includes(tag as TopicTag)) {
+      out.push(tag as TopicTag);
+    }
+  }
+  return out;
+}
+
 function rowToArticle(row: Record<string, unknown>): StoredArticleRecord {
+  const title = String(row.title);
+  const summary = String(row.summary);
   return {
     id: String(row.id),
     canonicalUrl: String(row.canonical_url),
     originalUrl: String(row.original_url),
-    title: String(row.title),
+    title,
     titleEn: typeof row.title_en === 'string' ? row.title_en : null,
     source: String(row.source),
-    summary: String(row.summary),
+    summary,
     fullText: typeof row.full_text === 'string' ? row.full_text : null,
     contentStatus: (row.content_status as ContentStatus) || 'snippet_only',
     pubDate: String(row.pub_date),
@@ -128,7 +172,8 @@ function rowToArticle(row: Record<string, unknown>): StoredArticleRecord {
     firstSeenMs: Number(row.first_seen_ms),
     fetchedAt: String(row.fetched_at),
     language: (row.language as 'en' | 'zh' | 'ja' | 'ko') || 'en',
-    topics: safeJsonParse<TopicTag[]>(row.topics_json, []),
+    scope: normalizeScope(row.scope),
+    topics: normalizeStoredTopics(row.topics_json, title, summary),
     features: safeJsonParse<ArticleFeature[]>(row.features_json, []),
     entities: safeJsonParse<ArticleEntities | null>(row.entities_json, null),
     sourcePriority: Number(row.source_priority || 2),
@@ -168,6 +213,7 @@ export function getHubDb(): DatabaseSync {
       first_seen_ms INTEGER NOT NULL,
       fetched_at TEXT NOT NULL,
       language TEXT NOT NULL,
+      scope TEXT NOT NULL DEFAULT 'offshore_wind',
       topics_json TEXT NOT NULL,
       features_json TEXT NOT NULL,
       entities_json TEXT,
@@ -225,6 +271,13 @@ export function getHubDb(): DatabaseSync {
       resolved_at TEXT NOT NULL
     );
   `);
+
+  const articleCols = db.prepare('PRAGMA table_info(articles)').all() as { name: string }[];
+  if (!articleCols.some((c) => c.name === 'scope')) {
+    db.exec(`ALTER TABLE articles ADD COLUMN scope TEXT NOT NULL DEFAULT 'offshore_wind'`);
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_articles_scope ON articles (scope)`);
+
   dbInstance = db;
   return db;
 }
@@ -264,9 +317,9 @@ export function upsertIngestedArticles(inputs: UpsertArticleInput[]): {
     INSERT INTO articles (
       id, canonical_url, original_url, title, title_en, source, summary,
       full_text, content_status, pub_date, pub_ms, first_seen_at, first_seen_ms,
-      fetched_at, language, topics_json, features_json, entities_json,
+      fetched_at, language, scope, topics_json, features_json, entities_json,
       source_priority, embedding_json, cluster_id, regions_json, feed_url, raw_payload_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'snippet_only', ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'snippet_only', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?, ?)
   `);
 
   const updateStmt = db.prepare(`
@@ -277,6 +330,7 @@ export function upsertIngestedArticles(inputs: UpsertArticleInput[]): {
       pub_date = ?,
       pub_ms = ?,
       fetched_at = ?,
+      scope = ?,
       topics_json = ?,
       features_json = ?,
       source_priority = ?,
@@ -314,6 +368,7 @@ export function upsertIngestedArticles(inputs: UpsertArticleInput[]): {
           nowMs,
           art.fetchedAt,
           art.language,
+          art.scope,
           JSON.stringify(art.topics),
           JSON.stringify(art.features),
           art.sourcePriority,
@@ -325,8 +380,6 @@ export function upsertIngestedArticles(inputs: UpsertArticleInput[]): {
       } else {
         const prevRegions = safeJsonParse<FeedCategory[]>(existing.regions_json, ['all']);
         const mergedRegions = Array.from(new Set([...prevRegions, ...art.regions, 'all']));
-        const prevTopics = safeJsonParse<TopicTag[]>(existing.topics_json, []);
-        const mergedTopics = Array.from(new Set([...art.topics, ...prevTopics])).slice(0, 3);
         const effectivePubDate = art.pubDateIsFallback ? existing.pub_date : art.pubDate;
         const effectivePubMs = art.pubDateIsFallback ? Number(existing.pub_ms) : art.pubMs;
         updateStmt.run(
@@ -337,7 +390,8 @@ export function upsertIngestedArticles(inputs: UpsertArticleInput[]): {
           effectivePubDate,
           effectivePubMs,
           art.fetchedAt,
-          JSON.stringify(mergedTopics),
+          art.scope,
+          JSON.stringify(art.topics),
           JSON.stringify(art.features),
           art.sourcePriority,
           JSON.stringify(mergedRegions),
@@ -382,17 +436,169 @@ export function updateArticleFullText(
   );
 }
 
-export function getArticlesNeedingEnrichment(limit = 40): StoredArticleRecord[] {
+const LEGACY_EVENT_TYPES = [
+  'policy',
+  'tender_permitting',
+  'construction_milestone',
+  'finance_cppa',
+  'grid_storage',
+  'non_wind',
+];
+
+export function getArticlesNeedingEnrichment(
+  limit = 40,
+  options?: { requireTranslation?: boolean }
+): StoredArticleRecord[] {
   const db = getHubDb();
+  const requireTranslation = options?.requireTranslation ?? true;
+  const whereClause = requireTranslation
+    ? `WHERE entities_json IS NULL
+          OR (language != 'en' AND title_en IS NULL)
+          OR json_extract(entities_json, '$.event_type') IN ('policy', 'tender_permitting', 'construction_milestone', 'finance_cppa', 'grid_storage', 'non_wind')`
+    : `WHERE entities_json IS NULL
+          OR json_extract(entities_json, '$.event_type') IN ('policy', 'tender_permitting', 'construction_milestone', 'finance_cppa', 'grid_storage', 'non_wind')`;
+
   const rows = db
     .prepare(
       `SELECT * FROM articles
-       WHERE entities_json IS NULL OR (language != 'en' AND title_en IS NULL)
-       ORDER BY pub_ms DESC
+       ${whereClause}
+       ORDER BY
+         CASE WHEN entities_json IS NULL THEN 0 ELSE 1 END,
+         pub_ms DESC
        LIMIT ?`
     )
     .all(limit) as Record<string, unknown>[];
   return rows.map(rowToArticle);
+}
+
+export function backfillStoredArticles(): {
+  scanned: number;
+  updatedRows: number;
+  resetLegacyEntities: number;
+  removedStaleNoise: number;
+} {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      'SELECT id, title, source, summary, feed_url, scope, topics_json, features_json, entities_json, regions_json, cluster_id FROM articles'
+    )
+    .all() as {
+      id: string;
+      title: string;
+      source: string;
+      summary: string;
+      feed_url: string;
+      scope: string | null;
+      topics_json: string;
+      features_json: string;
+      entities_json: string | null;
+      regions_json: string;
+      cluster_id: string | null;
+    }[];
+
+  let updatedRows = 0;
+  let resetLegacyEntities = 0;
+  let removedStaleNoise = 0;
+
+  const updateRowStmt = db.prepare(
+    `UPDATE articles
+     SET source = ?, scope = ?, topics_json = ?, features_json = ?, entities_json = ?
+     WHERE id = ?`
+  );
+  const deleteRowStmt = db.prepare('DELETE FROM articles WHERE id = ?');
+  const decClusterStmt = db.prepare(
+    'UPDATE clusters SET article_count = MAX(0, article_count - 1) WHERE cluster_id = ?'
+  );
+
+  db.exec('BEGIN');
+  try {
+    for (const row of rows) {
+      const regions = safeJsonParse<FeedCategory[]>(row.regions_json, ['all']);
+      const isGNewsFeed = /^https:\/\/news\.google\.com\//i.test(row.feed_url);
+      const looksCorruptedTwSource =
+        (row.source === '交通部航港局' && !/motcmpb/i.test(row.feed_url)) ||
+        (row.source === 'T-REC 憑證中心' && !/trec/i.test(row.feed_url));
+      let nextSource = row.source;
+      if ((isGNewsFeed || looksCorruptedTwSource) && / - /.test(row.title)) {
+        const extracted = cleanSource('Google', row.title, row.feed_url);
+        if (extracted && extracted !== 'Offshore Wind News') {
+          nextSource = extracted;
+        }
+      }
+
+      const fullText = `${row.title} ${row.summary}`;
+      const isDedicatedWind = DEDICATED_WIND_FEED_URL.test(row.feed_url);
+      const passedWindGate = evaluateWindGate(fullText).passed;
+      const twEnergyMatched =
+        regions.includes('taiwan') &&
+        !isDedicatedWind &&
+        !passedWindGate &&
+        evaluateTaiwanEnergySystemGate({
+          title: row.title,
+          source: nextSource,
+          summary: row.summary,
+        });
+
+      if (isOnshoreOnlyArticle(fullText) || (!isDedicatedWind && !passedWindGate && !twEnergyMatched)) {
+        deleteRowStmt.run(row.id);
+        if (row.cluster_id) {
+          decClusterStmt.run(row.cluster_id);
+        }
+        removedStaleNoise++;
+        continue;
+      }
+
+      const nextScope = determineArticleScope(fullText, isDedicatedWind, passedWindGate);
+      const rawCats = safeJsonParse<string[]>(row.topics_json, []);
+      const nextTopics = classifyArticleTopics(row.title, row.summary, rawCats, { scope: nextScope });
+      const nextFeatures = extractArticleFeatures(row.title, row.summary, nextSource, nextTopics);
+
+      const parsedEnt = safeJsonParse<ArticleEntities | null>(row.entities_json, null);
+      const hasLegacyEventType =
+        Boolean(parsedEnt?.event_type) &&
+        LEGACY_EVENT_TYPES.includes(String(parsedEnt?.event_type).toLowerCase());
+      const nextEntitiesJson = hasLegacyEventType ? null : row.entities_json;
+      if (hasLegacyEventType) {
+        resetLegacyEntities++;
+      }
+
+      const nextTopicsJson = JSON.stringify(nextTopics);
+      const nextFeaturesJson = JSON.stringify(nextFeatures);
+      if (
+        nextSource !== row.source ||
+        nextScope !== row.scope ||
+        nextTopicsJson !== row.topics_json ||
+        nextFeaturesJson !== row.features_json ||
+        nextEntitiesJson !== row.entities_json
+      ) {
+        updateRowStmt.run(
+          nextSource,
+          nextScope,
+          nextTopicsJson,
+          nextFeaturesJson,
+          nextEntitiesJson,
+          row.id
+        );
+        updatedRows++;
+      }
+    }
+
+    if (removedStaleNoise > 0) {
+      db.exec('DELETE FROM clusters WHERE article_count <= 0');
+    }
+
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  return {
+    scanned: rows.length,
+    updatedRows,
+    resetLegacyEntities,
+    removedStaleNoise,
+  };
 }
 
 export function updateArticleEnrichment(
@@ -687,6 +893,9 @@ export function getArticlesForCategoryFromDb(
     });
     const primary = group[0];
     const mergedTopics = Array.from(new Set(group.flatMap((g) => g.topics))).slice(0, 3);
+    const groupScope: ArticleScope = group.some((g) => g.scope === 'offshore_wind')
+      ? 'offshore_wind'
+      : primary.scope;
     const relatedSources = group.slice(1).map((item) => ({
       id: item.id,
       title: item.title,
@@ -707,6 +916,7 @@ export function getArticlesForCategoryFromDb(
       canonicalUrl: primary.canonicalUrl,
       pubDate: primary.pubDate,
       language: primary.language,
+      scope: groupScope,
       topics: mergedTopics,
       features: primary.features,
       sourcePriority: primary.sourcePriority,
@@ -732,13 +942,14 @@ export function exportArticlesFromDb(params: {
   cursorId?: string;
   limit: number;
   region?: FeedCategory;
+  scope?: ArticleScope;
 }): {
   items: StoredArticleRecord[];
   nextCursor: string | null;
 } {
   const db = getHubDb();
   const safeLimit = Math.max(1, Math.min(200, params.limit));
-  const fetchLimit = safeLimit + 1;
+  const scanLimit = params.scope || (params.region && params.region !== 'all') ? safeLimit * 6 : safeLimit * 2;
 
   let rows: Record<string, unknown>[];
   if (params.cursorMs !== undefined && params.cursorId) {
@@ -750,7 +961,7 @@ export function exportArticlesFromDb(params: {
          ORDER BY first_seen_ms ASC, id ASC
          LIMIT ?`
       )
-      .all(params.sinceMs, params.cursorMs, params.cursorMs, params.cursorId, fetchLimit * 2) as Record<
+      .all(params.sinceMs, params.cursorMs, params.cursorMs, params.cursorId, scanLimit) as Record<
       string,
       unknown
     >[];
@@ -762,12 +973,15 @@ export function exportArticlesFromDb(params: {
          ORDER BY first_seen_ms ASC, id ASC
          LIMIT ?`
       )
-      .all(params.sinceMs, fetchLimit * 2) as Record<string, unknown>[];
+      .all(params.sinceMs, scanLimit) as Record<string, unknown>[];
   }
 
   let mapped = rows.map(rowToArticle);
   if (params.region && params.region !== 'all') {
     mapped = mapped.filter((a) => a.regions.includes(params.region!));
+  }
+  if (params.scope) {
+    mapped = mapped.filter((a) => a.scope === params.scope);
   }
 
   const hasMore = mapped.length > safeLimit;
@@ -784,6 +998,7 @@ export function exportArticlesFromDb(params: {
 export function searchArticlesInDb(params: {
   query?: string;
   region?: FeedCategory;
+  scope?: ArticleScope;
   topic?: TopicTag;
   language?: 'en' | 'zh' | 'ja' | 'ko';
   eventType?: string;
@@ -811,6 +1026,7 @@ export function searchArticlesInDb(params: {
   for (const row of rows) {
     const art = rowToArticle(row);
     if (params.region && params.region !== 'all' && !art.regions.includes(params.region)) continue;
+    if (params.scope && art.scope !== params.scope) continue;
     if (params.language && art.language !== params.language) continue;
     if (params.topic && !art.topics.includes(params.topic)) continue;
     if (eventType && (art.entities?.event_type || '').toLowerCase() !== eventType) continue;

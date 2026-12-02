@@ -10,7 +10,7 @@ import {
   X,
   Building2,
 } from 'lucide-react';
-import { Article, TopicTag, TOPIC_TAGS, FeedSortMode } from '../types';
+import { Article, FeedCategory, TopicTag, TOPIC_TAGS, FeedSortMode } from '../types';
 import { auth } from '../firebase';
 import {
   TrainingState,
@@ -20,6 +20,7 @@ import {
 } from '../hooks/useSharedTraining';
 
 interface ArticleListProps {
+  category: FeedCategory;
   articles: Article[];
   loading?: boolean;
   sortMode: FeedSortMode;
@@ -44,6 +45,8 @@ interface ArticleListProps {
 const TOPIC_BADGE_STYLES: Record<TopicTag, string> = {
   'Wind Farm Update':
     'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/80 dark:hover:bg-sky-900/60',
+  'Project Risk & Exits':
+    'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/80 dark:hover:bg-orange-900/60',
   'Government & Policy':
     'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80 dark:hover:bg-rose-900/60',
   'Tenders & Permitting':
@@ -58,12 +61,15 @@ const TOPIC_BADGE_STYLES: Record<TopicTag, string> = {
     'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80 dark:hover:bg-violet-900/60',
   'Grid & Storage':
     'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700/80',
-  'Non-Wind':
+  'Power Market & Grid':
     'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/80 dark:hover:bg-amber-900/60',
+  'Energy Mix & Policy':
+    'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/80 dark:hover:bg-purple-900/60',
 };
 
 const TOPIC_ACTIVE_STYLES: Record<TopicTag, string> = {
   'Wind Farm Update': 'bg-sky-600 text-white border-sky-600',
+  'Project Risk & Exits': 'bg-orange-600 text-white border-orange-600',
   'Government & Policy': 'bg-rose-600 text-white border-rose-600',
   'Tenders & Permitting': 'bg-indigo-600 text-white border-indigo-600',
   'Supply Chain & Contracts': 'bg-teal-600 text-white border-teal-600',
@@ -71,8 +77,19 @@ const TOPIC_ACTIVE_STYLES: Record<TopicTag, string> = {
   'Finance & CPPA': 'bg-emerald-600 text-white border-emerald-600',
   'Floating Wind': 'bg-violet-600 text-white border-violet-600',
   'Grid & Storage': 'bg-slate-700 text-white border-slate-700',
-  'Non-Wind': 'bg-amber-600 text-white border-amber-600',
+  'Power Market & Grid': 'bg-amber-600 text-white border-amber-600',
+  'Energy Mix & Policy': 'bg-purple-600 text-white border-purple-600',
 };
+
+function getTopicBadgeClass(tag: TopicTag, isSelected: boolean): string {
+  if (isSelected) {
+    return TOPIC_ACTIVE_STYLES[tag] || 'bg-gray-800 text-white border-gray-800';
+  }
+  return (
+    TOPIC_BADGE_STYLES[tag] ||
+    'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
+  );
+}
 
 function formatRelativeTime(dateString?: string): string {
   if (!dateString) return '';
@@ -105,6 +122,7 @@ function formatDate(dateString?: string): string {
 }
 
 export default function ArticleList({
+  category,
   articles,
   loading = false,
   sortMode,
@@ -127,6 +145,7 @@ export default function ArticleList({
   const [timeFilter, setTimeFilter] = useState<'7d' | '3d' | '24h'>('7d');
   const [olderTimeFilter, setOlderTimeFilter] = useState<'8-14d' | '14d'>('8-14d');
   const [topicFilter, setTopicFilter] = useState<TopicTag | 'all'>('all');
+  const [includeTwEnergyContext, setIncludeTwEnergyContext] = useState<boolean>(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedClusterIds, setExpandedClusterIds] = useState<Set<string>>(new Set());
 
@@ -166,30 +185,50 @@ export default function ArticleList({
     }
   }, [articles]);
 
-  // Reset topic and language filters if selected value no longer has items after category switch
+  const twEnergyContextCount = useMemo(() => {
+    if (category !== 'taiwan') return 0;
+    return articles.filter(
+      (a) => a.scope === 'energy_system' || a.scope === 'other_renewable'
+    ).length;
+  }, [articles, category]);
+
+  const scopeFilteredArticles = useMemo(() => {
+    return articles.filter((a) => {
+      const effectiveScope = a.scope ?? 'offshore_wind';
+      if (category !== 'taiwan') {
+        return effectiveScope === 'offshore_wind';
+      }
+      if (!includeTwEnergyContext) {
+        return effectiveScope === 'offshore_wind';
+      }
+      return true;
+    });
+  }, [articles, category, includeTwEnergyContext]);
+
+  // Reset topic and language filters if selected value no longer has items after category/scope switch
   useEffect(() => {
     if (loading) return;
     if (
       topicFilter !== 'all' &&
-      !articles.some((a) => a.topics?.includes(topicFilter))
+      !scopeFilteredArticles.some((a) => a.topics?.includes(topicFilter))
     ) {
       setTopicFilter('all');
     }
     if (
       langFilter !== 'all' &&
-      !articles.some((a) => a.language === langFilter)
+      !scopeFilteredArticles.some((a) => a.language === langFilter)
     ) {
       setLangFilter('all');
     }
-  }, [articles, loading, topicFilter, langFilter]);
+  }, [scopeFilteredArticles, loading, topicFilter, langFilter]);
 
   const availableLanguages = useMemo(() => {
     const langs = new Set<'en' | 'zh' | 'ja' | 'ko'>();
-    for (const art of articles) {
+    for (const art of scopeFilteredArticles) {
       if (art.language) langs.add(art.language);
     }
     return langs;
-  }, [articles]);
+  }, [scopeFilteredArticles]);
 
   const toggleCluster = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
@@ -277,12 +316,12 @@ export default function ArticleList({
     }
   };
 
-  // Articles matching language + time + search (used to calculate accurate topic counts)
+  // Articles matching scope + language + time + search (used to calculate accurate topic counts)
   const baseFilteredArticles = useMemo(() => {
     const now = Date.now();
     const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
     const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
-    return articles.filter((item) => {
+    return scopeFilteredArticles.filter((item) => {
       if (langFilter !== 'all' && item.language !== langFilter) return false;
 
       if (item.pubDate) {
@@ -327,7 +366,7 @@ export default function ArticleList({
 
       return true;
     });
-  }, [articles, searchTerm, langFilter, timeFilter, olderTimeFilter, sortMode, translationsByTitle]);
+  }, [scopeFilteredArticles, searchTerm, langFilter, timeFilter, olderTimeFilter, sortMode, translationsByTitle]);
 
   const topicCounts = useMemo(() => {
     const counts = new Map<TopicTag, number>();
@@ -720,6 +759,37 @@ export default function ArticleList({
                 </div>
               )}
             </div>
+
+            {/* Taiwan-only energy_system lane toggle */}
+            {category === 'taiwan' && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-gray-500 dark:text-gray-400 font-medium">Scope:</span>
+                <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setIncludeTwEnergyContext(false)}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      !includeTwEnergyContext
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    Wind Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIncludeTwEnergyContext(true)}
+                    className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      includeTwEnergyContext
+                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    + Energy Context{twEnergyContextCount > 0 ? ` (${twEnergyContextCount})` : ''}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Trained Preferences Toggle */}
@@ -925,9 +995,7 @@ export default function ArticleList({
                 key={tag}
                 type="button"
                 onClick={() => setTopicFilter(isSelected ? 'all' : tag)}
-                className={`rounded border px-2 py-0.5 font-medium transition-colors cursor-pointer ${
-                  isSelected ? TOPIC_ACTIVE_STYLES[tag] : TOPIC_BADGE_STYLES[tag]
-                }`}
+                className={`rounded border px-2 py-0.5 font-medium transition-colors cursor-pointer ${getTopicBadgeClass(tag, isSelected)}`}
               >
                 {tag} ({count})
               </button>
@@ -1032,6 +1100,11 @@ export default function ArticleList({
                     {langBadgeLabel}
                   </span>
                 )}
+                {(article.scope === 'energy_system' || article.scope === 'other_renewable') && (
+                  <span className="rounded bg-purple-50 dark:bg-purple-950/60 px-1.5 py-0.2 text-[11px] font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/70">
+                    {article.scope === 'energy_system' ? 'TW Energy Context' : 'Other Renewable'}
+                  </span>
+                )}
                 {article.pubDate && (
                   <>
                     <span>·</span>
@@ -1124,11 +1197,7 @@ export default function ArticleList({
                       key={tag}
                       type="button"
                       onClick={(e) => handleTopicClick(e, tag)}
-                      className={`rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                        topicFilter === tag
-                          ? TOPIC_ACTIVE_STYLES[tag]
-                          : TOPIC_BADGE_STYLES[tag]
-                      }`}
+                      className={`rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${getTopicBadgeClass(tag, topicFilter === tag)}`}
                     >
                       {tag}
                     </button>

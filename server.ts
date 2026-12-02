@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Type } from '@google/genai';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import type { FeedCategory } from './src/types.ts';
+import type { ArticleScope, FeedCategory } from './src/types.ts';
 import { buildMasterSourcesCatalog } from './serverSources.ts';
 import {
   ALL_FEEDS,
@@ -19,6 +19,7 @@ import {
   startIngestScheduler,
 } from './hubIngest.ts';
 import {
+  backfillStoredArticles,
   exportArticlesFromDb,
   getAllFeedHealth,
   getArticleDetailFromDb,
@@ -47,8 +48,14 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 3000;
 
-// Initialize SQLite store on boot
+// Initialize SQLite store and backfill any legacy rows on boot
 getHubDb();
+const backfillStats = backfillStoredArticles();
+if (backfillStats.updatedRows > 0 || backfillStats.removedStaleNoise > 0) {
+  console.log(
+    `[hub-db] Backfilled ${backfillStats.updatedRows} rows (reset ${backfillStats.resetLegacyEntities} legacy entities, pruned ${backfillStats.removedStaleNoise} stale non-gate rows)`
+  );
+}
 
 const translatePerUserLimiter = createSlidingWindowRateLimiter({
   windowMs: 60 * 1000,
@@ -297,6 +304,11 @@ app.get('/api/export', (req, res) => {
 
   const limit = Number(req.query.limit || 100);
   const region = typeof req.query.region === 'string' ? (req.query.region as FeedCategory) : undefined;
+  const rawScope = typeof req.query.scope === 'string' ? req.query.scope.trim() : '';
+  const scope: ArticleScope | undefined =
+    rawScope === 'offshore_wind' || rawScope === 'energy_system' || rawScope === 'other_renewable'
+      ? rawScope
+      : undefined;
   const format = req.query.format === 'json' ? 'json' : 'ndjson';
 
   const { items, nextCursor } = exportArticlesFromDb({
@@ -305,6 +317,7 @@ app.get('/api/export', (req, res) => {
     cursorId,
     limit: Number.isFinite(limit) ? limit : 100,
     region,
+    scope,
   });
 
   if (nextCursor) {

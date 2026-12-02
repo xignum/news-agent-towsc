@@ -1,6 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { FeedCategory, TopicTag } from './src/types.ts';
+import {
+  EVENT_TYPES,
+  type ArticleScope,
+  type FeedCategory,
+  type TopicTag,
+} from './src/types.ts';
 import {
   getAllFeedHealth,
   getArticleDetailFromDb,
@@ -21,16 +26,21 @@ export function createHubMcpServer(): McpServer {
     {
       title: 'Search Offshore Wind Articles',
       description:
-        'Search persisted offshore wind articles by keyword, region, topic, language, entity event_type, and time window.',
+        'Search persisted offshore wind and Taiwan energy-system articles by keyword, region, scope, topic, language, entity event_type, and time window.',
       inputSchema: {
         query: z.string().optional().describe('Keyword query matched against title, English translation, summary, full text, and entities'),
         region: z
           .enum(['taiwan', 'japan', 'korea', 'global', 'all'])
           .optional()
           .describe('Market focus filter'),
+        scope: z
+          .enum(['offshore_wind', 'energy_system', 'other_renewable'])
+          .optional()
+          .describe('Domain scope filter (offshore_wind, energy_system, or other_renewable)'),
         topic: z
           .enum([
             'Wind Farm Update',
+            'Project Risk & Exits',
             'Government & Policy',
             'Tenders & Permitting',
             'Supply Chain & Contracts',
@@ -38,11 +48,15 @@ export function createHubMcpServer(): McpServer {
             'Finance & CPPA',
             'Floating Wind',
             'Grid & Storage',
-            'Non-Wind',
+            'Power Market & Grid',
+            'Energy Mix & Policy',
           ])
           .optional(),
         language: z.enum(['en', 'zh', 'ja', 'ko']).optional(),
-        event_type: z.string().optional().describe('Extracted event_type such as tender_permitting, policy, finance_cppa, maritime_vessel'),
+        event_type: z
+          .string()
+          .optional()
+          .describe(`Orthogonal event_type such as ${EVENT_TYPES.join(', ')}`),
         days: z.number().int().min(1).max(365).optional().describe('Lookback window in days (default 14)'),
         limit: z.number().int().min(1).max(100).optional().describe('Max results to return (default 25)'),
       },
@@ -51,6 +65,7 @@ export function createHubMcpServer(): McpServer {
       const results = searchArticlesInDb({
         query: args.query,
         region: args.region as FeedCategory | undefined,
+        scope: args.scope as ArticleScope | undefined,
         topic: args.topic as TopicTag | undefined,
         language: args.language,
         eventType: args.event_type,
@@ -65,6 +80,7 @@ export function createHubMcpServer(): McpServer {
         titleEn: a.titleEn,
         source: a.source,
         language: a.language,
+        scope: a.scope,
         pubDate: a.pubDate,
         firstSeenAt: a.firstSeenAt,
         clusterId: a.clusterId,
@@ -114,6 +130,7 @@ export function createHubMcpServer(): McpServer {
                   titleEn: article.titleEn,
                   source: article.source,
                   language: article.language,
+                  scope: article.scope,
                   pubDate: article.pubDate,
                   firstSeenAt: article.firstSeenAt,
                   fetchedAt: article.fetchedAt,

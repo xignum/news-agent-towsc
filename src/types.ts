@@ -1,5 +1,6 @@
 export type TopicTag =
   | 'Wind Farm Update'
+  | 'Project Risk & Exits'
   | 'Government & Policy'
   | 'Tenders & Permitting'
   | 'Supply Chain & Contracts'
@@ -7,10 +8,12 @@ export type TopicTag =
   | 'Finance & CPPA'
   | 'Floating Wind'
   | 'Grid & Storage'
-  | 'Non-Wind';
+  | 'Power Market & Grid'
+  | 'Energy Mix & Policy';
 
 export const TOPIC_TAGS: TopicTag[] = [
   'Wind Farm Update',
+  'Project Risk & Exits',
   'Government & Policy',
   'Tenders & Permitting',
   'Supply Chain & Contracts',
@@ -18,8 +21,40 @@ export const TOPIC_TAGS: TopicTag[] = [
   'Finance & CPPA',
   'Floating Wind',
   'Grid & Storage',
-  'Non-Wind',
+  'Power Market & Grid',
+  'Energy Mix & Policy',
 ];
+
+export type ArticleScope = 'offshore_wind' | 'energy_system' | 'other_renewable';
+
+export const ARTICLE_SCOPES: readonly ArticleScope[] = [
+  'offshore_wind',
+  'energy_system',
+  'other_renewable',
+] as const;
+
+export const EVENT_TYPES = [
+  'award',
+  'termination',
+  'delay',
+  'financing',
+  'divestment',
+  'commissioning',
+  'incident',
+  'security_incident',
+  'fisheries_dispute',
+  'outage',
+  'policy_ruling',
+  'rate_review',
+  'restart',
+  'demand_forecast',
+  'cppa_deal',
+  'supply_chain_contract',
+  'maritime_vessel',
+  'other',
+] as const;
+
+export type EventType = (typeof EVENT_TYPES)[number];
 
 export interface ArticleFeature {
   key: string;
@@ -34,7 +69,7 @@ export interface ArticleEntities {
   developer: string | null;
   agency: string | null;
   country: string | null;
-  event_type: string;
+  event_type: EventType | string;
   confidence: number;
 }
 
@@ -58,6 +93,7 @@ export interface Article {
   canonicalUrl?: string;
   pubDate?: string;
   language?: 'en' | 'zh' | 'ja' | 'ko';
+  scope?: ArticleScope;
   topics: TopicTag[];
   features?: ArticleFeature[];
   sourcePriority?: number;

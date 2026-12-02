@@ -252,6 +252,7 @@ export default function App() {
         )}
 
         <ArticleList
+          category={category}
           articles={articles}
           loading={loading}
           sortMode={sortMode}

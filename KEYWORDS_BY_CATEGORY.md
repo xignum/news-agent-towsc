@@ -12,10 +12,10 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | [2. Windfarms](#2-windfarms) | `Wind Farm Update` · `Floating Wind` | Project milestones, construction, grid connection, O&M, floating wind demonstrations, developers |
 | [3. Supply chain](#3-supply-chain) | `Supply Chain & Contracts` | Foundations, subsea cables, turbines, blades, substations, OEMs, listed supplier filings (MOPS / MTIC) |
 | [4. Tender](#4-tender) | `Tenders & Permitting` | Auctions, Round 3.1–3.4, CfD, BOEM / Crown Estate leases, METI/MOTIE rounds, e-procurement, EIA permits |
-| [5. Vessel](#5-vessel) | `Vessel & Maritime` | WTIVs, CSOVs, SOVs, CTVs, cable-lay vessels, navigation warnings, fishery advisories, wind ports |
-| [6. CPPA / PPA / Green Power](#6-cppa--ppa--green-power) | `Finance & CPPA` | Corporate PPAs, green power wheeling, T-REC, RE100, AI/data-center demand, project finance & loans |
-| [7. Grid & Storage](#7-grid--storage) | `Grid & Storage` | Offshore substations, HVDC transmission, grid reinforcement, BESS, E-dReg, curtailment |
-| [8. Relevance Gate & Exclusion Filters](#8-relevance-gate--exclusion-filters) | `Non-Wind` *(and exclusions)* | Core wind gate, pure-onshore exclusion, mainland PRC source blocking, and non-wind isolation |
+| [5. Vessel](#5-vessel) | `Vessel & Maritime` | WTIVs, CSOVs, SOVs, CTVs, cable-lay vessels, navigation warnings, fisheries disputes, subsea cable resilience, wind ports |
+| [6. CPPA / PPA / Green Power](#6-cppa--ppa--green-power) | `Finance & CPPA` | Corporate PPAs, green power wheeling, T-REC, RE100, project finance & loans, stake divestments |
+| [7. Grid & Storage](#7-grid--storage) | `Grid & Storage` | Offshore substations, HVDC transmission, grid reinforcement, BESS, E-dReg, microgrids, curtailment |
+| [8. Project Risk, Energy System & Exclusions](#8-project-risk-energy-system--exclusions) | `Project Risk & Exits` · `Power Market & Grid` · `Energy Mix & Policy` | Contract terminations, exits, delistings, delays, Taiwan energy-system lane (`energy_system` / `other_renewable`), wind gate & PRC filtering |
 
 ---
 
@@ -43,12 +43,12 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 
 ### Category Keywords
 - **Search Query Focus (`zh-TW` / `en`):**
-  - `(區塊開發 OR 風電國產化 OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署 OR 環境部環評) (離岸風電 OR 風力發電 OR 綠電) when:7d`
+  - `(區塊開發 OR 3-3 OR 風電國產化 OR TOWIA OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署 OR 環境部環評) (離岸風電 OR 風力發電 OR 綠電) when:7d`
 - **RSS `<category>` Matches:** `authorit*`, `government`, `policy`, `regulat*`, `ministry`, `政策解析`
 - **Multilingual Classifier Keywords:**
-  - **Chinese:** `經濟部`, `能源署`, `產發署`, `行政院`, `環境部`, `交通部`, `海委會`, `海保署`, `標準局`, `標檢局`, `國發會`, `立法院`, `單一服務窗口`, `政策`, `法規`, `條例`, `電業法`, `國產化`, `在地化`, `行政契約`, `躉購`, `保底`, `併網展延`, `能源轉型`, `二次能源轉型`, `淨零`
-  - **Japanese / Korean:** `経産省`, `経済産業省`, `再エネ海域利用法`, `促進区域`, `有望区域`, `산업통상자원부`, `산업부`, `해상풍력 특별법`
-  - **English:** `government`, `ministry`, `moea`, `motie`, `meti`, `boem`, `crown estate`, `policy`, `regulation`, `local content`, `localization`, `subsidy`, `feed-in tariff`, `zonal development`, `renewableuk`
+  - **Chinese:** `經濟部`, `能源署`, `產發署`, `行政院`, `環境部`, `交通部`, `海委會`, `海保署`, `標準局`, `標檢局`, `國發會`, `立法院`, `單一服務窗口`, `TOWIA`, `台灣離岸風電產業協會`, `中長期離岸風電`, `鬆綁國產化`, `彈性國產化`, `ESG評分`, `政策`, `法規`, `條例`, `電業法`, `國產化`, `在地化`, `行政契約`, `躉購`, `保底`, `併網展延`, `能源轉型`, `二次能源轉型`, `淨零`
+  - **Japanese / Korean:** `経産省`, `経済産業省`, `再エネ海域利用法`, `促進区域`, `有望区域`, `EEZ`, `GI基金`, `NEDO`, `産業通商資源部`, `산업부`, `기후에너지환경부`, `MCEE`, `해상풍력 특별법`, `해상풍력발전추진단`
+  - **English:** `government`, `ministry`, `moea`, `motie`, `meti`, `desnz`, `neso`, `nzia`, `industrial relevance program`, `boem`, `crown estate`, `policy`, `regulation`, `local content`, `localization`, `subsidy`, `feed-in tariff`, `zonal development`, `renewableuk`
 
 ---
 
@@ -78,16 +78,16 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 - **Search Query Focus:**
   - `("offshore wind" OR "floating wind") -onshore when:7d`
   - `(離岸風場 OR 風電場 OR 浮動式風電 OR 浮式風電 OR 風力發電) 台灣 when:7d`
-  - `(沃旭 OR 風睿 OR 海龍 OR 渢妙 OR 允能 OR 中能 OR 海盛 OR 又德 OR 海鼎 OR 北陸能源 OR 哥本哈根基礎建設 OR 萊茵 OR 法電 OR 道達爾 OR 科理歐 OR 捷熱 OR CIP) (風電 OR 風場 OR 離岸) when:7d`
+  - `(沃旭 OR 風睿 OR 海龍 OR 渢妙 OR 允能 OR 中能 OR 海盛 OR 又德 OR 海鼎 OR 海廣 OR 海碩 OR 環洋 OR 台亞 OR 韋能 OR 富崴 OR 北陸能源 OR 哥本哈根基礎建設 OR 萊茵 OR 法電 OR 道達爾 OR 科理歐 OR 捷熱 OR CIP) (風電 OR 風場 OR 離岸) when:7d`
   - `("Hai Long" OR "Fengmiao" OR "Formosa 1" OR "Formosa 2" OR "Formosa 4" OR "Yunneng" OR "Zhong Neng" OR "Orsted" OR "Synera" OR "CIP" OR "Northland Power" OR "RWE" OR "EDF" OR "Iberdrola" OR "Skyborn" OR "Corio" OR "JERA") Taiwan (wind OR energy) when:7d`
 - **RSS `<category>` Matches:** `wind farm`, `project update`, `floating`
 - **Multilingual Classifier Keywords (`Wind Farm Update`):**
-  - **Chinese:** `商轉`, `完工`, `併聯`, `全數併網`, `併網目標`, `安裝`, `吊裝`, `運維`, `維運`, `開工`, `動工`, `風場`, `離岸風場`, `海龍`, `渢妙`, `大彰化`, `彰芳`, `西島`, `中能`, `允能`, `海洋風電`, `台電二期`, `海盛`, `又德`, `海鼎`, `EnergyOMNI`, `全能源`
-  - **Japanese / Korean:** `秋田沖`, `能代`, `由利本荘`, `銚子`, `石狩`, `五島`, `村上`, `胎内`, `신안`, `안마`, `울산`, `태안`, `보령`, `반딧불이`, `귀신고래`, `해울이`
-  - **English:** `wind farm`, `commissioned`, `operation`, `o&m`, `construction`, `milestone`, `first power`, `commercial operation`, `dogger bank`, `hornsea`, `hai long`, `fengmiao`, `yunlin`, `greater changhua`, `anma`, `sinan`
+  - **Chinese:** `商轉`, `完工`, `併聯`, `全數併網`, `併網目標`, `安裝`, `吊裝`, `運維`, `維運`, `開工`, `動工`, `風場`, `離岸風場`, `海龍`, `渢妙`, `大彰化`, `彰芳`, `西島`, `中能`, `允能`, `雲林離岸`, `海洋風電`, `台電二期`, `海盛`, `又德`, `海鼎`, `海峽風場`, `竹風`, `玉山風場`, `大肚風場`, `蔚藍海`, `海廣`, `海碩`, `環洋`, `台亞風能`, `韋能`, `EnergyOMNI`, `全能源`
+  - **Japanese / Korean:** `秋田沖`, `能代`, `由利本荘`, `銚子`, `石狩`, `五島`, `村上`, `胎内`, `いすみ`, `響灘`, `신안`, `안마`, `울산`, `태안`, `보령`, `추자`, `제주`, `낙월`, `해송`, `전남해상풍력`, `반딧불이`, `귀신고래`, `해울이`
+  - **English:** `wind farm`, `commissioned`, `operation`, `o&m`, `construction`, `milestone`, `first power`, `commercial operation date`, `dogger bank`, `hornsea`, `hai long`, `fengmiao 2/3`, `yunlin offshore`, `greater changhua`, `formosa 1–6`, `hibikinada`, `chuja`, `nakwol`, `haesong`, `anma`, `sinan`
 - **Multilingual Classifier Keywords (`Floating Wind`):**
-  - **Chinese / Japanese / Korean:** `浮動式`, `浮式風`, `浮動平台`, `浮式風機`, `示範風場`, `半潛式`, `張力腿`, `動態海纜`, `深水區`, `浮体式`, `부유식`
-  - **English:** `floating wind`, `floating offshore`, `semi-submersible`, `spar`, `tlp`, `dynamic cable`, `mooring`, `2+1`
+  - **Chinese / Japanese / Korean:** `浮動式`, `浮式風`, `浮動平台`, `浮式風機`, `示範風場`, `半潛式`, `張力腿`, `動態海纜`, `深水區`, `浮体式`, `FLOWRA`, `浮体式洋上風力技術研究組合`, `부유식`
+  - **English:** `floating wind`, `floating offshore`, `semi-submersible`, `spar`, `tlp`, `dynamic cable`, `mooring`, `2+1`, `BlueFloat`, `Principle Power`, `BW Ideol`, `Hexicon`, `Celtic Sea`, `Utsira Nord`
 
 ---
 
@@ -115,9 +115,9 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
   - `("offshore wind" OR "wind turbine") ("Siemens Gamesa" OR Vestas OR "GE Vernova" OR Mingyang OR Goldwind OR Orsted OR Equinor OR RWE OR Iberdrola OR Vattenfall) when:7d`
 - **RSS `<category>` Matches:** `foundation`, `turbine`, `cable`, `supply chain`, `installation`, `epc`, `contract`, `產業動態`
 - **Multilingual Classifier Keywords:**
-  - **Chinese:** `公開資訊觀測站`, `海洋科技產業創新專區`, `MTIC`, `重訊`, `在手訂單`, `世紀鋼`, `世紀風電`, `世紀能源`, `永冠`, `森崴`, `台船`, `興達海基`, `上緯`, `華新`, `華新麗華`, `大亞`, `天力`, `金豐`, `東元`, `中興電`, `華城`, `亞力`, `台朔重工`, `銘榮元`, `水下基礎`, `套筒`, `單樁`, `管架式`, `塔架`, `鋼構`, `葉片`, `風機`, `變壓器`, `海纜`, `海底電纜`, `採購`, `合約`, `得標`, `訂單`, `供應鏈`
-  - **Korean / Japanese:** `두산에너빌리티`, `씨에스윈드`, `세아윈드`, `한화오션`, `三菱商事`, `丸紅`
-  - **English:** `foundation`, `turbine`, `blade`, `nacelle`, `cable`, `epc`, `contract`, `supplier`, `supply chain`, `monopile`, `jacket`, `walsin`, `nkt`, `siemens gamesa`, `vestas`, `ge vernova`, `mingyang`, `goldwind`, `doosan`, `cs wind`, `csbc`, `deme`
+  - **Chinese:** `公開資訊觀測站`, `海洋科技產業創新專區`, `MTIC`, `重訊`, `在手訂單`, `統包`, `世紀鋼`, `世紀風電`, `世紀能源`, `永冠`, `森崴`, `富崴能源`, `台船`, `興達海基`, `上緯`, `華新`, `華新麗華`, `華新卡萊威`, `大亞`, `天力`, `金豐`, `東元`, `中興電`, `華城`, `亞力`, `台朔重工`, `銘榮元`, `水下基礎`, `套筒`, `單樁`, `管架式`, `轉接段`, `塔架`, `鋼構`, `葉片`, `風機`, `變壓器`, `海纜`, `海底電纜`, `採購`, `合約`, `得標`, `訂單`, `供應鏈`
+  - **Korean / Japanese:** `두산에너빌리티`, `씨에스윈드`, `세아윈드`, `한화오션`, `SK오션플랜트`, `GS엔텍`, `LS전선`, `LS마린솔루션`, `현대건설`, `현대스틸산업`, `三菱商事`, `丸紅`
+  - **English:** `foundation`, `turbine`, `blade`, `nacelle`, `cable`, `export cable`, `inter-array cable`, `CPS`, `transition piece`, `suction bucket`, `scour protection`, `GBS`, `epc`, `turnkey`, `contract`, `supplier`, `supply chain`, `monopile`, `jacket`, `walsin`, `nkt`, `siemens gamesa`, `vestas`, `ge vernova`, `mingyang`, `goldwind`, `doosan`, `cs wind`, `csbc`, `deme`, `15–22 MW`
 
 ---
 
@@ -138,14 +138,14 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 
 ### Category Keywords
 - **Search Query Focus:**
-  - `("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d`
-  - `(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR ...) when:7d`
-  - `(해상풍력 OR 부유식) (... OR 산업부 OR 입찰) when:7d`
+  - `("offshore wind" OR "floating wind") (auction OR tender OR CfD OR AR7 OR AR8 OR "Clean Industry Bonus" OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d`
+  - `(洋上風力 OR 浮体式洋上風力 OR FLOWRA) (経産省 OR 公募 OR セントラル方式 OR ...) when:7d`
+  - `(해상풍력 OR 부유식) (... OR 산업부 OR 기후에너지환경부 OR 입찰) when:7d`
 - **RSS `<category>` Matches:** `planning`, `permitting`, `tender`, `auction`, `cfd`
 - **Multilingual Classifier Keywords:**
-  - **Chinese:** `區塊開發`, `R3.1`, `R3.2`, `R3.3`, `R3.4`, `3-1`, `3-2`, `3-3`, `3-4`, `2+1`, `選商`, `選商規則`, `競標`, `招標`, `決標`, `開標`, `流標`, `截標`, `標案`, `投標`, `得標金額`, `政府電子採購網`, `開發權`, `籌設許可`, `電業執照`, `容許使用`, `環評`, `環差`, `環評書件`, `海纜上岸`, `許可`, `行政契約`, `代墊工程款`, `優分析`
-  - **Japanese / Korean:** `公募`, `入札`, `입찰`, `경쟁입찰`
-  - **English:** `auction`, `tender`, `bid`, `cfd`, `contracts for difference`, `lease`, `permitting`, `permit`, `eia`, `environmental impact`, `consent`, `allocation`
+  - **Chinese:** `區塊開發`, `R3.1`–`R3.5`, `3-1`–`3-5`, `3之3`–`3之5`, `2+1`, `選商`, `選商規則`, `競標`, `招標`, `決標`, `開標`, `流標`, `截標`, `標案`, `投標`, `得標金額`, `政府電子採購網`, `開發權`, `籌設許可`, `電業執照`, `容許使用`, `環評`, `環差`, `環評書件`, `海纜上岸`, `許可`, `行政契約`, `代墊工程款`, `優分析`
+  - **Japanese / Korean:** `公募`, `セントラル方式`, `JOGMEC`, `入札`, `입찰`, `경쟁입찰`, `공공주도`, `집적화단지`, `계획입지`, `RPS 폐지`
+  - **English:** `auction`, `tender`, `bid`, `cfd`, `AR6`–`AR8`, `Allocation Round 6–8`, `Clean Industry Bonus`, `strike price`, `contracts for difference`, `lease`, `BNetzA`, `IJmuiden Ver`, `Nederwiek`, `ORESS`, `Sørlige Nordsjø`, `New York Bight`, `Gulf of Maine`, `WEA`, `permitting`, `permit`, `eia`, `environmental impact`, `consent`, `allocation`
 
 ---
 
@@ -168,8 +168,8 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
   - `(海事工程 OR 風電維運 OR 水下基礎 OR 安裝船 OR 佈纜船 OR 維運船 OR 礙航公告 OR 航行安全 OR 嘉時航運 OR 台中港 OR 台北港 OR 興達港 OR 高雄港 OR 安平港) (離岸風電 OR 風場 OR 風電) when:7d`
 - **RSS `<category>` Matches:** `vessel`, `maritime`, `shipping`, `cable-lay`, `installation vessel`, `port`
 - **Multilingual Classifier Keywords:**
-  - **Chinese:** `航港局`, `漁業署`, `礙航公告`, `航船布告`, `航行安全`, `航行空間`, `航道`, `海事工程`, `風電維運船`, `安裝船`, `佈纜船`, `布纜船`, `敷設船`, `工作船`, `維運船`, `工程船`, `風電船`, `運輸船`, `船舶`, `造船`, `船廠`, `海上模擬`, `動態定位`, `動態補償棧橋`, `東方風能`, `嘉時航運`, `台船環海`, `金屬中心`, `翡翠輪`, `台中港`, `台北港`, `興達港`, `高雄港`, `安平港`
-  - **English:** `wtiv`, `sov`, `csov`, `ctv`, `vessel`, `cable-lay`, `cable laying`, `installation vessel`, `support vessel`, `shipyard`, `maritime`, `marine`, `navigation warning`, `gangway`, `orient wind power`, `orient adventurer`, `mp wind archer`, `pkr`, `cdwe`, `seaonics`, `green jade`, `wind port`
+  - **Chinese:** `航港局`, `漁業署`, `海巡署`, `礙航公告`, `航船布告`, `航行安全`, `航行空間`, `航道`, `海事工程`, `漁業補償`, `農業部漁業補償`, `漁會`, `漁民抗議`, `漁權`, `海纜安全`, `海纜斷裂`, `權宜輪`, `灰色地帶`, `風電維運船`, `安裝船`, `佈纜船`, `布纜船`, `敷設船`, `工作船`, `維運船`, `工程船`, `風電船`, `運輸船`, `自升式`, `船舶`, `造船`, `船廠`, `海上模擬`, `動態定位`, `動態補償棧橋`, `東方風能`, `嘉時航運`, `台船環海`, `金屬中心`, `翡翠輪`, `商船三井`, `日本郵船`, `五洋建設`, `清水建設`, `台中港` / `臺中港`, `台北港` / `臺北港`, `興達港`, `高雄港`, `安平港`
+  - **English:** `wtiv`, `sov`, `csov`, `ctv`, `vessel`, `cable-lay`, `cable laying`, `installation vessel`, `support vessel`, `jack-up`, `walk-to-work`, `W2W`, `DP2/DP3`, `trencher`, `cable burial`, `Jones Act`, `shipyard`, `maritime`, `marine`, `navigation warning`, `gangway`, `Cadeler`, `Seaway 7`, `Subsea 7`, `Jan De Nul`, `Boskalis`, `Van Oord`, `Vard`, `Westcon`, `MOL`, `NYK`, `Penta-Ocean`, `orient wind power`, `orient adventurer`, `mp wind archer`, `pkr`, `cdwe`, `seaonics`, `green jade`, `wind port`
 
 ---
 
@@ -189,11 +189,11 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 
 ### Category Keywords
 - **Search Query Focus:**
-  - `(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 綠電轉供 OR 再生能源憑證 OR T-REC OR RE100 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電 OR 綠電) when:7d`
+  - `(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 綠電轉供 OR 台智電 OR 小額綠電 OR 再生能源憑證 OR T-REC OR RE100 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電 OR 綠電) when:7d`
 - **RSS `<category>` Matches:** `business`, `finance`, `investment`, `ppa`, `cppa`, `offtake`, `綠電`
 - **Multilingual Classifier Keywords:**
-  - **Chinese:** `聯貸`, `融資`, `融保`, `專案融資`, `綠色金融`, `貸款`, `綠電交易`, `企業購電`, `買綠電`, `購售電`, `綠電轉供`, `綠電分售`, `綠電採購`, `綠市集`, `餘電`, `電力交易市場`, `輔助服務`, `電力週報`, `T-REC`, `再生能源憑證`, `憑證中心`, `POXA`, `璞克斯`, `RE100`, `AIDC`, `資料中心`, `半導體`, `台積電`
-  - **English:** `cppa`, `ppa`, `offtake`, `green power`, `wheeling`, `t-rec`, `re100`, `tsmc`, `finance`, `financing`, `investment`, `syndicated loan`, `revenue`, `earnings`
+  - **Chinese:** `聯貸`, `八大公股`, `融資`, `融保`, `國家融資保證`, `可融資性`, `專案融資`, `綠色金融`, `貸款`, `綠電交易`, `企業購電`, `買綠電`, `購售電`, `綠電轉供`, `綠電分售`, `綠電採購`, `小額綠電`, `餘電收購`, `迴避成本`, `台灣智慧電能`, `台智電`, `TSEE`, `泛官股售電`, `綠市集`, `餘電`, `電力交易市場`, `輔助服務`, `電力週報`, `T-REC`, `再生能源憑證`, `憑證中心`, `POXA`, `璞克斯`, `RE100`, `24/7 CFE`, `Scope 2`, `SBTi`, `碳交所`, `AIDC`, `資料中心`, `半導體`, `台積電`
+  - **English:** `cppa`, `ppa`, `offtake`, `green power`, `wheeling`, `t-rec`, `re100`, `24/7 cfe`, `hourly matching`, `scope 2`, `sbti`, `bankability`, `vintage`, `tsmc`, `finance`, `financing`, `investment`, `syndicated loan`, `revenue`, `earnings`
 
 ---
 
@@ -214,16 +214,20 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 ### Category Keywords
 - **RSS `<category>` Matches:** `substation`, `grid`, `storage`, `bess`
 - **Multilingual Classifier Keywords:**
-  - **Chinese:** `併網`, `併聯點`, `電網`, `電網強韌`, `變電站`, `升降壓站`, `輸電`, `配電`, `饋線`, `儲能`, `E-dReg`
-  - **English:** `substation`, `grid`, `transmission`, `hvdc`, `interconnect`, `storage`, `bess`, `curtailment`
+  - **Chinese:** `併網`, `併聯點`, `電網`, `電網強韌` / `強韌電網`, `變電站`, `升降壓站`, `輸電`, `特高壓`, `南電北送`, `中電北送`, `配電`, `饋線`, `儲能`, `光儲合一`, `表後儲能`, `表前儲能`, `E-dReg`, `dReg`, `sReg`, `調頻備轉`, `即時備轉`, `補充備轉`, `構網型儲能`, `海上換流站`, `微電網`, `棄風`, `降載`, `降頻`, `電網壅塞`, `液流電池`
+  - **English:** `substation`, `grid`, `transmission`, `hvdc`, `interconnect`, `interconnection queue`, `grid queue`, `storage`, `bess`, `grid-forming`, `synchronous condenser`, `statcom`, `offshore converter`, `ldes`, `flow battery`, `sodium-ion`, `curtailment`, `grid congestion`
 
 ---
 
-## 8. Relevance Gate & Exclusion Filters
+## 8. Project Risk, Energy System & Exclusion Filters
 
-Applied across categories to keep the offshore wind feed clean and high-signal:
+Applied across categories to keep offshore wind signals sharp while preserving Taiwan energy-system context:
 
-1. **Pure-Onshore Exclusion:** Articles mentioning `onshore` without `offshore` or `floating` are dropped.
-2. **Non-Wind Isolation (`Non-Wind` Tag):** General renewable stories focused on solar/PV (`太陽能`, `光電`, `浮式光電`, `漁電共生`, `太陽光発電`, `태양광`), nuclear (`核電`, `原発`, `원전`), hydro (`水力`, `抽蓄`), geothermal, biomass, or hydrogen are filtered out on Global/All and isolated under `Non-Wind` on regional tabs.
-3. **Cross-Category Multi-Tagging:** Articles can hold up to 3 tags (e.g., an announcement about a cable-lay vessel contract for a Round 3 wind farm receives `Vessel & Maritime`, `Supply Chain & Contracts`, and `Tenders & Permitting`).
-4. **Mainland China / Off-Topic Exclusion (`scoreTaiwanRelevance` / `Japan` / `Korea`):** Blocks mainland wire outlets (`BLOCKED_PRC_SOURCES`) and mainland-only wind farm provinces/SOEs (`PRC_ONLY_TERMS`) on regional tabs unless a local project/entity is also involved.
+1. **Project Risk & Exits (`Project Risk & Exits`):** Tracks developer exits, administrative contract terminations, forfeited performance bonds, delistings, restructurings, and schedule delays (`違約`, `解約`, `撤資`, `退場`, `終止契約`, `停工`, `延宕`, `保證金`, `沒收保證金`, `下市`, `法電再生能源`, `工程會爭議調解`, `停損`, `虧損擴大`, `重組`, `stop-work order`, `lease suspension`, `force majeure`, `cost overrun`, `undersubscribed`).
+2. **Taiwan-Only Energy System Lanes (`Power Market & Grid`, `Energy Mix & Policy`):** Replaces the retired `Non-Wind` bucket. General energy context (electricity tariffs, Taipower finances, E-dReg/dReg/sReg ancillary markets, `用電需求成長`, `負電價`, `核管法` / `延役條例`, `協和電廠` / `四接`, `CBAM`, `混燒生質能`, `屋頂型光電`, `鈣鈦礦`, `地熱`, `綠氫`, AI/semiconductor power demand, green power wheeling) is gated exclusively to `taiwan` under `scope: 'energy_system'` while Japan and Korea remain strictly offshore-wind-only.
+3. **Fisheries, Maritime Disputes & Cable Resilience Signals:** Emitted via orthogonal `event_type` values (`fisheries_dispute`, `security_incident`) and `entity:fisheries`, `entity:cable_security`, and `entity:curtailment` feature tags without adding extra top-level topic pills.
+4. **Pure-Onshore Exclusion (`passesPureOnshoreExclusion`):** Articles mentioning onshore wind without `offshore` / `floating` context are dropped, while offshore wind grid-connection / onshore substation articles are preserved.
+5. **Cross-Category Multi-Tagging:** Articles can hold up to 3 tags (e.g., an announcement about a cable-lay vessel contract for a Round 3 wind farm receives `Vessel & Maritime`, `Supply Chain & Contracts`, and `Tenders & Permitting`).
+6. **Mainland China / Off-Topic Exclusion (`scoreTaiwanRelevance` / `Japan` / `Korea`):** Blocks mainland wire outlets (`BLOCKED_PRC_SOURCES`) and mainland-only wind farm provinces/SOEs (`PRC_ONLY_TERMS`) on regional tabs unless a local project/entity is also involved, and guards the `+2` Taiwan publisher boost against `FOREIGN_GEO` stories.
+
+

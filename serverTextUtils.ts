@@ -1,4 +1,4 @@
-import type { ArticleFeature, TopicTag } from './src/types.ts';
+import type { ArticleFeature, ArticleScope, TopicTag } from './src/types.ts';
 
 export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 export const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -53,6 +53,9 @@ export function detectLanguage(text: string): 'en' | 'zh' | 'ja' | 'ko' {
 
 export function normalizeFeedSourceName(rawSource: string, feedUrl?: string): string {
   const s = rawSource.trim();
+  if (/news\.google\.com/i.test(feedUrl || '') || /Google\s*(?:News|新聞|ニュース|뉴스)/i.test(s)) {
+    return s;
+  }
   if (/Wind Power News & Analysis/i.test(s) || /windpowermonthly\.com/i.test(feedUrl || '')) {
     return 'Windpower Monthly';
   }
@@ -150,13 +153,13 @@ export function cleanSource(rawSource: string | undefined, title: string, feedUr
 }
 
 export const DEDICATED_WIND_FEED_URL =
-  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|ea01\.moeaea\.gov\.tw|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windfair\.net|windpowernl\.com|windeurope\.org|insideclimatenews\.org\/tags\/offshore-wind)/i;
+  /(?:offshorewind\.biz|koreawindintel\.com|windtaiwan\.com|ea01\.moeaea\.gov\.tw|windpowermonthly\.com|WindpowerEngineering|cleantechnica\.com\/category\/clean-power\/wind-energy|gwec\.net|evwind\.es|windpowernl\.com|windeurope\.org|insideclimatenews\.org\/tags\/offshore-wind)/i;
 
 export const WIND_STRONG =
-  /離岸風|離岸風場|離岸風電|離岸風機|離岸風能|离岸风电|离岸风场|离岸风力|風電場|風電|风电场|風力發電|风力发电|浮動式風|浮式風|浮式风电|水下基礎|風機葉片|區塊開發|沃旭|風睿|渢妙|大彰化|彰芳|西島|台電二期|東方風能|台船環海|興達海基|世紀風電|世紀能源|台灣風電|洋上風力|洋上風車|着床式洋上|浮体式洋上|風力発電|再エネ海域利用法|해상풍력|부유식\s*(?:해상)?풍력|풍력발전|풍력단지|풍력터빈|해상풍력\s*특별법|offshore[\s-]+wind|floating[\s-]+(?:offshore[\s-]+)?wind|\bOWFs?\b|wind[\s-]+farms?|wind[\s-]+turbines?|wind[\s-]+power|wind[\s-]+energy|monopiles?|jacket\s+foundations?|\bWTIVs?\b|\bnacelles?\b|array\s+cables?|\bHVDC\b|\bAR7\b|offshore\s+substations?|crew\s+transfer\s+vessels?|service\s+operation\s+vessels?|cable[- ]?lay(?:ing)?\s+vessels?|Changhua\s+offshore|Greater\s+Changhua|Hornsea|Dogger\s+Bank|Vineyard\s+Wind|Empire\s+Wind|Baltic\s+Power|ScotWind|\bGippsland\b|Siemens\s+Gamesa|\bVestas\b|GE\s+Vernova|\bMingyang\b|\bMing\s+Yang\b|\bGoldwind\b|\bOrsted\b|\bØrsted\b|\bSynera\b|CS\s+Wind|씨에스윈드|SeAH\s+Wind|세아윈드|\bFengmiao\b|\bZhong\s*Neng\b|\bFormosa\s*[1-4]\b|\bNordlicht\b|\bBandibuli\b/i;
+  /離岸風|離岸風場|離岸風電|離岸風機|離岸風能|离岸风电|离岸风场|离岸风力|風電場|風電|风电场|風力發電|风力发电|浮動式風|浮式風|浮式风电|水下基礎|風機葉片|區塊開發|沃旭|風睿|渢妙|大彰化|彰芳|西島|台電二期|又德離岸|又德風場|\bYoude\b|海峽風場|海峽離岸|海峽[一二12]號|\bHai\s*Xia\b|竹風風場|竹風離岸|竹風電力|\bChu[\s-]*Feng\b|玉山風場|玉山離岸|\bYushan\s+(?:offshore|wind)\b|大肚風場|大肚離岸|大肚一號|\bDadu\s+(?:offshore|wind|No\.?\s*1|1)\b|蔚藍海彰化|蔚藍海風電|蔚藍海風場|蔚藍海離岸|海廣離岸|海廣風場|海碩離岸|海碩風場|環洋離岸|環洋風場|雲林離岸|雲林風場|\bYunlin\s+offshore\b|TOWIA|台灣離岸風電產業協會|台亞風能|\bTaiya\b|富崴能源|天豐新能源|達德能源|東方風能|台船環海|興達海基|世紀風電|世紀能源|台灣風電|洋上風力|洋上風車|着床式洋上|浮体式洋上|風力発電|再エネ海域利用法|\bFLOWRA\b|浮体式洋上風力技術研究組合|해상풍력|부유식\s*(?:해상)?풍력|풍력발전|풍력단지|풍력터빈|해상풍력\s*특별법|해상풍력발전추진단|전남해상풍력|Jeonnam\s+Offshore\s+Wind|낙월\s*해상풍력|\bNakwol\s+offshore\b|추자\s*해상풍력|\bChuja\s+offshore\b|offshore[\s-]+wind|floating[\s-]+(?:offshore[\s-]+)?wind|\bOWFs?\b|wind[\s-]+farms?|wind[\s-]+turbines?|wind[\s-]+power|wind[\s-]+energy|monopiles?|jacket\s+foundations?|transition\s+piece|轉接段|suction\s+(?:bucket|caisson)|scour\s+protection|export\s+cables?|inter-?array\s+cables?|\bWTIVs?\b|\bnacelles?\b|array\s+cables?|\bHVDC\b|\bAR[6-8]\b|Allocation\s+Round\s*[6-8]|IJmuiden\s+Ver|Nederwiek|Sørlige\s+Nordsjø|Utsira\s+Nord|New\s+York\s+Bight|Gulf\s+of\s+Maine|Wind\s+Energy\s+Area|offshore\s+substations?|crew\s+transfer\s+vessels?|service\s+operation\s+vessels?|cable[- ]?lay(?:ing)?\s+vessels?|Cadeler|Seaway\s*7|BlueFloat|Principle\s+Power|BW\s+Ideol|Hexicon|Changhua\s+offshore|Greater\s+Changhua|Hornsea|Dogger\s+Bank|Vineyard\s+Wind|Empire\s+Wind|Baltic\s+Power|ScotWind|\bGippsland\b|Siemens\s+Gamesa|\bVestas\b|GE\s+Vernova|\bMingyang\b|\bMing\s+Yang\b|\bGoldwind\b|\bOrsted\b|\bØrsted\b|\bSynera\b|CS\s+Wind|씨에스윈드|SeAH\s+Wind|세아윈드|\bFengmiao(?:\s*[23])?\b|\bZhong\s*Neng\b|\bFormosa\s*[1-6]\b|\bNordlicht\b|\bBandibuli\b/i;
 
 export const AMBIGUOUS_WIND_TERMS =
-  /(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|天力|金豐|永冠|世紀鋼|森崴|台船|上緯|海龍|允能|海盛|又德|海鼎|北陸能源|海纜|海底電纜|佈纜|布纜|海事工程|綠電交易|企業購電|購售電|綠電轉供|綠電分售|綠電採購|再生能源憑證|\bT-REC\b|秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|レノバ|신안|안마|울산|반딧불이|귀신고래|해울이|두산에너빌리티|한화오션|에퀴노르|\bCTV\b|\bSOV\b|\bCSOV\b|\bsubstations?\b|\bRWE\b|\bJERA\b|\bRenova\b|\bTEPCO\b|\bMarubeni\b|\bDoosan\b|\bEquinor\b|\bIberdrola\b|\bVattenfall\b|\bNorthland\b|\bCorio\b|\bSkyborn\b|\bBOEM\b|Crown\s+Estate|\bCPPA\b|\bHai\s+Long\b|\bYunneng\b/i;
+  /(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|天力|金豐|永冠|世紀鋼|森崴|台船|上緯|海龍|允能|海盛|又德|海鼎|竹風|蔚藍海|海廣|海碩|環洋|北能|海能|雲林|北陸能源|韋能|Vena\s+Energy|法電再生能源|EDF\s+Power\s+Solutions|台灣智慧電能|台智電|\bTSEE\b|道達爾|TotalEnergies|捷熱|科理歐|\bSRE\b|國家融資保證(?:機制|中心)?|小額綠電|餘電收購|迴避成本|海纜|海底電纜|佈纜|布纜|海事工程|綠電交易|企業購電|購售電|綠電轉供|綠電分售|綠電採購|再生能源憑證|\bT-REC\b|秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|いすみ|響灘|Hibikinada|レノバ|セントラル方式|GI基金|グリーンイノベーション基金|\bJOGMEC\b|\bNEDO\b|\bEEZ\b|排他的経済水域|排他經濟海域|商船三井|日本郵船|五洋建設|Penta-Ocean|清水建設|グリーンパワーインベストメント|\bGPI\b|신안|안마|울산|추자|\bChuja\b|제주|\bJeju\b|낙월|\bNakwol\b|해송|\bHaesong\b|태안|보령|영광|완도|여수|군산|인천|고창|부안|반딧불이|귀신고래|해울이|기후에너지환경부|\bMCEE\b|공공주도|집적화단지|계획입지|두산에너빌리티|한화오션|에퀴노르|오스테드|코리오|토탈에너지스|베나에너지|SK오션플랜트|SK\s*Oceanplant|GS엔텍|GS\s*Entec|LS전선|LS\s*Cable|LS마린솔루션|LS\s*Marine\s+Solution|현대건설|현대스틸산업|\bCTV\b|\bSOV\b|\bCSOV\b|\bsubstations?\b|\bRWE\b|\bJERA\b|\bRenova\b|\bTEPCO\b|\bMarubeni\b|\bDoosan\b|\bEquinor\b|\bIberdrola\b|\bVattenfall\b|\bNorthland\b|\bCorio\b|\bSkyborn\b|\bBOEM\b|Crown\s+Estate|\bCPPA\b|\bHai\s+Long\b|\bYunneng\b|Jan\s+De\s+Nul|Boskalis|Van\s+Oord|Subsea\s*7|\bVard\b|Westcon|jack-?up|自升式|cable\s+burial|trencher|walk-to-work|\bW2W\b/i;
 
 export const WIND_CONTEXT =
   /離岸風|離岸|离岸|風電|風力發電|風力発電|浮動式風|浮式風|(?<![排抽送吹通冷暖電])風機|\bwind\b|wind[\s-]*(?:farm|power|energy|turbine)|해상풍력|부유식\s*풍력|풍력|양상|洋上風力|洋上風車|turbines?/i;
@@ -197,10 +200,57 @@ export function passesWindGate(text: string): boolean {
 export const WIND_CORE_KEYWORDS = WIND_STRONG;
 
 export const WIND_HEADLINE_STRONG =
-  /離岸風|离岸风|風電|風力發電|風力発電|洋上風力|洋上風車|해상풍력|풍력발전|풍력단지|浮動式風|浮式風|區塊開發|沃旭|風睿|渢妙|大彰化|彰芳|西島|台電二期|世紀風電|東方風能|台船環海|再エネ海域利用法|해상풍력\s*특별법|offshore[\s-]+wind|floating[\s-]+(?:offshore[\s-]+)?wind|wind[\s-]+farm|wind[\s-]+turbine|\bOWFs?\b|\bAR7\b|Hornsea|Dogger\s+Bank|Vineyard\s+Wind|Empire\s+Wind|Baltic\s+Power|ScotWind|\bGippsland\b|Changhua\s+offshore|Greater\s+Changhua|Siemens\s+Gamesa|\bVestas\b|GE\s+Vernova|\bOrsted\b|\bØrsted\b|\bSynera\b|\bFengmiao\b|\bNordlicht\b|\bBandibuli\b/i;
+  /離岸風|离岸风|風電|風力發電|風力発電|洋上風力|洋上風車|해상풍력|풍력발전|풍력단지|해상풍력발전추진단|浮動式風|浮式風|區塊開發|沃旭|風睿|渢妙|大彰化|彰芳|西島|台電二期|又德離岸|又德風場|\bYoude\b|海峽風場|海峽離岸|海峽[一二12]號|\bHai\s*Xia\b|竹風風場|竹風離岸|竹風電力|\bChu[\s-]*Feng\b|玉山風場|玉山離岸|大肚風場|大肚離岸|大肚一號|蔚藍海彰化|蔚藍海風電|海廣離岸|海廣風場|海碩離岸|海碩風場|環洋離岸|環洋風場|雲林離岸|雲林風場|\bYunlin\s+offshore\b|TOWIA|台灣離岸風電產業協會|台亞風能|世紀風電|東方風能|台船環海|再エネ海域利用法|\bFLOWRA\b|浮体式洋上風力技術研究組合|해상풍력\s*특별법|offshore[\s-]+wind|floating[\s-]+(?:offshore[\s-]+)?wind|wind[\s-]+farm|wind[\s-]+turbine|\bOWFs?\b|\bAR[6-8]\b|Allocation\s+Round\s*[6-8]|Hornsea|Dogger\s+Bank|Vineyard\s+Wind|Empire\s+Wind|Baltic\s+Power|ScotWind|\bGippsland\b|Changhua\s+offshore|Greater\s+Changhua|Siemens\s+Gamesa|\bVestas\b|GE\s+Vernova|\bOrsted\b|\bØrsted\b|\bSynera\b|\bFengmiao(?:\s*[23])?\b|\bFormosa\s*[1-6]\b|\bNordlicht\b|\bBandibuli\b/i;
 
 export const NON_WIND_ENERGY_KEYWORDS =
-  /太陽能|太陽光電|光電廠|光電案場|浮式光電|海上光電|漁電共生|農電|水力發電|小水力|抽蓄|地熱|生質能|氫能|氨能|核電|核能|核四|核三|核二|太陽光発電|メガソーラー|ペロブスカイト|バイオマス|原発|原子力|태양광|수력|양수|지열|바이오매스|그린수소|수소\s*발전|원전|원자력|solar|photovoltaic|\bsolar\s+pv\b|\bpv\s+(?:plant|farm|module|capacity|power|project|panel)\b|hydropower|hydroelectric|pumped\s+hydro|geothermal|biomass|biogas|nuclear\s+(?:power|plant|reactor|energy)|green\s+hydrogen/i;
+  /太陽能|太陽光電|光電廠|光電案場|浮式光電|海上光電|漁電共生|農電|農電共生|屋頂型光電|地面型光電|水面型光電|一地兩用|鈣鈦礦|\bperovskite\b|agrivoltaics|utility-?scale\s+solar|水力發電|小水力|抽蓄|地熱|深層地熱|增強型地熱|\bEGS\b|生質能|混燒生質能|biomass\s+co-?firing|氫能|氨能|混氫|氫氨混燒|hydrogen\s+co-?firing|綠氨|green\s+ammonia|核電|核能|核管法|延役條例|核四|核三|核二|太陽光発電|メガソーラー|ペロブスカイト|バイオマス|原発|原子力|태양광|수력|양수|지열|바이오매스|그린수소|수소\s*발전|원전|원자력|solar|photovoltaic|\bsolar\s+pv\b|\bpv\s+(?:plant|farm|module|capacity|power|project|panel)\b|hydropower|hydroelectric|pumped\s+hydro|geothermal|biomass|biogas|nuclear\s+(?:power|plant|reactor|energy)|green\s+hydrogen/i;
+
+export const FISHERIES_DISPUTE_TERMS =
+  /漁業補償|漁業補償基準|共存共榮經費|漁業聯絡人|漁會(?:協商|抗議|反彈)?|漁民(?:抗議|陳情|補償)|漁權(?:爭議|補償)|漁業署協調|漁獲損失|拖網|農業部.{0,12}(?:漁業|風電|補償)|fisheries\s+compensation|fishermen(?:'s)?\s+(?:protest|dispute|compensation)|fishing\s+(?:rights|dispute)/i;
+
+export const CABLE_SECURITY_TERMS =
+  /海纜安全|海纜斷裂|海纜保護|海底電纜遭?破壞|海底電纜斷裂|切斷海纜|埋設深度|走錨|權宜輪|灰色地帶|海巡署|關鍵基礎設施防護|subsea\s+cable\s+(?:sabotage|damage|cut|rupture|security|resilience)|gray[- ]zone/i;
+
+export const CURTAILMENT_TERMS =
+  /棄風|限電|降載|降頻|電網壅塞|curtailment|grid\s+congestion/i;
+
+export const POWER_MARKET_GRID_TERMS =
+  /電價|電費|電價調整|電價審議|電價費率|調漲電價|凍漲|台電虧損|台電財務|備轉容量|尖峰負載|用電量|用電大戶|用電需求|用電需求成長|科學園區用電|直供|電力供需|電力調度|需量反應|虛擬電廠|\bVPP\b|微電網|microgrid|強韌電網|電網強韌|光儲合一|表後儲能|表前儲能|儲能|E-dReg|\bdReg\b|\bsReg\b|\bBESS\b|調頻備轉|即時備轉|補充備轉|特高壓|南電北送|中電北送|電網壅塞|負電價|構網型儲能|grid-?forming|synchronous\s+condenser|\bstatcom\b|offshore\s+converter|海上換流站|interconnection\s+queue|grid\s+queue|long-duration\s+energy\s+storage|\bLDES\b|flow\s+battery|液流電池|sodium-?ion|時間電價|躉購費率|\bFIT\b|迴避成本|電力週報|電力交易市場|輔助服務|電力市場|日前市場|備用容量|\bAIDC\b|算力中心|資料中心.{0,8}用電|半導體.{0,8}用電|AI.{0,8}用電|海纜安全|海纜斷裂|海纜保護|海底電纜遭?破壞|海底電纜斷裂|切斷海纜|electricity\s+(?:price|tariff|rate|demand|supply|market)|power\s+(?:tariff|rate|demand|shortage|deficit|market)|reserve\s+margin|peak\s+load|demand\s+response|virtual\s+power\s+plant|data\s+center\s+(?:power|demand)|feed-in\s+tariff|negative\s+pricing|capacity\s+market|\bLCOE\b|subsea\s+cable\s+(?:sabotage|damage|cut|rupture|security|resilience)/i;
+
+export const ENERGY_MIX_POLICY_TERMS =
+  /非核家園|核電重啟|重啟核電|核能延役|核電延役|核管法|延役條例|核安會|核三|核二|核四|核一|馬鞍山|國聖|核能(?!武器|武力|潛艦|飛彈)|核電|核融合|小型模組化反應爐|\bSMR\b|協和電廠|四接|無煤|煤轉氣|天然氣發電|碳費|碳稅|碳權|碳交所|Carbon\s+Exchange|碳邊境|\bCBAM\b|24\/7\s*CFE|hourly\s+matching|Scope\s*2|\bSBTi\b|淨零排放|能源配比|能源結構|電力排碳係數|再生能源發展條例|地熱發電|地熱能|地熱|深層地熱|增強型地熱|\bEGS\b|清水地熱|中油地熱|混燒生質能|biomass\s+co-?firing|氫能|綠氫|氫氣發電|混氫|氫氨混燒|hydrogen\s+co-?firing|綠氨|green\s+ammonia|電解槽|electrolyzer|生質能|太陽光電|太陽能|光電案場|屋頂型光電|地面型光電|農電共生|水面型光電|一地兩用|鈣鈦礦|\bperovskite\b|agrivoltaics|utility-?scale\s+solar|漁電共生|小水力|抽蓄水力|nuclear\s+(?:restart|extension|referendum|power|plant|reactor|energy)|carbon\s+(?:fee|tax|pricing|credit)|geothermal|green\s+hydrogen|solar\s+pv|photovoltaic|energy\s+mix|net[- ]zero/i;
+
+export const TAIWAN_ENERGY_SYSTEM_KEYWORDS =
+  /電價|電價審議|電價費率|調漲電價|台電虧損|台電財務|備轉容量|尖峰負載|用電量|用電大戶|用電需求|用電需求成長|科學園區用電|直供|電力供需|電力調度|需量反應|虛擬電廠|\bVPP\b|微電網|microgrid|強韌電網|電網強韌|光儲合一|表後儲能|表前儲能|儲能系統|大型儲能|儲能|E-dReg|\bdReg\b|\bsReg\b|\bBESS\b|調頻備轉|即時備轉|補充備轉|特高壓|南電北送|中電北送|電網壅塞|負電價|構網型儲能|grid-?forming|核電|核能(?!武器|武力|潛艦|飛彈)|核管法|延役條例|核三|核二|核四|核一|核安會|非核家園|重啟核電|核電延役|小型模組化反應爐|\bSMR\b|協和電廠|四接|無煤|煤轉氣|天然氣發電|碳費|碳權|碳交所|\bCBAM\b|24\/7\s*CFE|\bSBTi\b|地熱發電|地熱能|地熱|深層地熱|增強型地熱|\bEGS\b|清水地熱|中油地熱|混燒生質能|綠氫|氫能發電|混氫|氫氨混燒|綠氨|電解槽|太陽光電|光電案場|屋頂型光電|地面型光電|農電共生|水面型光電|一地兩用|鈣鈦礦|漁電共生|抽蓄水力|小水力|再生能源憑證|\bT-REC\b|綠電轉供|綠電交易|小額綠電|\bAIDC\b|資料中心.{0,8}用電|半導體.{0,8}用電|AI.{0,8}用電|海纜安全|海纜斷裂|海纜保護|海底電纜遭?破壞|海底電纜斷裂|切斷海纜|subsea\s+cable\s+(?:sabotage|damage|cut|rupture|security|resilience)|electricity\s+(?:price|tariff|rate|demand)|power\s+(?:tariff|rate|shortage|demand)|negative\s+pricing|capacity\s+market|\bLCOE\b|nuclear\s+(?:restart|extension|referendum|power|plant)|carbon\s+(?:fee|tax)|geothermal|solar\s+pv|energy\s+storage|\bbess\b/i;
+
+export const TAIWAN_ENERGY_SYSTEM_ENTITIES =
+  /台電|\bTaipower\b|經濟部|能源署|海巡署|核安會|核三廠?|核二廠?|核四|核一廠?|馬鞍山|國聖|電價費率審議會|電價審議會|環境部|碳費審議|工研院|\bITRI\b|台積電|\bTSMC\b|\bT-REC\b|憑證中心|台灣智慧電能|台智電|\bTSEE\b|雲豹能源|J&V\s+Energy/i;
+
+const OTHER_RENEWABLE_ONLY_KEYWORDS =
+  /太陽能|太陽光電|光電案場|屋頂型光電|地面型光電|農電共生|水面型光電|一地兩用|鈣鈦礦|\bperovskite\b|agrivoltaics|utility-?scale\s+solar|漁電共生|地熱|深層地熱|增強型地熱|\bEGS\b|清水地熱|中油地熱|小水力|水力發電|生質能|混燒生質能|biomass\s+co-?firing|綠氫|氫能|混氫|氫氨混燒|綠氨|電解槽|solar\s+pv|photovoltaic|geothermal|hydropower|biomass|green\s+hydrogen|green\s+ammonia|electrolyzer/i;
+
+const ENERGY_SYSTEM_ONLY_KEYWORDS =
+  /電價|電費|台電虧損|台電財務|備轉容量|用電量|用電大戶|用電需求|用電需求成長|科學園區用電|直供|電力供需|需量反應|虛擬電廠|\bVPP\b|微電網|microgrid|強韌電網|電網強韌|光儲合一|表後儲能|表前儲能|儲能|E-dReg|\bdReg\b|\bsReg\b|\bBESS\b|調頻備轉|即時備轉|補充備轉|特高壓|南電北送|中電北送|電網壅塞|負電價|構網型儲能|grid-?forming|核電|核能(?!武器|武力|潛艦|飛彈)|核管法|延役條例|核三|核二|核四|核一|核安會|非核家園|重啟|延役|\bSMR\b|協和電廠|四接|無煤|煤轉氣|天然氣發電|碳費|碳權|碳交所|\bCBAM\b|\bAIDC\b|資料中心.{0,8}用電|半導體.{0,8}用電|AI.{0,8}用電|海纜安全|海纜斷裂|海纜保護|海底電纜遭?破壞|海底電纜斷裂|切斷海纜|electricity\s+(?:price|tariff|rate|demand)|negative\s+pricing|capacity\s+market|\bLCOE\b|nuclear|carbon\s+(?:fee|tax)|energy\s+storage|\bbess\b|subsea\s+cable\s+(?:sabotage|damage|cut|rupture|security|resilience)/i;
+
+const PROJECT_RISK_EXIT_KEYWORDS =
+  /終止行政契約|行政契約終止|解除契約|解約|撤案|撤回(?:申請|開發|環評)|退場|退出(?:台灣|市場|風電)|棄標|履約保證金|沒收保證金|履保|欠繳|違約|裁罰|淨值轉負|下市|終止上市|工程延宕|併網延宕|延宕|工程停擺|停工|仲裁|求償|減記|資產減損|法電再生能源|EDF\s+Power\s+Solutions|工程會.{0,12}(?:爭議|調解|仲裁|求償|履約)|爭議調解|停損|虧損擴大|重組|contract\s+terminat(?:ion|ed)|terminat(?:e|ing|ion)\s+(?:the\s+)?(?:administrative\s+)?(?:contract|project|lease|agreement)|project\s+(?:exit|withdrawal|cancellation|delay)|withdraw(?:s|ing|n)?\s+from|exits?\s+(?:taiwan|market|offshore\s+wind)|\bdelist(?:ed|ing)?\b|performance\s+bond|\bdefault(?:ed|ing)?\b|\bdelay(?:ed|s)?\b|write-?down|impairment|arbitration|halt(?:ed|ing)?\s+(?:work|construction|project)|stop-?work(?:\s+order)?|lease\s+suspension|revocation|force\s+majeure|cost\s+overrun|supply\s+chain\s+bottleneck|undersubscribed|unallocated|restructuring/i;
+
+export function determineArticleScope(
+  text: string,
+  isDedicatedWindFeed: boolean,
+  passedWindGate: boolean
+): ArticleScope {
+  if (isDedicatedWindFeed || passedWindGate) {
+    return 'offshore_wind';
+  }
+  if (
+    OTHER_RENEWABLE_ONLY_KEYWORDS.test(text) &&
+    !ENERGY_SYSTEM_ONLY_KEYWORDS.test(text)
+  ) {
+    return 'other_renewable';
+  }
+  return 'energy_system';
+}
 
 const ONSHORE_INFRA_ONLY =
   /\bonshore\s+(?:substation|converter|cable|grid|landing|interconnect(?:ion)?|terminal|trench|vault|facility|hub|route|connection)\b/gi;
@@ -209,7 +259,7 @@ const ONSHORE_ONLY_KEYWORDS =
   /\bonshore\b|陸域風電|陸上風電|陸上風力|陸上風車|육상\s*풍력|陆上风电|陆域风电/i;
 
 const OFFSHORE_OR_FLOATING_MARKER =
-  /offshore|floating|subsea|monopile|jacket\s+foundation|\bwtiv\b|\bcsov\b|\bsov\b|\bctv\b|\bowf\b|\bhvdc\b|\bar7\b|array\s+cable|nacelle|離岸|離岸風|离岸|浮動式|浮式|水下基礎|海纜|海底電纜|洋上|浮体式|着床式|再エネ海域利用法|해상|부유식|Hornsea|Dogger\s+Bank|Vineyard\s+Wind|Empire\s+Wind|Baltic\s+Power|ScotWind|Gippsland|Changhua|Greater\s+Changhua|Hai\s+Long|Fengmiao|Yunneng|Zhong\s*Neng|大彰化|海龍|渢妙|允能|彰芳|西島|海盛|又德|海鼎/i;
+  /offshore|floating|subsea|monopile|jacket\s+foundation|transition\s+piece|suction\s+(?:bucket|caisson)|export\s+cable|inter-?array\s+cable|Cadeler|Seaway\s*7|\bFLOWRA\b|TOWIA|浮体式洋上風力技術研究組合|\bwtiv\b|\bcsov\b|\bsov\b|\bctv\b|\bowf\b|\bhvdc\b|\bar[6-8]\b|array\s+cable|nacelle|離岸|離岸風|离岸|浮動式|浮式|水下基礎|海纜|海底電纜|洋上|浮体式|着床式|再エネ海域利用法|해상|부유식|Hornsea|Dogger\s+Bank|Vineyard\s+Wind|Empire\s+Wind|Baltic\s+Power|ScotWind|Gippsland|Changhua|Greater\s+Changhua|Hai\s+Long|Fengmiao|Yunneng|Yunlin|Zhong\s*Neng|Youde|Hai\s*Xia|Chu[\s-]*Feng|大彰化|海龍|渢妙|允能|彰芳|西島|海盛|又德|海鼎|海峽風場|海峽離岸|海峽[一二12]號|竹風|玉山風場|玉山離岸|大肚風場|大肚離岸|蔚藍海|海廣|海碩|環洋|雲林離岸/i;
 
 export function isOnshoreOnlyArticle(text: string): boolean {
   const withoutOnshoreInfra = text.replace(ONSHORE_INFRA_ONLY, ' ');
@@ -224,7 +274,8 @@ export const JUNK_TITLES = /^(新聞|頭條新聞|即時頭條|財經資訊.*)$/
 export function classifyArticleTopics(
   title: string,
   summary: string,
-  rawCategories: string[] = []
+  rawCategories: string[] = [],
+  options: { scope?: ArticleScope } = {}
 ): TopicTag[] {
   const scores = new Map<TopicTag, number>();
   const addScore = (tag: TopicTag, pts: number) => {
@@ -233,15 +284,20 @@ export function classifyArticleTopics(
 
   const text = `${title} ${summary}`;
   const isWindHeadline = WIND_HEADLINE_STRONG.test(title) || evaluateWindGate(title).passed;
-  const isNonWindHeadline = NON_WIND_ENERGY_KEYWORDS.test(title);
+  const isNonWindHeadline =
+    NON_WIND_ENERGY_KEYWORDS.test(title) ||
+    POWER_MARKET_GRID_TERMS.test(title) ||
+    ENERGY_MIX_POLICY_TERMS.test(title);
   const hasAnyWind = evaluateWindGate(text).passed;
-  const hasNonWind = NON_WIND_ENERGY_KEYWORDS.test(text);
+  const isNonWindScope =
+    options.scope === 'energy_system' || options.scope === 'other_renewable';
   const isPrimarilyNonWind =
-    (isNonWindHeadline && !isWindHeadline) || (hasNonWind && !hasAnyWind);
-
-  if (isPrimarilyNonWind) {
-    addScore('Non-Wind', 8);
-  }
+    isNonWindScope ||
+    (isNonWindHeadline && !isWindHeadline) ||
+    ((NON_WIND_ENERGY_KEYWORDS.test(text) ||
+      POWER_MARKET_GRID_TERMS.test(text) ||
+      ENERGY_MIX_POLICY_TERMS.test(text)) &&
+      !hasAnyWind);
 
   for (const rawCat of rawCategories) {
     const c = rawCat.toLowerCase();
@@ -267,8 +323,26 @@ export function classifyArticleTopics(
     if (/substation|grid|storage|bess/.test(c)) addScore('Grid & Storage', 4);
   }
 
+  if (PROJECT_RISK_EXIT_KEYWORDS.test(text)) {
+    addScore('Project Risk & Exits', PROJECT_RISK_EXIT_KEYWORDS.test(title) ? 6 : 5);
+  }
+
+  if (POWER_MARKET_GRID_TERMS.test(text)) {
+    addScore(
+      'Power Market & Grid',
+      isPrimarilyNonWind || POWER_MARKET_GRID_TERMS.test(title) ? 6 : 3
+    );
+  }
+
+  if (ENERGY_MIX_POLICY_TERMS.test(text)) {
+    addScore(
+      'Energy Mix & Policy',
+      isPrimarilyNonWind || ENERGY_MIX_POLICY_TERMS.test(title) ? 6 : 3
+    );
+  }
+
   if (
-    /浮動式|浮式風|浮動平台|浮式風機|示範風場|半潛式|張力腿|動態海纜|深水區|浮体式|浮体|부유식|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|dynamic\s+cable|mooring/i.test(
+    /浮動式|浮式風|浮動平台|浮式風機|浮動式示範|浮式示範|示範計畫|示範風場|2\+1案|浮台|深海維運|半潛式|張力腿|動態海纜|深水區|浮体式|浮体|浮体式洋上風力技術研究組合|\bFLOWRA\b|부유식|floating\s+(?:offshore\s+)?wind|semi-submersible|\bspar\b|\btlp\b|tension-?leg|dynamic\s+cable|mooring(?:\s+line)?|BlueFloat|Principle\s+Power|BW\s+Ideol|Hexicon|Celtic\s+Sea|Utsira\s+Nord/i.test(
       text
     )
   ) {
@@ -276,7 +350,7 @@ export function classifyArticleTopics(
   }
 
   if (
-    /經濟部|能源署|產發署|行政院|環境部|交通部|海委會|海保署|標準局|標檢局|國發會|立法院|立院|單一服務窗口|政府|部長|次長|經濟部長|官員|政策|法規|條例|電業法|國產化|在地化|躉購|保底|併網展延|放寬|放行|補貼|能源轉型|二次能源轉型|淨零|賴建信|郭智輝|龔明鑫|経産省|経済産業省|国交省|国土交通省|環境省|再エネ海域利用法|促進区域|有望区域|制度|補助金|産業通商資源部|산업통상자원부|산업부|해수부|국회|특별법|정책|규제|국산화|government|gov't|ministry|minister|moea|motie|meti|mlit|doe|boem|crown\s+estate|european\s+commission|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local\s+content|energy\s+transition|president|mayor/i.test(
+    /經濟部|能源署|產發署|行政院|環境部|交通部|海委會|海保署|標準局|標檢局|國發會|立法院|立院|單一服務窗口|TOWIA|台灣離岸風電產業協會|中長期離岸風電|中長期發展規劃|鬆綁國產化|彈性國產化|ESG評分|政府|部長|次長|經濟部長|官員|政策|法規|條例|電業法|國產化|在地化|躉購|保底|併網展延|放寬|放行|補貼|能源轉型|二次能源轉型|淨零|賴建信|郭智輝|龔明鑫|経産省|経済産業省|国交省|国土交通省|環境省|再エネ海域利用法|促進区域|有望区域|\bEEZ\b|排他的経済水域|排他經濟海域|GI基金|グリーンイノベーション基金|\bNEDO\b|制度|補助金|産業通商資源部|산업통상자원부|산업부|기후에너지환경부|\bMCEE\b|해상풍력발전추진단|해수부|국회|특별법|정책|규제|국산화|government|gov't|ministry|minister|moea|motie|meti|mlit|doe|boem|crown\s+estate|desnz|neso|european\s+commission|net-zero\s+industry\s+act|\bnzia\b|industrial\s+relevance\s+program|authority|authorities|regulator|regulatory|policy|policies|legislation|subsidy|localization|local\s+content|energy\s+transition|president|mayor/i.test(
       text
     )
   ) {
@@ -284,7 +358,7 @@ export function classifyArticleTopics(
   }
 
   if (
-    /區塊開發|Round\s*3\.[1-4]|R3\.[1-4]|區塊\s*3-[1-4]|\bAR7\b|lease\s+sales?|2\+1|選商|選商規則|競標|招標|決標|開標|流標|截標|標案|投標|得標金額|政府電子採購網|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|環評書件|海纜上岸|審查|許可|行政契約|申設|代墊工程款|優分析|UAnalyze|公募|ラウンド|第[1234]弾|事業者選定|環境アセス|アセスメント|占有許可|입찰|경쟁입찰|공모|고정가격계약|환경영향평가|발전사업허가|공유수면|auction|tender|bid\b|bidding|bid\s+review|cfd|permitting|permit|consent|consenting|planning|allocation|lease\s+auction|site\s+exclusivity|eia\b|round\s*[1-4]/i.test(
+    /區塊開發|Round\s*3\.[1-5]|R3\.[1-5]|區塊\s*3-[1-5]|3之[3-5]|\bAR[6-8]\b|Allocation\s+Round\s*[6-8]|Clean\s+Industry\s+Bonus|strike\s+price|lease\s+sales?|2\+1|選商|選商規則|選商機制|遴選|備標|送件|競標|招標|決標|開標|流標|截標|標案|投標|得標金額|政府電子採購網|開發權|籌設許可|電業執照|容許使用|環評|環差|環境影響評估|環評書件|海纜上岸|審查|許可|行政契約|申設|代墊工程款|優分析|UAnalyze|公募|ラウンド|第[1234]弾|事業者選定|セントラル方式|\bJOGMEC\b|環境アセス|アセスメント|占有許可|입찰|경쟁입찰|공모|고정가격계약|공공주도|집적화단지|계획입지|RPS\s*폐지|환경영향평가|발전사업허가|공유수면|auction|tender|bid\b|bidding|bid\s+review|cfd|permitting|permit|consent|consenting|planning|allocation|lease\s+auction|site\s+exclusivity|eia\b|round\s*[1-4]|BNetzA|Bundesnetzagentur|IJmuiden\s+Ver|Nederwiek|ORESS|Sørlige\s+Nordsjø|New\s+York\s+Bight|Gulf\s+of\s+Maine|Wind\s+Energy\s+Area|\bWEA\b|Construction\s+and\s+Operations\s+Plan|Record\s+of\s+Decision/i.test(
       text
     )
   ) {
@@ -292,7 +366,7 @@ export function classifyArticleTopics(
   }
 
   if (
-    /航港局|漁業署|礙航公告|航船布告|航行安全|航行空間|航道|海事工程|風電維運船|安裝船|佈纜船|布纜船|敷設船|工作船|維運船|工程船|風電船|運輸船|船舶|造船|船廠|海上模擬|動態定位|動態補償棧橋|東方風能|Orient Wind Power|Orient Adventurer|嘉時航運|MP Wind Archer|\bPKR\b|台船環海|\bCDWE\b|SEAONICS|翡翠輪|Green Jade|台中港|台北港|興達港|高雄港|安平港|港埠|作業船|SEP船|港湾|基地港|설치선|전용항만|조선소|\bwtiv\b|\bsov\b|\bcsov\b|\bctv\b|vessel|cable[- ]?lay(?:ing)?\s+vessel|service\s+operation\s+vessel|offshore\s+support\s+vessel|crew\s+transfer\s+vessel|heavy[- ]?lift|shipyard|maritime|navigation\s+warning|exclusion\s+zone|gangway/i.test(
+    /航港局|漁業署|海巡署|礙航公告|航船布告|航行安全|航行空間|航道|海事工程|水下聲學量測|海床測繪|漁業補償|漁業補償基準|共存共榮經費|漁業聯絡人|拖網|農業部.{0,12}(?:漁業|風電|補償)|漁會(?:協商|抗議|反彈)?|漁民(?:抗議|陳情|補償)|漁權(?:爭議|補償)|海纜安全|海纜斷裂|海纜保護|海底電纜遭?破壞|埋設深度|走錨|權宜輪|灰色地帶|風電維運船|安裝船|佈纜船|布纜船|敷設船|工作船|維運船|工程船|風電船|運輸船|自升式|船舶|造船|船廠|海上模擬|動態定位|動態補償棧橋|東方風能|Orient Wind Power|Orient Adventurer|嘉時航運|MP Wind Archer|\bPKR\b|台船環海|\bCDWE\b|SEAONICS|翡翠輪|Green Jade|Jan\s+De\s+Nul|Boskalis|Van\s+Oord|Cadeler|Seaway\s*7|Subsea\s*7|\bVard\b|Westcon|商船三井|\bMOL\b|日本郵船|\bNYK\b|五洋建設|Penta-Ocean|清水建設|Blue\s+Wind|台中港|臺中港|台北港|臺北港|興達港|高雄港|安平港|港埠|作業船|SEP船|港湾|基地港|설치선|전용항만|조선소|\bwtiv\b|\bsov\b|\bcsov\b|\bctv\b|vessel|cable[- ]?lay(?:ing)?\s+vessel|service\s+operation\s+vessel|offshore\s+support\s+vessel|crew\s+transfer\s+vessel|heavy[- ]?lift|heavy\s+transport\s+vessel|jack-?up|walk-to-work|\bW2W\b|\bDP[23]\b|fallpipe|rock\s+dumping|trencher|cable\s+burial|Jones\s+Act|shipyard|maritime|navigation\s+warning|exclusion\s+zone|gangway|fisheries\s+compensation|fishermen(?:'s)?\s+(?:protest|dispute)|subsea\s+cable\s+(?:sabotage|damage|cut|rupture|security|resilience)|gray[- ]zone/i.test(
       text
     )
   ) {
@@ -300,7 +374,7 @@ export function classifyArticleTopics(
   }
 
   if (
-    /聯貸|融資|融保|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|綠電轉供|綠電分售|綠電採購|綠市集|餘電|電力交易市場|輔助服務|電力週報|\bT-REC\b|再生能源憑證|憑證中心|\bPOXA\b|璞克斯|\bRE100\b|\bAIDC\b|資料中心|半導體|台積電|\bTSMC\b|併購|入股|股權|外資投資|發債|綠色債|ファイナンス|プロジェクトファイナンス|出資|買収|株式|撤退|採算|\bPF\b|프로젝트 파이낸싱|투자|지분|인수|금융|전력구매계약|\bREC\b|finan|loan|acquire|acquisition|stake|equity|\bfund(?:s|ing)?\b|cppa|\bppa\b|offtake|green\s+power|wheeling|revenue|earnings|\bbank(?:ing|s)?\b|credit/i.test(
+    /聯貸|銀行聯貸|八大公股|融資|融保|國家融資保證(?:機制|中心)?|融資保證|信保|綠電信保|可融資性|bankability|專案融資|綠色金融|貸款|綠電交易|企業購電|買綠電|購售電|綠電轉供|綠電分售|綠電採購|小額綠電|餘電收購|迴避成本|台灣智慧電能|台智電|\bTSEE\b|泛官股售電|綠市集|餘電|電力交易市場|輔助服務|電力週報|\bT-REC\b|再生能源憑證|憑證中心|\bPOXA\b|璞克斯|\bRE100\b|24\/7\s*CFE|hourly\s+matching|Scope\s*2|\bSBTi\b|碳交所|Carbon\s+Exchange|併購|入股|股權|外資投資|發債|綠色債|ファイナンス|プロジェクトファイナンス|出資|買収|株式|撤退|採算|\bPF\b|프로젝트 파이낸싱|투자|지분|인수|금융|전력구매계약|\bREC\b|finan|loan|acquire|acquisition|stake|equity|\bfund(?:s|ing)?\b|cppa|\bppa\b|offtake|green\s+power|wheeling|revenue|earnings|\bbank(?:ing|s)?\b|credit|vintage/i.test(
       text
     )
   ) {
@@ -308,7 +382,7 @@ export function classifyArticleTopics(
   }
 
   if (
-    /公開資訊觀測站|海洋科技產業創新專區|MTIC|重訊|在手訂單|世紀鋼|世紀風電|世紀能源|永冠|森崴|台船|CSBC|DEME|興達海基|上緯|華新麗華|Walsin|NKT|大亞|天力|金豐|東元|中興電|華城|亞力電機|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|鋼構|葉片|(?<![排抽送吹通冷暖電])風機|變壓器|海纜|海底電纜|海纜廠|海底電纜廠|採購|合約|得標|訂單|供應鏈|供應商|サプライチェーン|モノパイル|ジャケット|基礎|海底ケーブル|風車|ブレード|ナセル|受注|계약|수주|공급망|터빈|하부구조물|모노파일|재킷|해저케이블|두산에너빌리티|한화오션|씨에스윈드|세아윈드|foundation|turbine|cable|epc|contract|supply\s+chain|manufacturer|monopile|jacket\s+foundation|nacelle|array\s+cable|blade|tower|geotechnical|subsea|siemens\s+gamesa|vestas|doosan|hanwha|hyundai|cs\s+wind/i.test(
+    /公開資訊觀測站|海洋科技產業創新專區|MTIC|重訊|在手訂單|統包|\bturnkey\b|世紀鋼|世紀風電|世紀能源|永冠|森崴|富崴能源|台船|CSBC|DEME|興達海基|上緯|華新麗華|華新卡萊威|華新海纜|Walsin|NKT|大亞|天力|金豐|東元|中興電|華城|亞力電機|台朔重工|銘榮元|水下基礎|套筒|單樁|管架式|塔架|鋼構|轉接段|transition\s+piece|suction\s+(?:bucket|caisson)|gravity-?based|\bGBS\b|scour\s+protection|葉片|(?<![排抽送吹通冷暖電])風機|變壓器|海纜|海底電纜|海纜廠|海底電纜廠|export\s+cables?|inter-?array\s+cables?|cable\s+protection\s+system|\bCPS\b|採購|合約|得標|訂單|供應鏈|供應商|サプライチェーン|モノパイル|ジャケット|基礎|海底ケーブル|風車|ブレード|ナセル|受注|계약|수주|공급망|터빈|하부구조물|모노파일|재킷|해저케이블|두산에너빌리티|한화오션|씨에스윈드|세아윈드|SK오션플랜트|SK\s*Oceanplant|GS엔텍|GS\s*Entec|LS전선|LS\s*Cable|LS마린솔루션|LS\s*Marine\s+Solution|현대건설|현대스틸산업|foundation|turbine|cable|epc|contract|supply\s+chain|manufacturer|monopile|jacket\s+foundation|nacelle|array\s+cable|blade|tower|geotechnical|subsea|siemens\s+gamesa|vestas|ge\s+vernova|doosan|hanwha|hyundai|cs\s+wind|direct-?drive|gearbox|heavy-?plate\s+steel|\b(?:15|18|20|22)\s*MW\b/i.test(
       text
     )
   ) {
@@ -316,7 +390,7 @@ export function classifyArticleTopics(
   }
 
   if (
-    /併網|併聯點|電網|電網強韌|變電站|升降壓站|輸電|配電|饋線|儲能|E-dReg|系統連系|送電網|送電線|連系線|変電所|蓄電池|電力網|계통|전력망|송전|변전소|에너지저장|ESS|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment|\bHVDC\b/i.test(
+    /併網|併聯點|電網|電網強韌|強韌電網|變電站|升降壓站|輸電|特高壓|南電北送|中電北送|配電|饋線|儲能|光儲合一|表後儲能|表前儲能|E-dReg|\bdReg\b|\bsReg\b|調頻備轉|即時備轉|補充備轉|構網型儲能|grid-?forming|synchronous\s+condenser|\bstatcom\b|offshore\s+converter|海上換流站|微電網|microgrid|棄風|降載|降頻|電網壅塞|interconnection\s+queue|grid\s+queue|long-duration\s+energy\s+storage|\bLDES\b|flow\s+battery|液流電池|sodium-?ion|系統連系|送電網|送電線|連系線|変電所|蓄電池|電力網|계통|전력망|송전|변전소|공동접속설비|에너지저장|ESS|substation|grid|transmission|interconnect|storage|\bbess\b|curtailment|\bHVDC\b/i.test(
       text
     )
   ) {
@@ -325,7 +399,7 @@ export function classifyArticleTopics(
 
   if (
     !isPrimarilyNonWind &&
-    /商轉|完工|併聯|全數併網|併網目標|安裝|吊裝|運維|維運|開工|動工|離岸風場|風電場|海龍|渢妙|大彰化|彰芳|西島|中能風場|中能離岸|允能|海洋風電|台電二期|海盛|又德|海鼎|EnergyOMNI|全能源|運転開始|着工|建設|保守|点検|洋上風力発電所|준공|착공|상업운전|가동|단지|운영|유지보수|wind[\s-]+farm|installation|installed|commissioned|commissioning|full\s+capacity|full\s+throttle|operation|o&m|construction|milestone|remediation|bandibuli|dogger\s+bank|nordlicht|hornsea|vineyard\s+wind|empire\s+wind|baltic\s+power|scotwind|gippsland/i.test(
+    /商轉|完工|併聯|全數併網|併網目標|安裝|吊裝|運維|維運|開工|動工|離岸風場|風電場|海龍|渢妙|大彰化|彰芳|西島|中能風場|中能離岸|允能|雲林離岸|雲林風場|Yunlin\s+offshore|海洋風電|台電二期|海盛|又德|海鼎|海峽風場|海峽離岸|海峽[一二12]號|竹風|玉山風場|玉山離岸|大肚風場|大肚離岸|蔚藍海|海廣|海碩|環洋|台亞風能|韋能|EnergyOMNI|全能源|運転開始|着工|建設|保守|点検|洋上風力発電所|響灘|Hibikinada|준공|착공|상업운전|가동|단지|운영|유지보수|전남해상풍력|Jeonnam\s+Offshore\s+Wind|낙월|Nakwol|추자|Chuja|해송|Haesong|wind[\s-]+farm|installation|installed|commissioned|commissioning|full\s+capacity|full\s+throttle|operation|o&m|construction|milestone|remediation|commercial\s+operation(?:\s+date)?|bandibuli|dogger\s+bank|nordlicht|hornsea|vineyard\s+wind|empire\s+wind|baltic\s+power|scotwind|gippsland/i.test(
       text
     )
   ) {
@@ -338,7 +412,13 @@ export function classifyArticleTopics(
     .slice(0, 3);
 
   if (ranked.length === 0) {
-    return isPrimarilyNonWind ? ['Non-Wind'] : ['Wind Farm Update'];
+    if (options.scope === 'energy_system' || POWER_MARKET_GRID_TERMS.test(text)) {
+      return ['Power Market & Grid'];
+    }
+    if (options.scope === 'other_renewable' || isPrimarilyNonWind) {
+      return ['Energy Mix & Policy'];
+    }
+    return ['Wind Farm Update'];
   }
   return ranked;
 }
@@ -349,25 +429,35 @@ export const ENTITY_FEATURE_PATTERNS: {
   pattern: RegExp;
 }[] = [
   { key: 'entity:hai_long', label: 'Hai Long / 海龍', pattern: /海龍|\bHai\s+Long\b/i },
-  { key: 'entity:fengmiao', label: 'Fengmiao / 渢妙', pattern: /渢妙|\bFengmiao\b/i },
+  { key: 'entity:fengmiao', label: 'Fengmiao / 渢妙', pattern: /渢妙|\bFengmiao(?:\s*[23])?\b/i },
   { key: 'entity:greater_changhua', label: 'Greater Changhua / 大彰化', pattern: /大彰化|Greater\s+Changhua|Changhua\s+offshore/i },
-  { key: 'entity:formosa', label: 'Formosa / 海洋風電', pattern: /海洋風電|\bFormosa\s*[1-4]\b/i },
-  { key: 'entity:yunneng', label: 'Yunneng / 允能', pattern: /允能|\bYunneng\b/i },
+  { key: 'entity:formosa', label: 'Formosa / 海洋風電', pattern: /海洋風電|\bFormosa\s*[1-6]\b|海廣|海碩/i },
+  { key: 'entity:yunneng', label: 'Yunneng / 允能·雲林', pattern: /允能|\bYunneng\b|雲林離岸|雲林風場|\bYunlin\s+offshore\b/i },
   { key: 'entity:zhong_neng', label: 'Zhong Neng / 中能', pattern: /(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|\bZhong\s*Neng\b/i },
   { key: 'entity:changfang_xidao', label: 'Changfang-Xidao / 彰芳西島', pattern: /彰芳|西島|\bChangfang\b|\bXidao\b/i },
   { key: 'entity:taipower_p2', label: 'Taipower Phase 2 / 台電二期', pattern: /台電二期/i },
   { key: 'entity:haisheng', label: 'Haisheng / 海盛', pattern: /海盛/i },
   { key: 'entity:haiding', label: 'Haiding / 海鼎', pattern: /海鼎/i },
-  { key: 'entity:orsted', label: 'Ørsted / 沃旭', pattern: /沃旭|\bOrsted\b|\bØrsted\b/i },
-  { key: 'entity:synera', label: 'Synera / 風睿', pattern: /風睿|\bSynera\b/i },
+  { key: 'entity:youde', label: 'Youde / 又德', pattern: /又德|\bYoude\b/i },
+  { key: 'entity:hai_xia', label: 'Hai Xia / 海峽風場', pattern: /海峽風場|海峽離岸|海峽[一二12]號|\bHai\s*Xia\b/i },
+  { key: 'entity:chu_feng', label: 'Chu-Feng / 竹風', pattern: /竹風風場|竹風離岸|竹風電力|\bChu[\s-]*Feng\b/i },
+  { key: 'entity:yushan', label: 'Yushan / 玉山風場', pattern: /玉山風場|玉山離岸|\bYushan\s+(?:offshore|wind)\b/i },
+  { key: 'entity:dadu', label: 'Dadu / 大肚風場', pattern: /大肚風場|大肚離岸|大肚一號|\bDadu\s+(?:offshore|wind|No\.?\s*1|1)\b/i },
+  { key: 'entity:azure_changhua', label: 'Azure / 蔚藍海', pattern: /蔚藍海彰化|蔚藍海風電|蔚藍海風場|蔚藍海離岸/i },
+  { key: 'entity:huanyang', label: 'Huanyang / 環洋', pattern: /環洋離岸|環洋風場/i },
+  { key: 'entity:risk_exits', label: 'Risk & Exits / 退場與違約', pattern: /終止行政契約|行政契約終止|解除契約|解約|撤案|退場|棄標|履約保證金|沒收保證金|履保|欠繳|違約|下市|工程延宕|延宕|法電再生能源|EDF\s+Power\s+Solutions|工程會.{0,12}(?:爭議|調解|仲裁|求償|履約)|爭議調解|停損|虧損擴大|contract\s+terminat|terminat(?:e|ing|ion)\s+(?:the\s+)?(?:administrative\s+)?(?:contract|project|lease|agreement)|project\s+(?:exit|delay)|performance\s+bond|\bdelist|stop-?work(?:\s+order)?|lease\s+suspension|force\s+majeure|undersubscribed/i },
+  { key: 'entity:orsted', label: 'Ørsted / 沃旭', pattern: /沃旭|\bOrsted\b|\bØrsted\b|오스테드/i },
+  { key: 'entity:synera', label: 'Synera / 風睿', pattern: /風睿(?:能源)?|\bSynera\b|\bSRE\b/i },
   { key: 'entity:cip', label: 'CIP / 哥本哈根基礎建設', pattern: /\bCIP\b|哥本哈根基礎建設/i },
+  { key: 'entity:taiya', label: 'Taiya / 台亞風能', pattern: /台亞風能|\bTaiya\b/i },
+  { key: 'entity:vena', label: 'Vena Energy / 韋能', pattern: /韋能|Vena\s+Energy|베나에너지/i },
   { key: 'entity:northland', label: 'Northland / 北陸能源', pattern: /北陸能源|\bNorthland\b/i },
   { key: 'entity:rwe', label: 'RWE / 萊茵', pattern: /\bRWE\b|萊茵再生能源|萊茵集團/i },
-  { key: 'entity:edf', label: 'EDF / 法電', pattern: /\bEDF\b|法國電力|法電/i },
-  { key: 'entity:corio', label: 'Corio / 科理歐', pattern: /\bCorio\b|科理歐/i },
+  { key: 'entity:edf', label: 'EDF / 法電', pattern: /\bEDF\b|法國電力|法電(?:再生能源)?/i },
+  { key: 'entity:corio', label: 'Corio / 科理歐', pattern: /\bCorio\b|科理歐|코리오/i },
   { key: 'entity:jera', label: 'JERA / 捷熱', pattern: /\bJERA\b|捷熱/i },
   { key: 'entity:century_wind', label: 'Century Wind / 世紀鋼', pattern: /世紀鋼|世紀風電|世紀能源|Century\s+Wind|Century\s+Energy/i },
-  { key: 'entity:shinfox', label: 'Shinfox / 森崴', pattern: /森崴|\bShinfox\b/i },
+  { key: 'entity:shinfox', label: 'Shinfox / 森崴·富崴', pattern: /森崴|富崴能源|\bShinfox\b/i },
   { key: 'entity:yeong_guan', label: 'Yeong Guan / 永冠', pattern: /永冠|Yeong\s+Guan/i },
   { key: 'entity:dong_fang', label: 'Dong Fang / 東方風能', pattern: /東方風能|Dong\s+Fang|Orient\s+Wind\s+Power|Orient\s+Adventurer/i },
   { key: 'entity:pkr', label: 'PKR Offshore / 嘉時航運', pattern: /嘉時航運|MP\s+Wind\s+Archer|\bPKR\b/i },
@@ -375,22 +465,27 @@ export const ENTITY_FEATURE_PATTERNS: {
   { key: 'entity:hsinda', label: 'Hsinda Marine / 興達海基', pattern: /興達海基/i },
   { key: 'entity:swancor', label: 'Swancor / 上緯', pattern: /上緯|\bSwancor\b/i },
   { key: 'entity:tien_li', label: 'Tien Li / 天力', pattern: /天力/i },
-  { key: 'entity:walsin', label: 'Walsin & NKT / 華新麗華', pattern: /華新麗華|\bNKT\b/i },
+  { key: 'entity:walsin', label: 'Walsin & NKT / 華新麗華', pattern: /華新麗華|華新卡萊威|華新海纜|\bNKT\b/i },
   { key: 'entity:fortune_elec', label: 'Fortune Electric / 華城', pattern: /華城/i },
   { key: 'entity:teco', label: 'TECO / 東元', pattern: /東元/i },
   { key: 'entity:chem', label: 'CHEM / 中興電', pattern: /中興電/i },
-  { key: 'entity:zonal_dev', label: 'Zonal Dev / 區塊開發', pattern: /區塊開發|Round\s*3\.[1-4]|R3\.[1-4]|區塊\s*3-[1-4]/i },
-  { key: 'entity:localization', label: 'Localization / 國產化', pattern: /國產化|localization|local\s+content/i },
+  { key: 'entity:zonal_dev', label: 'Zonal Dev / 區塊開發', pattern: /區塊開發|Round\s*3\.[1-5]|R3\.[1-5]|區塊\s*3-[1-5]|3之[3-5]/i },
+  { key: 'entity:localization', label: 'Localization / 國產化', pattern: /國產化|鬆綁國產化|彈性國產化|localization|local\s+content/i },
+  { key: 'entity:towia', label: 'TOWIA / 離岸風電協會', pattern: /\bTOWIA\b|台灣離岸風電產業協會/i },
   { key: 'entity:moea_ea', label: 'MOEA & EA / 經濟部能源署', pattern: /經濟部|能源署|產發署|\bMOEA\b/i },
   { key: 'entity:motcmpb_fa', label: 'MOTCMPB & FA / 航港局·漁業署', pattern: /航港局|漁業署|礙航公告/i },
   { key: 'entity:moenv', label: 'MOENV EIA / 環境部環評', pattern: /環境部|環評/i },
   { key: 'entity:taipower', label: 'Taipower / 台電', pattern: /台電|\bTaipower\b/i },
   { key: 'entity:tsmc', label: 'TSMC / 台積電', pattern: /台積電|\bTSMC\b/i },
-  { key: 'entity:cppa', label: 'CPPA & T-REC / 購售電與憑證', pattern: /\bCPPA\b|\bPPA\b|購售電|綠電交易|企業購電|綠電轉供|\bT-REC\b|再生能源憑證|\bRE100\b/i },
-  { key: 'entity:floating', label: 'Floating Wind / 浮動式', pattern: /浮動式風|浮式風|floating\s+(?:offshore\s+)?wind/i },
-  { key: 'entity:ports', label: 'Ports / 港口基建', pattern: /台中港|台北港|興達港|高雄港|安平港|馬公港/i },
-  { key: 'entity:solar_pv', label: 'Solar PV / 太陽能光電', pattern: /太陽能|太陽光電|光電廠|光電案場|太陽光|メガソーラー|태양광|solar|photovoltaic/i },
-  { key: 'entity:nuclear', label: 'Nuclear / 核能', pattern: /核電|核能|原発|原子力|원전|nuclear\s+(?:power|plant|reactor|energy)/i },
+  { key: 'entity:tsee', label: 'TSEE / 台灣智慧電能', pattern: /台灣智慧電能|台智電|\bTSEE\b/i },
+  { key: 'entity:cppa', label: 'CPPA & T-REC / 購售電與憑證', pattern: /\bCPPA\b|\bPPA\b|購售電|綠電交易|企業購電|綠電轉供|小額綠電|\bT-REC\b|再生能源憑證|\bRE100\b|24\/7\s*CFE/i },
+  { key: 'entity:floating', label: 'Floating Wind / 浮動式', pattern: /浮動式風|浮式風|浮動式示範|浮式示範|\bFLOWRA\b|浮体式洋上風力技術研究組合|floating\s+(?:offshore\s+)?wind/i },
+  { key: 'entity:fisheries', label: 'Fisheries / 漁業補償·漁會', pattern: /漁業補償|共存共榮經費|漁業聯絡人|漁會|漁民|漁權|漁業署|拖網|fisheries|fishermen/i },
+  { key: 'entity:cable_security', label: 'Cable Resilience / 海纜安全·灰色地帶', pattern: /海纜安全|海纜斷裂|海纜保護|海底電纜遭?破壞|海底電纜斷裂|切斷海纜|埋設深度|走錨|權宜輪|灰色地帶|海巡署|subsea\s+cable\s+(?:sabotage|damage|cut|rupture|security|resilience)|gray[- ]zone/i },
+  { key: 'entity:curtailment', label: 'Curtailment / 棄風·限電', pattern: /棄風|限電|降載|降頻|電網壅塞|curtailment|grid\s+congestion/i },
+  { key: 'entity:ports', label: 'Ports / 港口基建', pattern: /台中港|臺中港|台北港|臺北港|興達港|高雄港|安平港|馬公港/i },
+  { key: 'entity:solar_pv', label: 'Solar PV / 太陽能光電', pattern: /太陽能|太陽光電|光電廠|光電案場|屋頂型光電|地面型光電|農電共生|水面型光電|一地兩用|鈣鈦礦|\bperovskite\b|雲豹能源|太陽光|メガソーラー|태양광|solar|photovoltaic/i },
+  { key: 'entity:nuclear', label: 'Nuclear / 核能', pattern: /核電|核能|核管法|延役條例|原発|原子力|원전|nuclear\s+(?:power|plant|reactor|energy)/i },
   { key: 'entity:hydro', label: 'Hydro / 水力', pattern: /水力|抽蓄|수력|양수|hydropower|hydroelectric/i },
   { key: 'entity:tepco', label: 'TEPCO / 東京電力', pattern: /\bTEPCO\b|東京電力|東電/i },
   { key: 'entity:renova', label: 'Renova / レノバ', pattern: /\bRenova\b|レノバ/i },
@@ -398,22 +493,25 @@ export const ENTITY_FEATURE_PATTERNS: {
   { key: 'entity:marubeni', label: 'Marubeni / 丸紅', pattern: /\bMarubeni\b|丸紅/i },
   { key: 'entity:sumitomo', label: 'Sumitomo / 住友商事', pattern: /\bSumitomo\b|住友商事/i },
   { key: 'entity:eneos', label: 'ENEOS', pattern: /\bENEOS\b/i },
-  { key: 'entity:meti', label: 'METI / 経産省', pattern: /\bMETI\b|経産省|経済産業省/i },
+  { key: 'entity:meti', label: 'METI / 経産省', pattern: /\bMETI\b|経産省|経済産業省|\bJOGMEC\b|\bNEDO\b/i },
   { key: 'entity:akita', label: 'Akita / 秋田', pattern: /\bAkita\b|\bNoshiro\b|\bYurihonjo\b|秋田|能代|由利本荘/i },
   { key: 'entity:choshi', label: 'Choshi / 銚子', pattern: /\bChoshi\b|銚子/i },
   { key: 'entity:ishikari', label: 'Ishikari / 石狩', pattern: /\bIshikari\b|石狩/i },
   { key: 'entity:goto', label: 'Goto / 五島', pattern: /\bGoto\b|五島/i },
+  { key: 'entity:hibikinada', label: 'Hibikinada / 響灘·北九州', pattern: /響灘|Hibikinada|北九州|Kitakyushu/i },
   { key: 'entity:kepco', label: 'KEPCO / 한전', pattern: /\bKEPCO\b|한전|한국전력/i },
   { key: 'entity:doosan', label: 'Doosan / 두산에너빌리티', pattern: /\bDoosan\b|두산에너빌리티/i },
   { key: 'entity:hanwha_ocean', label: 'Hanwha Ocean / 한화오션', pattern: /Hanwha\s+Ocean|한화오션/i },
-  { key: 'entity:sk_eco_eternix', label: 'SK / SK이터닉스·에코플랜트', pattern: /SK\s+ecoplant|SK\s+eternix|SK에코플랜트|SK이터닉스/i },
+  { key: 'entity:sk_eco_eternix', label: 'SK / SK오션·에코·이터닉스', pattern: /SK\s+ecoplant|SK\s+eternix|SK\s*Oceanplant|SK에코플랜트|SK이터닉스|SK오션플랜트/i },
+  { key: 'entity:ls_cable', label: 'LS Cable / LS전선·마린', pattern: /LS\s*Cable|LS전선|LS\s*Marine\s+Solution|LS마린솔루션/i },
   { key: 'entity:cs_wind', label: 'CS Wind / 씨에스윈드', pattern: /CS\s+Wind|씨에스윈드/i },
   { key: 'entity:seah_wind', label: 'SeAH Wind / 세아윈드', pattern: /SeAH\s+Wind|세아윈드/i },
   { key: 'entity:equinor', label: 'Equinor / 에퀴노르', pattern: /\bEquinor\b|에퀴노르/i },
-  { key: 'entity:motie', label: 'MOTIE / 산업부', pattern: /\bMOTIE\b|산업통상자원부|산업부/i },
+  { key: 'entity:motie', label: 'MOTIE & MCEE / 산업부·기후부', pattern: /\bMOTIE\b|\bMCEE\b|산업통상자원부|산업부|기후에너지환경부|해상풍력발전추진단/i },
   { key: 'entity:sinan', label: 'Sinan / 신안', pattern: /\bSinan\b|\bShinan\b|신안/i },
   { key: 'entity:anma', label: 'Anma / 안마', pattern: /\bAnma\b|안마/i },
   { key: 'entity:ulsan', label: 'Ulsan / 울산', pattern: /\bUlsan\b|울산|반딧불이|\bBandibuli\b|\bFirefly\b/i },
+  { key: 'entity:jeju_chuja', label: 'Jeju Chuja / 제주 추자', pattern: /추자|\bChuja\b|제주|\bJeju\b/i },
   { key: 'entity:siemens_gamesa', label: 'Siemens Gamesa', pattern: /Siemens\s+Gamesa/i },
   { key: 'entity:vestas', label: 'Vestas', pattern: /\bVestas\b/i },
   { key: 'entity:ge_vernova', label: 'GE Vernova', pattern: /GE\s+Vernova/i },
@@ -577,10 +675,10 @@ export const PRC_ONLY_TERMS =
   /海上風電|中廣核|三峽集團|國家電投|華能|大唐|華電|國家能源集團|龍源電力|明陽智能|金風科技|遠景能源|東方電氣|運達股份|上海電氣|十四五|十五五|深圳|廣東|江蘇|陽江|揭陽|海南|遼寧|廣西|寧波|鹽城|如東|珠海|汕頭|湛江|青島|大連|渤海|東海風電/i;
 
 export const TW_STRONG_ENTITIES =
-  /海龍|\bHai\s+Long\b|渢妙|\bFengmiao\b|海洋風電|\bFormosa\s*[1-4]\b|海能|允能|\bYunneng\b|彰芳|西島|大彰化|Greater\s+Changhua|Changhua\s+offshore|(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|\bZhong\s*Neng\b|台電二期|海盛|又德|北能|海鼎|能源署|產發署|經濟部|航港局|海保署|漁業署|環境部|標檢局|憑證中心|\bT-REC\b|台電|\bTaipower\b|區塊開發|Round\s*3\.[1-4]|R3\.[1-4]|區塊\s*3-[1-4]|國產化|躉購|融保|世紀鋼|世紀風電|世紀能源|Century\s+Wind|Century\s+Energy|台船|\bCSBC\b|森崴|\bShinfox\b|永冠|Yeong\s+Guan|東方風能|Dong\s+Fang|Orient\s+Wind\s+Power|Orient\s+Adventurer|嘉時航運|MP\s+Wind\s+Archer|上緯|\bSwancor\b|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|北陸能源|\bNorthland\b|哥本哈根基礎建設|萊茵再生能源|萊茵集團|台積電|\bTSMC\b|華城|亞力電機|大亞|華新|兆豐|中鋼|星能|歐商|歐洲商會|\bECCT\b|賴建信|\bPOXA\b|EnergyOMNI|綠電轉供|綠電交易|企業購電/i;
+  /海龍|\bHai\s+Long\b|渢妙|\bFengmiao(?:\s*[23])?\b|海洋風電|\bFormosa\s*[1-6]\b|海能|允能|\bYunneng\b|雲林離岸|雲林風場|\bYunlin\s+offshore\b|彰芳|西島|大彰化|Greater\s+Changhua|Changhua\s+offshore|(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|\bZhong\s*Neng\b|台電二期|海盛|又德|\bYoude\b|北能|海鼎|海峽風場|海峽離岸|海峽[一二12]號|\bHai\s*Xia\b|竹風風場|竹風離岸|竹風電力|\bChu[\s-]*Feng\b|玉山風場|玉山離岸|\bYushan\s+(?:offshore|wind)\b|大肚風場|大肚離岸|大肚一號|\bDadu\s+(?:offshore|wind|No\.?\s*1|1)\b|蔚藍海彰化|蔚藍海風電|蔚藍海風場|蔚藍海離岸|海廣|海碩|環洋|TOWIA|台灣離岸風電產業協會|台亞風能|\bTaiya\b|韋能|Vena\s+Energy|富崴能源|天豐新能源|達德能源|法電再生能源|EDF\s+Power\s+Solutions|台灣智慧電能|台智電|\bTSEE\b|道達爾|TotalEnergies|捷熱|科理歐|\bSRE\b|能源署|產發署|經濟部|航港局|海保署|漁業署|環境部|標檢局|憑證中心|\bT-REC\b|台電|\bTaipower\b|區塊開發|Round\s*3\.[1-5]|R3\.[1-5]|區塊\s*3-[1-5]|3之[3-5]|國產化|鬆綁國產化|彈性國產化|躉購|迴避成本|融保|國家融資保證(?:機制|中心)?|小額綠電|餘電收購|世紀鋼|世紀風電|世紀能源|Century\s+Wind|Century\s+Energy|台船|\bCSBC\b|森崴|\bShinfox\b|永冠|Yeong\s+Guan|東方風能|Dong\s+Fang|Orient\s+Wind\s+Power|Orient\s+Adventurer|嘉時航運|MP\s+Wind\s+Archer|上緯|\bSwancor\b|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|華新卡萊威|華新海纜|北陸能源|\bNorthland\b|哥本哈根基礎建設|萊茵再生能源|萊茵集團|台積電|\bTSMC\b|華城|亞力電機|大亞|華新|兆豐|中鋼|星能|雲豹能源|歐商|歐洲商會|\bECCT\b|賴建信|\bPOXA\b|EnergyOMNI|綠電轉供|綠電交易|企業購電/i;
 
 export const TW_PLACE_ENTITIES =
-  /台中港|台北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科/i;
+  /台中港|臺中港|台北港|臺北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科/i;
 
 export const TW_GEO = /台灣|臺灣|\bTaiwan\b|中華民國/i;
 
@@ -591,11 +689,55 @@ const TW_OFFICIAL_DEDICATED_PUBLISHER =
   /^(?:經濟部能源署|風力發電單一服務窗口|交通部航港局|T-REC 憑證中心|POXA Energy)$/i;
 
 export const FOREIGN_GEO =
-  /中國|大陸|廣東|江蘇|浙江|福建|山東|陽江|揭陽|深圳|海南|遼寧|廣西|香港|澳門|美國|紐澤西|川普|新英格蘭|麻州|紐約|英國|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|越南|菲律賓|澳洲|印度|紐西蘭|United\s+States|New\s+Jersey|New\s+England|Massachusetts|New\s+York|Trump|Britain|North\s+Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South\s+Korea|Australia|Philippines|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
+  /中國|大陸|廣東|江蘇|浙江|福建|山東|陽江|揭陽|深圳|海南|遼寧|廣西|香港|澳門|美國|紐澤西|川普|新英格蘭|麻州|紐約|英國|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|北韓|朝鮮|伊朗|俄羅斯|烏克蘭|以色列|越南|菲律賓|澳洲|印度|紐西蘭|United\s+States|New\s+Jersey|New\s+England|Massachusetts|New\s+York|Trump|Britain|North\s+Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South\s+Korea|North\s+Korea|Iran|Russia|Ukraine|Israel|Australia|Philippines|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
 
 export interface RegionalScoringOptions {
   strongGatePassed?: boolean;
+  energySystemMatched?: boolean;
   publisherRegion?: 'taiwan' | 'japan' | 'korea' | 'global' | 'mixed';
+}
+
+export function evaluateTaiwanEnergySystemGate(article: {
+  title: string;
+  source: string;
+  summary: string;
+}): boolean {
+  if (BLOCKED_PRC_SOURCES.test(article.source)) return false;
+  if (HK_OUTLET_SOURCES.test(article.source)) return false;
+
+  const coreTitle = stripSourceSuffix(article.title);
+  const escapedSource = article.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cleanSum = article.summary
+    .replace(new RegExp(escapedSource + '$'), '')
+    .trim();
+  const coreText = `${coreTitle} ${cleanSum}`;
+
+  if (
+    PRC_ONLY_TERMS.test(coreText) &&
+    !TW_GEO.test(coreText) &&
+    !TW_STRONG_ENTITIES.test(coreText) &&
+    !TAIWAN_ENERGY_SYSTEM_ENTITIES.test(coreText)
+  ) {
+    return false;
+  }
+
+  if (!TAIWAN_ENERGY_SYSTEM_KEYWORDS.test(coreText)) {
+    return false;
+  }
+
+  const hasTaiwanSignal =
+    TW_GEO.test(coreText) ||
+    TW_STRONG_ENTITIES.test(coreText) ||
+    TAIWAN_ENERGY_SYSTEM_ENTITIES.test(coreText);
+  if (!hasTaiwanSignal) {
+    return false;
+  }
+
+  if (FOREIGN_GEO.test(coreTitle) && !TW_GEO.test(coreTitle) && !TAIWAN_ENERGY_SYSTEM_ENTITIES.test(coreTitle)) {
+    return false;
+  }
+
+  return true;
 }
 
 export function scoreTaiwanRelevance(
@@ -615,11 +757,13 @@ export function scoreTaiwanRelevance(
     .trim();
   const coreText = `${coreTitle} ${cleanSum}`;
   const strongGatePassed = options.strongGatePassed ?? WIND_STRONG.test(coreText);
+  const energySystemMatched = options.energySystemMatched ?? false;
 
   if (
     PRC_ONLY_TERMS.test(coreText) &&
     !TW_GEO.test(coreText) &&
     !TW_STRONG_ENTITIES.test(coreText) &&
+    !(energySystemMatched && TAIWAN_ENERGY_SYSTEM_ENTITIES.test(coreText)) &&
     !(strongGatePassed && TW_PLACE_ENTITIES.test(coreText))
   ) {
     return -99;
@@ -632,6 +776,7 @@ export function scoreTaiwanRelevance(
 
   if (
     TW_STRONG_ENTITIES.test(coreText) ||
+    (energySystemMatched && TAIWAN_ENERGY_SYSTEM_ENTITIES.test(coreText)) ||
     (strongGatePassed && TW_PLACE_ENTITIES.test(coreText))
   ) {
     score += 3;
@@ -643,11 +788,18 @@ export function scoreTaiwanRelevance(
     ((options.publisherRegion === undefined || options.publisherRegion === 'mixed') &&
       TW_PUBLISHER.test(article.source.trim()));
   if (isTwPublisher) {
-    score += TW_OFFICIAL_DEDICATED_PUBLISHER.test(article.source.trim()) ? 2 : 1;
+    if (TW_OFFICIAL_DEDICATED_PUBLISHER.test(article.source.trim())) {
+      score += 2;
+    } else if ((strongGatePassed || energySystemMatched) && !FOREIGN_GEO.test(coreText)) {
+      score += 2;
+    } else {
+      score += 1;
+    }
   }
 
   const hasTwInTitle =
     TW_STRONG_ENTITIES.test(coreTitle) ||
+    (energySystemMatched && TAIWAN_ENERGY_SYSTEM_ENTITIES.test(coreTitle)) ||
     (strongGatePassed && TW_PLACE_ENTITIES.test(coreTitle)) ||
     TW_GEO.test(coreTitle);
   if (FOREIGN_GEO.test(coreTitle) && !hasTwInTitle) {
@@ -658,13 +810,13 @@ export function scoreTaiwanRelevance(
 }
 
 export const JP_STRONG_ENTITIES =
-  /経産省|経済産業省|再エネ海域利用法|促進区域|有望区域|東京電力|東電|関西電力|東北電力|九州電力|電源開発|\bTEPCO\b|\bJERA\b|レノバ|\bRenova\b|三菱商事|丸紅|住友商事|\bENEOS\b|グリーンパワーインベストメント|\bMETI\b|\bJ-POWER\b|\bJWPA\b|日本風力発電協会/i;
+  /経産省|経済産業省|再エネ海域利用法|促進区域|有望区域|\bFLOWRA\b|浮体式洋上風力技術研究組合|セントラル方式|GI基金|グリーンイノベーション基金|\bJOGMEC\b|\bNEDO\b|排他的経済水域|東京電力|東電|関西電力|東北電力|九州電力|電源開発|\bTEPCO\b|\bJERA\b|レノバ|\bRenova\b|三菱商事|丸紅|住友商事|\bENEOS\b|グリーンパワーインベストメント|商船三井|日本郵船|五洋建設|Penta-Ocean|清水建設|\bMETI\b|\bJ-POWER\b|\bJWPA\b|日本風力発電協会/i;
 
 export const JP_PLACE_ENTITIES =
-  /秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|男鹿|潟上|八峰|江島|西海|檜山|松前|遊佐|いすみ|\bAkita\b|\bNoshiro\b|\bYurihonjo\b|\bChoshi\b|\bIshikari\b|\bGoto\b|\bMurakami\b|\bTainai\b|\bSaikai\b|\bOga\b|\bHappo\b/i;
+  /秋田沖|能代|由利本荘|銚子|石狩|五島|村上|胎内|男鹿|潟上|八峰|江島|西海|檜山|松前|遊佐|いすみ|響灘|北九州|\bAkita\b|\bNoshiro\b|\bYurihonjo\b|\bChoshi\b|\bIshikari\b|\bGoto\b|\bMurakami\b|\bTainai\b|\bSaikai\b|\bOga\b|\bHappo\b|Hibikinada|Kitakyushu/i;
 
 export const JP_GEO =
-  /日本|秋田|北海道|長崎|千葉|新潟|青森|山形|福岡|佐賀|茨城|東京|\bJapan\b|\bJapanese\b/i;
+  /日本|秋田|北海道|長崎|千葉|新潟|青森|山形|福岡|佐賀|茨城|東京|北九州|\bJapan\b|\bJapanese\b/i;
 
 export const JP_PUBLISHER =
   /^(?:日本経済新聞|日経|日経電子版|日経xTECH|日経クロステック|日刊工業新聞|Newswitch|ニュースイッチ|NHK|NHK News|NHK NEWS WEB|朝日新聞|朝日新聞デジタル|読売新聞|毎日新聞|産経新聞|産経|時事通信|共同通信|電気新聞|環境ビジネス|環境ビジネスオンライン|Smart Japan|スマートジャパン|SOLAR JOURNAL|MONOist|The Japan Times|Japan Times|Kyodo|Kyodo News|Renewable Energy Institute|JWPA|日本風力発電協会|Yahoo!ニュース|秋田朝日放送|エネルギーフォーラム)$/i;
@@ -734,10 +886,10 @@ export function scoreJapanRelevance(
 }
 
 export const KR_STRONG_ENTITIES =
-  /반딧불이|귀신고래|해울이|두산에너빌리티|한전|한국전력|한화오션|SK에코플랜트|SK이터닉스|씨에스윈드|세아윈드|에퀴노르|산업통상자원부|산업부|해상풍력\s*특별법|\bBandibuli\b|\bFirefly\b|\bHaewuli\b|\bKEPCO\b|\bDoosan\b|Hanwha\s+Ocean|CS\s+Wind|SeAH\s+Wind|\bMOTIE\b|Korea\s+Wind/i;
+  /반딧불이|귀신고래|해울이|전남해상풍력|Jeonnam\s+Offshore\s+Wind|낙월|\bNakwol\b|해송|\bHaesong\b|두산에너빌리티|한전|한국전력|한화오션|SK에코플랜트|SK이터닉스|SK오션플랜트|SK\s*Oceanplant|GS엔텍|GS\s*Entec|LS전선|LS\s*Cable|LS마린솔루션|LS\s*Marine\s+Solution|씨에스윈드|세아윈드|에퀴노르|오스테드|코리오|토탈에너지스|베나에너지|산업통상자원부|산업부|기후에너지환경부|\bMCEE\b|해상풍력\s*특별법|해상풍력발전추진단|공공주도|집적화단지|계획입지|\bBandibuli\b|\bFirefly\b|\bHaewuli\b|\bKEPCO\b|\bDoosan\b|Hanwha\s+Ocean|CS\s+Wind|SeAH\s+Wind|\bMOTIE\b|Korea\s+Wind/i;
 
 export const KR_PLACE_ENTITIES =
-  /신안|안마|울산|전남|태안|보령|영광|완도|여수|군산|인천|고창|부안|\bSinan\b|\bShinan\b|\bAnma\b|\bJeonnam\b|\bUlsan\b|\bBoryeong\b|\bHaeundae\b/i;
+  /신안|안마|울산|전남|태안|보령|영광|완도|여수|군산|인천|고창|부안|추자|제주|\bSinan\b|\bShinan\b|\bAnma\b|\bJeonnam\b|\bUlsan\b|\bBoryeong\b|\bHaeundae\b|\bChuja\b|\bJeju\b/i;
 
 export const KR_GEO =
   /한국|대한민국|국내|\bKorea\b|South\s+Korea|\bKorean\b/i;

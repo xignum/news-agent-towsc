@@ -3,16 +3,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cron from 'node-cron';
 import Parser from 'rss-parser';
-import type { FeedCategory } from './src/types.ts';
+import type { ArticleScope, FeedCategory } from './src/types.ts';
 import {
   DEDICATED_WIND_FEED_URL,
   FOURTEEN_DAYS_MS,
   JUNK_TITLES,
-  NON_WIND_ENERGY_KEYWORDS,
   cleanSource,
   cleanSummary,
   classifyArticleTopics,
   detectLanguage,
+  determineArticleScope,
+  evaluateTaiwanEnergySystemGate,
   evaluateWindGate,
   extractArticleFeatures,
   extractCoreHeadline,
@@ -115,7 +116,7 @@ export const GLOBAL_FEEDS = [
   googleNewsRss('("offshore wind" OR "floating wind") when:7d', 'en'),
   googleNewsRss('"offshore wind" Europe', 'en-GB'),
   googleNewsRss(
-    '("offshore wind" OR "floating wind") (auction OR tender OR CfD OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d',
+    '("offshore wind" OR "floating wind") (auction OR tender OR CfD OR AR7 OR AR8 OR "Clean Industry Bonus" OR BOEM OR "Crown Estate" OR lease OR permitting) when:7d',
     'en'
   ),
   googleNewsRss(
@@ -193,15 +194,15 @@ export const TAIWAN_FEEDS = [
     'zh-TW'
   ),
   googleNewsRss(
-    '(區塊開發 OR 風電國產化 OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署 OR 環境部環評) (離岸風電 OR 風力發電 OR 綠電) when:7d',
+    '(區塊開發 OR 3-3 OR 風電國產化 OR TOWIA OR 能源署 OR 經濟部 OR 產發署 OR 航港局 OR 海保署 OR 漁業署 OR 環境部環評) (離岸風電 OR 風力發電 OR 綠電) when:7d',
     'zh-TW'
   ),
   googleNewsRss(
-    '(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 綠電轉供 OR 再生能源憑證 OR T-REC OR RE100 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電 OR 綠電) when:7d',
+    '(綠電交易 OR 企業購電 OR CPPA OR 購售電 OR 綠電轉供 OR 台智電 OR 小額綠電 OR 再生能源憑證 OR T-REC OR RE100 OR 聯貸 OR 融保 OR 台積電) (離岸風電 OR 風場 OR 風電 OR 綠電) when:7d',
     'zh-TW'
   ),
   googleNewsRss(
-    '(沃旭 OR 風睿 OR 海龍 OR 渢妙 OR 允能 OR 中能 OR 海盛 OR 又德 OR 海鼎 OR 北陸能源 OR 哥本哈根基礎建設 OR 萊茵 OR 法電 OR 道達爾 OR 科理歐 OR 捷熱 OR CIP) (風電 OR 風場 OR 離岸) when:7d',
+    '(沃旭 OR 風睿 OR 海龍 OR 渢妙 OR 允能 OR 中能 OR 海盛 OR 又德 OR 海鼎 OR 海廣 OR 海碩 OR 環洋 OR 台亞 OR 韋能 OR 富崴 OR 北陸能源 OR 哥本哈根基礎建設 OR 萊茵 OR 法電 OR 道達爾 OR 科理歐 OR 捷熱 OR CIP) (風電 OR 風場 OR 離岸) when:7d',
     'zh-TW'
   ),
   googleNewsRss(
@@ -252,7 +253,7 @@ export const JAPAN_FEEDS = [
   ),
   googleNewsRss('洋上風力', 'ja'),
   googleNewsRss(
-    '(洋上風力 OR 浮体式洋上風力) (経産省 OR 公募 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d',
+    '(洋上風力 OR 浮体式洋上風力 OR FLOWRA) (経産省 OR 公募 OR セントラル方式 OR 秋田 OR 長崎 OR 北海道 OR 千葉 OR 新潟 OR 青森 OR 北九州 OR JERA OR 東京電力 OR 三菱商事 OR 丸紅 OR 住友商事 OR レノバ OR ENEOS) when:7d',
     'ja'
   ),
   googleNewsRss(
@@ -293,7 +294,7 @@ export const KOREA_FEEDS = [
   ),
   googleNewsRss('해상풍력 when:7d', 'ko'),
   googleNewsRss(
-    '(해상풍력 OR 부유식) (신안 OR 안마 OR 울산 OR 전남 OR 태안 OR 보령 OR 영광 OR 한전 OR 두산에너빌리티 OR 한화오션 OR SK에코플랜트 OR SK이터닉스 OR 씨에스윈드 OR 산업부 OR 입찰) when:7d',
+    '(해상풍력 OR 부유식) (신안 OR 안마 OR 울산 OR 전남 OR 태안 OR 보령 OR 영광 OR 추자 OR 제주 OR 낙월 OR 한전 OR 두산에너빌리티 OR 한화오션 OR SK에코플랜트 OR SK이터닉스 OR SK오션플랜트 OR LS마린솔루션 OR 씨에스윈드 OR 산업부 OR 기후에너지환경부 OR 입찰) when:7d',
     'ko'
   ),
   googleNewsRss(
@@ -635,11 +636,15 @@ export async function generateDailyDigest(dateStr?: string): Promise<void> {
     global: searchArticlesInDb({ region: 'global', days: 2, limit: 15 }),
   };
 
+  const windCount = recentArticles.filter((a) => a.scope === 'offshore_wind').length;
+  const energySystemCount = recentArticles.filter((a) => a.scope === 'energy_system').length;
+  const otherRenewableCount = recentArticles.filter((a) => a.scope === 'other_renewable').length;
+
   const lines: string[] = [
     `# Offshore Wind Intelligence Digest — ${targetDate}`,
     ``,
     `Generated: ${new Date().toISOString()}`,
-    `Active Stories (48h): ${recentArticles.length} articles across ${topClusters.length} clusters`,
+    `Active Stories (48h): ${recentArticles.length} articles across ${topClusters.length} clusters (Offshore Wind: ${windCount} · TW Energy System: ${energySystemCount} · Other Renewable: ${otherRenewableCount})`,
     ``,
     `## Top Multi-Source Story Clusters`,
   ];
@@ -664,7 +669,7 @@ export async function generateDailyDigest(dateStr?: string): Promise<void> {
       const label = art.titleEn && art.language !== 'en' ? `${art.titleEn} (${art.title})` : art.title;
       const entTag = art.entities?.project || art.entities?.developer || '';
       lines.push(
-        `- **${label}** — *${art.source}* (${art.topics.join(', ')}${entTag ? ` · ${entTag}` : ''}) — ${art.canonicalUrl}`
+        `- **${label}** — *${art.source}* [${art.scope}] (${art.topics.join(', ')}${entTag ? ` · ${entTag}` : ''}) — ${art.canonicalUrl}`
       );
     }
   };
@@ -680,12 +685,17 @@ export async function generateDailyDigest(dateStr?: string): Promise<void> {
     generatedAt: new Date().toISOString(),
     articleCount: recentArticles.length,
     clusterCount: topClusters.length,
+    scopeBreakdown: {
+      offshore_wind: windCount,
+      energy_system: energySystemCount,
+      other_renewable: otherRenewableCount,
+    },
     topClusters: topClusters.slice(0, 15),
     regions: {
-      taiwan: byRegion.taiwan.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, topics: a.topics, entities: a.entities })),
-      japan: byRegion.japan.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, topics: a.topics, entities: a.entities })),
-      korea: byRegion.korea.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, topics: a.topics, entities: a.entities })),
-      global: byRegion.global.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, topics: a.topics, entities: a.entities })),
+      taiwan: byRegion.taiwan.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
+      japan: byRegion.japan.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
+      korea: byRegion.korea.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
+      global: byRegion.global.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
     },
   };
 
@@ -770,6 +780,7 @@ export async function runIngestionCycle(options: {
       feedUrl: string;
       feedTitle: string;
       rawItem: any;
+      rawCategories: string[];
       title: string;
       source: string;
       summary: string;
@@ -778,7 +789,6 @@ export async function runIngestionCycle(options: {
       pubMs: number;
       pubDateIsFallback: boolean;
       language: 'en' | 'zh' | 'ja' | 'ko';
-      topics: ReturnType<typeof classifyArticleTopics>;
       isDedicatedWindFeed: boolean;
     }
 
@@ -820,12 +830,12 @@ export async function runIngestionCycle(options: {
         }
 
         const language = detectLanguage(fullTextCheck);
-        const topics = classifyArticleTopics(title, summary, rawCategories);
 
         candidates.push({
           feedUrl: feed.feedUrl,
           feedTitle: feed.title,
           rawItem: item,
+          rawCategories,
           title,
           source,
           summary,
@@ -834,35 +844,45 @@ export async function runIngestionCycle(options: {
           pubMs,
           pubDateIsFallback,
           language,
-          topics,
           isDedicatedWindFeed,
         });
       }
     }
 
-    // Determine regional membership before expensive resolution/upsert
-    const filteredCandidates: (RawCandidate & { regions: FeedCategory[] })[] = [];
+    // Determine regional membership and scope before expensive resolution/upsert
+    const filteredCandidates: (RawCandidate & {
+      regions: FeedCategory[];
+      scope: ArticleScope;
+      topics: ReturnType<typeof classifyArticleTopics>;
+    })[] = [];
     for (const c of candidates) {
       const fullText = `${c.title} ${c.summary}`;
       const gate = evaluateWindGate(fullText);
       const strongGatePassed = c.isDedicatedWindFeed || gate.strongMatch;
       const hasWindGate = gate.passed;
-      const hasNonWind = NON_WIND_ENERGY_KEYWORDS.test(fullText);
+      const twEnergySystemGate =
+        TAIWAN_FEED_SET.has(c.feedUrl) && !c.isDedicatedWindFeed && !hasWindGate
+          ? evaluateTaiwanEnergySystemGate(c)
+          : false;
       const feedMeta = getFeedDefinition(c.feedUrl);
       const pubRegion = feedMeta?.publisherRegion ?? 'mixed';
       const regions: FeedCategory[] = [];
 
       if (TAIWAN_FEED_SET.has(c.feedUrl)) {
         if (
-          (c.isDedicatedWindFeed || hasWindGate || hasNonWind) &&
-          scoreTaiwanRelevance(c, { strongGatePassed, publisherRegion: pubRegion }) >= 2
+          (c.isDedicatedWindFeed || hasWindGate || twEnergySystemGate) &&
+          scoreTaiwanRelevance(c, {
+            strongGatePassed,
+            energySystemMatched: twEnergySystemGate,
+            publisherRegion: pubRegion,
+          }) >= 2
         ) {
           regions.push('taiwan');
         }
       }
       if (JAPAN_FEED_SET.has(c.feedUrl)) {
         if (
-          (c.isDedicatedWindFeed || hasWindGate || hasNonWind) &&
+          (c.isDedicatedWindFeed || hasWindGate) &&
           scoreJapanRelevance(c, { strongGatePassed, publisherRegion: pubRegion }) >= 2
         ) {
           regions.push('japan');
@@ -870,7 +890,7 @@ export async function runIngestionCycle(options: {
       }
       if (KOREA_FEED_SET.has(c.feedUrl)) {
         if (
-          (c.isDedicatedWindFeed || hasWindGate || hasNonWind) &&
+          (c.isDedicatedWindFeed || hasWindGate) &&
           scoreKoreaRelevance(c, { strongGatePassed, publisherRegion: pubRegion }) >= 2
         ) {
           regions.push('korea');
@@ -889,7 +909,11 @@ export async function runIngestionCycle(options: {
 
       if (regions.length === 0) continue;
       regions.push('all');
-      filteredCandidates.push({ ...c, regions });
+
+      const scope = determineArticleScope(fullText, c.isDedicatedWindFeed, hasWindGate);
+      const topics = classifyArticleTopics(c.title, c.summary, c.rawCategories, { scope });
+
+      filteredCandidates.push({ ...c, regions, scope, topics });
     }
 
     // Resolve Google News redirect URLs (cache hits are instant; cap fresh network resolutions per run for fast startup)
@@ -924,6 +948,9 @@ export async function runIngestionCycle(options: {
         const existing = dedupMap.get(id);
         if (existing) {
           existing.regions = Array.from(new Set([...existing.regions, ...c.regions]));
+          if (c.scope === 'offshore_wind') {
+            existing.scope = 'offshore_wind';
+          }
           existing.topics = Array.from(new Set([...existing.topics, ...c.topics])).slice(0, 3);
         } else {
           dedupMap.set(id, {
@@ -938,6 +965,7 @@ export async function runIngestionCycle(options: {
             pubDateIsFallback: c.pubDateIsFallback,
             fetchedAt,
             language: c.language,
+            scope: c.scope,
             topics: c.topics,
             features,
             sourcePriority,
