@@ -47,14 +47,22 @@ const TOPIC_BADGE_STYLES: Record<TopicTag, string> = {
     'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/80 dark:hover:bg-sky-900/60',
   'Project Risk & Exits':
     'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/80 dark:hover:bg-orange-900/60',
+  'Safety & Incidents':
+    'bg-red-50 text-red-700 border-red-200 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800/80 dark:hover:bg-red-900/60',
+  'Security, Legal & Trade':
+    'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200 hover:bg-fuchsia-100 dark:bg-fuchsia-950/60 dark:text-fuchsia-300 dark:border-fuchsia-800/80 dark:hover:bg-fuchsia-900/60',
   'Government & Policy':
     'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80 dark:hover:bg-rose-900/60',
   'Tenders & Permitting':
     'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/80 dark:hover:bg-indigo-900/60',
   'Supply Chain & Contracts':
     'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/80 dark:hover:bg-teal-900/60',
+  'Decommissioning & Circularity':
+    'bg-lime-50 text-lime-800 border-lime-200 hover:bg-lime-100 dark:bg-lime-950/60 dark:text-lime-300 dark:border-lime-800/80 dark:hover:bg-lime-900/60',
   'Vessel & Maritime':
     'bg-cyan-50 text-cyan-800 border-cyan-200 hover:bg-cyan-100 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/80 dark:hover:bg-cyan-900/60',
+  'Environment & Ecology':
+    'bg-green-50 text-green-800 border-green-200 hover:bg-green-100 dark:bg-green-950/60 dark:text-green-300 dark:border-green-800/80 dark:hover:bg-green-900/60',
   'Finance & CPPA':
     'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80 dark:hover:bg-emerald-900/60',
   'Floating Wind':
@@ -70,10 +78,14 @@ const TOPIC_BADGE_STYLES: Record<TopicTag, string> = {
 const TOPIC_ACTIVE_STYLES: Record<TopicTag, string> = {
   'Wind Farm Update': 'bg-sky-600 text-white border-sky-600',
   'Project Risk & Exits': 'bg-orange-600 text-white border-orange-600',
+  'Safety & Incidents': 'bg-red-600 text-white border-red-600',
+  'Security, Legal & Trade': 'bg-fuchsia-700 text-white border-fuchsia-700',
   'Government & Policy': 'bg-rose-600 text-white border-rose-600',
   'Tenders & Permitting': 'bg-indigo-600 text-white border-indigo-600',
   'Supply Chain & Contracts': 'bg-teal-600 text-white border-teal-600',
+  'Decommissioning & Circularity': 'bg-lime-700 text-white border-lime-700',
   'Vessel & Maritime': 'bg-cyan-600 text-white border-cyan-600',
+  'Environment & Ecology': 'bg-green-700 text-white border-green-700',
   'Finance & CPPA': 'bg-emerald-600 text-white border-emerald-600',
   'Floating Wind': 'bg-violet-600 text-white border-violet-600',
   'Grid & Storage': 'bg-slate-700 text-white border-slate-700',
@@ -185,17 +197,20 @@ export default function ArticleList({
     }
   }, [articles]);
 
-  const twEnergyContextCount = useMemo(() => {
-    if (category !== 'taiwan') return 0;
+  const supportsEnergyContext =
+    category === 'taiwan' || category === 'japan' || category === 'korea' || category === 'apac';
+
+  const energyContextCount = useMemo(() => {
+    if (!supportsEnergyContext) return 0;
     return articles.filter(
       (a) => a.scope === 'energy_system' || a.scope === 'other_renewable'
     ).length;
-  }, [articles, category]);
+  }, [articles, supportsEnergyContext]);
 
   const scopeFilteredArticles = useMemo(() => {
     return articles.filter((a) => {
       const effectiveScope = a.scope ?? 'offshore_wind';
-      if (category !== 'taiwan') {
+      if (!supportsEnergyContext) {
         return effectiveScope === 'offshore_wind';
       }
       if (!includeTwEnergyContext) {
@@ -203,7 +218,7 @@ export default function ArticleList({
       }
       return true;
     });
-  }, [articles, category, includeTwEnergyContext]);
+  }, [articles, supportsEnergyContext, includeTwEnergyContext]);
 
   // Reset topic and language filters if selected value no longer has items after category/scope switch
   useEffect(() => {
@@ -760,8 +775,8 @@ export default function ArticleList({
               )}
             </div>
 
-            {/* Taiwan-only energy_system lane toggle */}
-            {category === 'taiwan' && (
+            {/* Taiwan & Other APAC energy_system lane toggle */}
+            {supportsEnergyContext && (
               <div className="flex items-center gap-1.5">
                 <span className="text-gray-500 dark:text-gray-400 font-medium">Scope:</span>
                 <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
@@ -785,7 +800,7 @@ export default function ArticleList({
                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                     }`}
                   >
-                    + Energy Context{twEnergyContextCount > 0 ? ` (${twEnergyContextCount})` : ''}
+                    + Energy Context{energyContextCount > 0 ? ` (${energyContextCount})` : ''}
                   </button>
                 </div>
               </div>
@@ -1095,6 +1110,11 @@ export default function ArticleList({
 
               <div className="text-sm text-gray-500 dark:text-gray-400 mb-2 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-medium text-gray-700 dark:text-gray-200">{article.source}</span>
+                {/^(?:LinkedIn|Facebook)$/i.test(article.source.trim()) && (
+                  <span className="rounded bg-sky-50 dark:bg-sky-950/60 px-1.5 py-0.2 text-[11px] font-medium text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
+                    Social
+                  </span>
+                )}
                 {langBadgeLabel && (
                   <span className="rounded bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.2 text-[11px] font-medium text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
                     {langBadgeLabel}
@@ -1102,7 +1122,17 @@ export default function ArticleList({
                 )}
                 {(article.scope === 'energy_system' || article.scope === 'other_renewable') && (
                   <span className="rounded bg-purple-50 dark:bg-purple-950/60 px-1.5 py-0.2 text-[11px] font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/70">
-                    {article.scope === 'energy_system' ? 'TW Energy Context' : 'Other Renewable'}
+                    {article.scope === 'energy_system'
+                      ? category === 'apac'
+                        ? 'APAC Energy Context'
+                        : category === 'japan'
+                          ? 'JP Energy Context'
+                          : category === 'korea'
+                            ? 'KR Energy Context'
+                            : category === 'taiwan'
+                              ? 'TW Energy Context'
+                              : 'Energy Context'
+                      : 'Other Renewable'}
                   </span>
                 )}
                 {article.pubDate && (

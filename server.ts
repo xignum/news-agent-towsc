@@ -8,13 +8,16 @@ import type { ArticleScope, FeedCategory } from './src/types.ts';
 import { buildMasterSourcesCatalog } from './serverSources.ts';
 import {
   ALL_FEEDS,
+  APAC_FEEDS,
   GLOBAL_FEEDS,
   JAPAN_FEEDS,
   KOREA_FEEDS,
   TAIWAN_FEEDS,
   generateDailyDigest,
+  getEffectiveAllFeeds,
   getHealthSnapshot,
   googleNewsRss,
+  parseCustomSocialFeeds,
   runIngestionCycle,
   startIngestScheduler,
 } from './hubIngest.ts';
@@ -39,7 +42,7 @@ import {
 } from './hubSecurity.ts';
 import { createHubMcpServer } from './hubMcp.ts';
 
-export { GLOBAL_FEEDS, TAIWAN_FEEDS, JAPAN_FEEDS, KOREA_FEEDS, ALL_FEEDS };
+export { GLOBAL_FEEDS, TAIWAN_FEEDS, JAPAN_FEEDS, KOREA_FEEDS, APAC_FEEDS, ALL_FEEDS };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,18 +81,36 @@ function resolveCategoryConfig(rawCategory: string | undefined): {
   if (rawCategory === 'korea') {
     return { category: 'korea', categoryName: 'Korea Offshore Wind', feedUrls: KOREA_FEEDS };
   }
+  if (rawCategory === 'apac') {
+    return { category: 'apac', categoryName: 'Other APAC Offshore Wind', feedUrls: APAC_FEEDS };
+  }
   if (rawCategory === 'global') {
     return { category: 'global', categoryName: 'Global Offshore Wind News', feedUrls: GLOBAL_FEEDS };
   }
   if (rawCategory === 'all') {
-    return { category: 'all', categoryName: 'All Offshore Wind Digest', feedUrls: ALL_FEEDS };
+    return { category: 'all', categoryName: 'All Offshore Wind Digest', feedUrls: getEffectiveAllFeeds() };
   }
   return { category: 'taiwan', categoryName: 'Taiwan Offshore Wind', feedUrls: TAIWAN_FEEDS };
 }
 
 // 1. Source Catalog Route
 app.get('/api/sources', (_req, res) => {
-  const sources = buildMasterSourcesCatalog(googleNewsRss);
+  const customSocialRows = parseCustomSocialFeeds().map((url) => {
+    let host = 'Social RSS Bridge';
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      // ignore
+    }
+    return {
+      category: 'Social Media - Custom RSS Bridge',
+      website: `Custom Social Feed (${host})`,
+      links: url,
+      description: 'User-configured LinkedIn/Facebook RSS or Atom bridge via CUSTOM_SOCIAL_FEEDS.',
+      kind: 'feed' as const,
+    };
+  });
+  const sources = [...buildMasterSourcesCatalog(googleNewsRss), ...customSocialRows];
   const totalFeeds = sources.filter((s) => s.kind === 'feed').length;
   const totalPortals = sources.filter((s) => s.kind === 'indexed_portal').length;
   res.json({
@@ -111,7 +132,7 @@ app.get('/api/articles', async (req, res) => {
 
     if (forceRefresh || (articles.length === 0 && getStoredArticleCount() === 0)) {
       await runIngestionCycle({
-        feedSubset: forceRefresh ? feedUrls : ALL_FEEDS,
+        feedSubset: forceRefresh ? feedUrls : getEffectiveAllFeeds(),
         days: 14,
         awaitEnrichment: false,
       });

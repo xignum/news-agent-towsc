@@ -1,10 +1,14 @@
 export type TopicTag =
   | 'Wind Farm Update'
   | 'Project Risk & Exits'
+  | 'Safety & Incidents'
+  | 'Security, Legal & Trade'
   | 'Government & Policy'
   | 'Tenders & Permitting'
   | 'Supply Chain & Contracts'
+  | 'Decommissioning & Circularity'
   | 'Vessel & Maritime'
+  | 'Environment & Ecology'
   | 'Finance & CPPA'
   | 'Floating Wind'
   | 'Grid & Storage'
@@ -14,10 +18,14 @@ export type TopicTag =
 export const TOPIC_TAGS: TopicTag[] = [
   'Wind Farm Update',
   'Project Risk & Exits',
+  'Safety & Incidents',
+  'Security, Legal & Trade',
   'Government & Policy',
   'Tenders & Permitting',
   'Supply Chain & Contracts',
+  'Decommissioning & Circularity',
   'Vessel & Maritime',
+  'Environment & Ecology',
   'Finance & CPPA',
   'Floating Wind',
   'Grid & Storage',
@@ -39,9 +47,12 @@ export const EVENT_TYPES = [
   'delay',
   'financing',
   'divestment',
+  'corporate_ma',
   'commissioning',
+  'decommissioning',
   'incident',
   'security_incident',
+  'legal_dispute',
   'fisheries_dispute',
   'outage',
   'policy_ruling',
@@ -103,7 +114,7 @@ export interface Article {
   relatedSources?: RelatedSource[];
 }
 
-export type FeedCategory = 'taiwan' | 'japan' | 'korea' | 'global' | 'all';
+export type FeedCategory = 'taiwan' | 'japan' | 'korea' | 'apac' | 'global' | 'all';
 
 export type FeedSortMode = 'top' | 'latest' | 'older';
 

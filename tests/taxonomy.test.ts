@@ -8,11 +8,16 @@ import {
   classifyArticleTopics,
   cleanSource,
   determineArticleScope,
+  evaluateApacEnergySystemGate,
+  evaluateJapanEnergySystemGate,
+  evaluateKoreaEnergySystemGate,
   evaluateTaiwanEnergySystemGate,
   evaluateWindGate,
   extractArticleFeatures,
   isOnshoreOnlyArticle,
   normalizeFeedSourceName,
+  normalizeSocialPostTitleAndSummary,
+  scoreApacRelevance,
   scoreJapanRelevance,
   scoreKoreaRelevance,
   scoreTaiwanRelevance,
@@ -25,6 +30,8 @@ import {
   upsertIngestedArticles,
 } from '../hubDb.ts';
 import { buildHeuristicEntities } from '../hubEnrich.ts';
+import { ALL_FEEDS, googleNewsRss } from '../hubIngest.ts';
+import { buildMasterSourcesCatalog } from '../serverSources.ts';
 
 test('unbounded English substring and homonym false positives are rejected at wind gate', () => {
   const falsePositives = [
@@ -238,8 +245,16 @@ test('Taiwan energy_system lane admits nuclear/tariff/AI-power stories while kee
   );
   assert.equal(determineArticleScope(twSolar, false, false), 'other_renewable');
 
-  // Japan/Korea pure nuclear or solar stories fail evaluateWindGate (no Non-Wind admission on JP/KR)
+  // Japan/Korea pure Czech nuclear export or un-localized solar fails wind & JP/KR energy-system gates
   assert.equal(evaluateWindGate('체코 원전 시공 공백 최소화 총력…한수원 신규 시공사 선정').passed, false);
+  assert.equal(
+    evaluateKoreaEnergySystemGate({
+      title: '체코 원전 시공 공백 최소화 총력…한수원 신규 시공사 선정',
+      source: '전기신문',
+      summary: '원전 수출 확대.',
+    }),
+    false
+  );
   assert.equal(evaluateWindGate('関西大学でペロブスカイト太陽電池を実証導入').passed, false);
   assert.ok(scoreKoreaRelevance({ title: '신안 해상풍력 3단계 단지 착공', source: '전기신문', summary: '' }) >= 2);
   assert.ok(scoreJapanRelevance({ title: '秋田沖洋上風力の運転開始', source: 'Smart Japan', summary: '' }) >= 2);
@@ -392,6 +407,64 @@ test('SQLite backfillStoredArticles upgrades legacy Non-Wind/event_type rows, re
       feedUrl: 'https://www.electimes.com/rss/allArticle.xml',
       rawPayload: {},
     },
+    {
+      id: 'art_legacy_jp_energy',
+      canonicalUrl: 'https://example.com/jp-gx-ets',
+      originalUrl: 'https://example.com/jp-gx-ets',
+      title: '経産省、GX-ETS排出量取引と系統増強の次期計画を発表',
+      source: 'Smart Japan',
+      summary: 'OCCTOの連系線整備を推進。',
+      pubDate: new Date(now).toUTCString(),
+      pubMs: now,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'ja',
+      scope: 'offshore_wind',
+      topics: ['Government & Policy'],
+      features: [],
+      sourcePriority: 3,
+      regions: ['japan', 'all'],
+      feedUrl: 'https://rss.itmedia.co.jp/rss/2.0/smartjapan.xml',
+      rawPayload: {},
+    },
+    {
+      id: 'art_legacy_kr_energy',
+      canonicalUrl: 'https://example.com/kr-chps',
+      originalUrl: 'https://example.com/kr-chps',
+      title: '기후에너지환경부, K-ETS 배출권거래제 및 CHPS 청정수소 입찰 공고',
+      source: '전기신문',
+      summary: 'KPX 전력시장 계통연계 확대.',
+      pubDate: new Date(now).toUTCString(),
+      pubMs: now,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'ko',
+      scope: 'offshore_wind',
+      topics: ['Government & Policy'],
+      features: [],
+      sourcePriority: 3,
+      regions: ['korea', 'all'],
+      feedUrl: 'https://www.electimes.com/rss/allArticle.xml',
+      rawPayload: {},
+    },
+    {
+      id: 'art_legacy_social_fb',
+      canonicalUrl: 'https://www.facebook.com/hailong/posts/123456',
+      originalUrl: 'https://www.facebook.com/hailong/posts/123456',
+      title:
+        '🎉【海龍離岸風場重要里程碑】今日我們正式完成首座水下基礎與風機安裝作業，感謝所有海事工程團隊與本土供應鏈夥伴的努力！更多現場照片請見下方連結。 #離岸風電 #海龍風場 - Facebook',
+      source: 'Facebook',
+      summary: 'No summary available.',
+      pubDate: new Date(now).toUTCString(),
+      pubMs: now,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'zh',
+      scope: 'offshore_wind',
+      topics: ['Wind Farm Update'],
+      features: [],
+      sourcePriority: 2,
+      regions: ['taiwan', 'all'],
+      feedUrl: 'https://news.google.com/rss/search?q=facebook',
+      rawPayload: {},
+    },
   ]);
 
   // Inject legacy Non-Wind topic + legacy event_type string directly into SQLite
@@ -402,7 +475,7 @@ test('SQLite backfillStoredArticles upgrades legacy Non-Wind/event_type rows, re
   const stats = backfillStoredArticles();
   assert.equal(stats.removedStaleNoise, 1);
   assert.equal(stats.resetLegacyEntities, 1);
-  assert.equal(stats.updatedRows, 1);
+  assert.equal(stats.updatedRows, 4);
 
   const needing = getArticlesNeedingEnrichment(10);
   assert.ok(needing.some((a) => a.id === 'art_legacy_tw_energy'));
@@ -413,6 +486,19 @@ test('SQLite backfillStoredArticles upgrades legacy Non-Wind/event_type rows, re
   assert.equal(found[0].scope, 'energy_system');
   assert.ok(found[0].topics.includes('Power Market & Grid'));
   assert.equal((found[0].topics as string[]).includes('Non-Wind'), false);
+
+  const foundJp = searchArticlesInDb({ query: 'GX-ETS', days: 7, limit: 10 });
+  assert.equal(foundJp.length, 1);
+  assert.equal(foundJp[0].scope, 'energy_system');
+
+  const foundKr = searchArticlesInDb({ query: 'CHPS', days: 7, limit: 10 });
+  assert.equal(foundKr.length, 1);
+  assert.equal(foundKr[0].scope, 'energy_system');
+
+  const foundSocial = searchArticlesInDb({ query: '海龍離岸風場', days: 7, limit: 10 });
+  assert.equal(foundSocial.length, 1);
+  assert.equal(foundSocial[0].title, '【海龍離岸風場重要里程碑】');
+  assert.ok(foundSocial[0].summary.includes('首座水下基礎與風機安裝作業'));
 
   if (origGemini !== undefined) process.env.GEMINI_API_KEY = origGemini;
   fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -485,6 +571,550 @@ test('2026 offshore wind & energy keywords pass with proper context guards while
   );
   const twGridTopics = classifyArticleTopics(twGridTitle, '', [], { scope: 'energy_system' });
   assert.ok(twGridTopics.includes('Grid & Storage'));
+});
+
+test('Safety & Incidents, Security/Legal/Trade, Decommissioning/Circularity, and Environment/Ecology tags and guards', () => {
+  // 1. Safety & Incidents
+  const safetyTitle = 'Offshore wind turbine blade failure triggers exclusion zone and root cause investigation';
+  assert.equal(evaluateWindGate(safetyTitle).passed, true);
+  const safetyTopics = classifyArticleTopics(safetyTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(safetyTopics.includes('Safety & Incidents'));
+  assert.equal(safetyTopics.includes('Decommissioning & Circularity'), false);
+
+  const fireflyTitle = 'Equinor Bandibuli Firefly floating offshore wind project prepares bid';
+  assert.equal(evaluateWindGate(fireflyTitle).passed, true);
+  const fireflyTopics = classifyArticleTopics(fireflyTitle, '', [], { scope: 'offshore_wind' });
+  assert.equal(fireflyTopics.includes('Safety & Incidents'), false, 'Firefly should not match \\bfire\\b');
+
+  const surveyTitle = 'Offshore wind supply chain 市場調查報告分析明年展望';
+  const surveyTopics = classifyArticleTopics(surveyTitle, '', [], { scope: 'offshore_wind' });
+  assert.equal(surveyTopics.includes('Safety & Incidents'), false, 'Generic 市場調查 should not match Safety & Incidents');
+
+  // 2. Security, Legal & Trade (plus Mingyang context weighting)
+  const wtoTitle = 'EU initiates WTO dispute over Taiwan offshore wind local content rules under NZIA';
+  assert.equal(evaluateWindGate(wtoTitle).passed, true);
+  const wtoTopics = classifyArticleTopics(wtoTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(wtoTopics.includes('Security, Legal & Trade'));
+
+  const mingyangSecTitle = 'UK launches national security review into Mingyang offshore wind turbine remote access';
+  const mingyangSecTopics = classifyArticleTopics(mingyangSecTitle, '', [], { scope: 'offshore_wind' });
+  assert.equal(mingyangSecTopics[0], 'Security, Legal & Trade');
+
+  const mingyangOemTitle = 'Mingyang unveils 20 MW offshore wind turbine prototype in shipyard assembly';
+  const mingyangOemTopics = classifyArticleTopics(mingyangOemTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(mingyangOemTopics.includes('Supply Chain & Contracts'));
+
+  // 3. Decommissioning & Circularity
+  const recycleTitle = '上緯EzCiclo可回收樹脂助力台灣風機葉片回收與微波熱裂解循環經濟';
+  assert.equal(evaluateWindGate(recycleTitle).passed, true);
+  const recycleTopics = classifyArticleTopics(recycleTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(recycleTopics.includes('Decommissioning & Circularity'));
+  assert.equal(recycleTopics.includes('Safety & Incidents'), false);
+
+  // 4. Environment & Ecology
+  const dolphinTitle = '海保署針對離岸風場打樁水下噪音與中華白海豚生態累積影響評估展開審查';
+  assert.equal(evaluateWindGate(dolphinTitle).passed, true);
+  const dolphinTopics = classifyArticleTopics(dolphinTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(dolphinTopics.includes('Environment & Ecology'));
+
+  const shipStranding = '貨輪遭遇風浪於彰化外海擱淺 航港局啟動海上應變';
+  const shipTopics = classifyArticleTopics(shipStranding, '', [], { scope: 'offshore_wind' });
+  assert.equal(shipTopics.includes('Environment & Ecology'), false, 'Non-cetacean ship stranding should not hijack Ecology');
+});
+
+test('Corporate M&A, Japan/Korea process-level terms, Solar/Geothermal guards, and Other APAC lane', () => {
+  // Corporate M&A & Cathay Life divestment
+  const cathayTitle = 'Ørsted divestment: sells 50% stake in Greater Changhua offshore wind farm to Cathay Life 國泰人壽';
+  assert.equal(evaluateWindGate(cathayTitle).passed, true);
+  const cathayTopics = classifyArticleTopics(cathayTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(cathayTopics.includes('Finance & CPPA'));
+
+  const maEnt = buildHeuristicEntities({
+    id: 'ma1',
+    canonicalUrl: 'https://example.com/ma',
+    originalUrl: 'https://example.com/ma',
+    title: 'EU grants merger clearance for BCFR DeepOcean offshore wind joint venture',
+    titleEn: null,
+    source: 'Recharge',
+    summary: '',
+    fullText: null,
+    contentStatus: 'snippet_only',
+    pubDate: new Date().toUTCString(),
+    pubMs: Date.now(),
+    firstSeenAt: new Date().toISOString(),
+    firstSeenMs: Date.now(),
+    fetchedAt: new Date().toISOString(),
+    language: 'en',
+    scope: 'offshore_wind',
+    topics: ['Finance & CPPA'],
+    features: [],
+    entities: null,
+    sourcePriority: 3,
+    embedding: null,
+    clusterId: null,
+    regions: ['global', 'all'],
+    feedUrl: 'https://services.rechargenews.com/api/feed/rss',
+    rawPayload: {},
+  });
+  assert.equal(maEnt.event_type, 'corporate_ma');
+
+  // Japan & Korea process-level keywords require wind context
+  assert.equal(evaluateWindGate('再エネ海域利用法改正でEEZ洋上風力の再公募評価方式を見直し').passed, true);
+  assert.equal(evaluateWindGate('公共工事の入札における価格点と評価方式の改定').passed, false);
+  assert.equal(evaluateWindGate('해상풍력 특별법 시행 및 2035년 55GW 중기계획 공공주도 25년 고정가격계약 검토').passed, true);
+  assert.equal(evaluateWindGate('정부 디지털 중기계획 및 25년 장기 임대주택 공급 발표').passed, false);
+
+  // Taiwan Rounds, Solar & Geothermal guards
+  assert.equal(evaluateWindGate('經濟部公布離岸風電3-3期容量分配結果 浮動式示範恢復躉購費率').passed, true);
+  assert.equal(evaluateWindGate('遠景能源公布陸上儲能系統新品').passed, false);
+  assert.equal(evaluateWindGate('經濟部發布2039離岸風電遠景與區塊開發路徑圖').passed, true);
+
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({
+      title: '經濟部檢討532配比與31.2 GW太陽光電目標 研議農地光電禁建與水面型光電',
+      source: '中央社',
+      summary: '',
+    }),
+    true
+  );
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({
+      title: '友達光電與群創光電面板出貨回溫 光電族群領漲台股',
+      source: '經濟日報',
+      summary: '',
+    }),
+    false
+  );
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({
+      title: '中油與豐宇綠能推進土場深層地熱井鑽探 探索增強型地熱EGS商轉',
+      source: '經濟日報',
+      summary: '',
+    }),
+    true
+  );
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({
+      title: '台北圓山飯店舉辦端午美食展 中油宣布下週汽油調降',
+      source: '自由財經',
+      summary: '',
+    }),
+    false
+  );
+
+  // Other APAC scoring & energy_system gate
+  assert.equal(evaluateWindGate('Australia launches Gippsland offshore wind auction near Star of the South').passed, true);
+  assert.ok(
+    scoreApacRelevance({
+      title: 'Australia launches Gippsland offshore wind auction near Star of the South',
+      source: 'Recharge',
+      summary: '',
+    }) >= 5
+  );
+  assert.equal(evaluateWindGate('Philippines DOE puts GEA-5 offshore wind auction on indefinite hold').passed, true);
+  assert.ok(
+    scoreApacRelevance({
+      title: 'Philippines DOE puts GEA-5 offshore wind auction on indefinite hold',
+      source: 'OffshoreWIND.biz',
+      summary: '',
+    }) >= 3
+  );
+  assert.equal(
+    evaluateApacEnergySystemGate({
+      title: 'Singapore EMA advances 6 GW low-carbon power imports via Sun Cable and ASEAN Power Grid',
+      source: 'Nikkei Asia',
+      summary: '',
+    }),
+    true
+  );
+  assert.ok(
+    scoreApacRelevance(
+      {
+        title: 'Singapore EMA advances 6 GW low-carbon power imports via Sun Cable and ASEAN Power Grid',
+        source: 'Nikkei Asia',
+        summary: '',
+      },
+      { energySystemMatched: true }
+    ) >= 4
+  );
+  assert.ok(
+    scoreApacRelevance({
+      title: 'Taiwan MOEA announces Greater Changhua offshore wind grid milestone',
+      source: 'Focus Taiwan',
+      summary: '',
+    }) < 2
+  );
+});
+
+test('Categories #6-#10: Carbon pricing, critical minerals/tariffs, hydrogen/CCUS, typhoon resilience, and workforce/GWO', () => {
+  // #6 Carbon pricing (TW, JP, KR + Article 9 CBAM + negative Czech guard)
+  const twCarbonTitle = '環境部研議TW-ETS總量管制與排放交易 自主減量計畫高碳洩漏風險企業享優惠費率';
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({ title: twCarbonTitle, source: '經濟日報', summary: '' }),
+    true
+  );
+  const twCarbonTopics = classifyArticleTopics(twCarbonTitle, '', [], { scope: 'energy_system' });
+  assert.ok(twCarbonTopics.includes('Energy Mix & Policy'));
+  const twCarbonFeats = extractArticleFeatures(twCarbonTitle, '', '經濟日報', twCarbonTopics);
+  assert.ok(twCarbonFeats.some((f) => f.key === 'entity:carbon_pricing'));
+
+  const twCbamArticle9 = 'Taiwan exporters review EU CBAM Article 9 carbon price deduction rules with MOEA';
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({ title: twCbamArticle9, source: 'Taipei Times', summary: '' }),
+    true
+  );
+
+  const jpCarbonTitle = '経産省、GX-ETS排出量取引とGX経済移行債のカーボンプライシング制度案を提示';
+  assert.equal(
+    evaluateJapanEnergySystemGate({ title: jpCarbonTitle, source: 'Smart Japan', summary: '' }),
+    true
+  );
+  assert.ok(
+    scoreJapanRelevance(
+      { title: jpCarbonTitle, source: 'Smart Japan', summary: '' },
+      { energySystemMatched: true }
+    ) >= 2
+  );
+
+  const krCarbonTitle = '기후에너지환경부, K-ETS 배출권거래제 유상할당 확대 및 탄소국경조정제도 대응 발표';
+  assert.equal(
+    evaluateKoreaEnergySystemGate({ title: krCarbonTitle, source: '전기신문', summary: '' }),
+    true
+  );
+  assert.ok(
+    scoreKoreaRelevance(
+      { title: krCarbonTitle, source: '전기신문', summary: '' },
+      { energySystemMatched: true }
+    ) >= 2
+  );
+
+  // #7 Critical minerals, rare earths, permanent magnets & tariffs
+  const mineralsTitle =
+    'EU CRMA and Section 232 tariffs target NdFeB permanent magnets for offshore wind turbines amid FEOC export controls';
+  assert.equal(evaluateWindGate(mineralsTitle).passed, true);
+  const mineralsTopics = classifyArticleTopics(mineralsTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(mineralsTopics.includes('Security, Legal & Trade'));
+  const mineralsFeats = extractArticleFeatures(mineralsTitle, '', 'Recharge', mineralsTopics);
+  assert.ok(mineralsFeats.some((f) => f.key === 'entity:critical_minerals'));
+  const mineralsEnt = buildHeuristicEntities({
+    id: 'minerals1',
+    canonicalUrl: 'https://example.com/minerals',
+    originalUrl: 'https://example.com/minerals',
+    title: mineralsTitle,
+    titleEn: null,
+    source: 'Recharge',
+    summary: '',
+    fullText: null,
+    contentStatus: 'snippet_only',
+    pubDate: new Date().toUTCString(),
+    pubMs: Date.now(),
+    firstSeenAt: new Date().toISOString(),
+    firstSeenMs: Date.now(),
+    fetchedAt: new Date().toISOString(),
+    language: 'en',
+    scope: 'offshore_wind',
+    topics: mineralsTopics,
+    features: mineralsFeats,
+    entities: null,
+    sourcePriority: 3,
+    embedding: null,
+    clusterId: null,
+    regions: ['global', 'all'],
+    feedUrl: 'https://services.rechargenews.com/api/feed/rss',
+    rawPayload: {},
+  });
+  assert.equal(mineralsEnt.event_type, 'legal_dispute');
+
+  // EV rare earths without wind context must not pass Wind Gate
+  assert.equal(
+    evaluateWindGate('EV battery maker expands NdFeB rare earth magnet plant for electric cars').passed,
+    false
+  );
+
+  // #8 Hydrogen, ammonia & CCUS (plus Tailwind CSS guard)
+  const twH2Title = '經濟部推動離岸風電製氫專區與PtX再生甲醇及CCUS碳封存示範';
+  assert.equal(evaluateWindGate(twH2Title).passed, true);
+  assert.ok(
+    extractArticleFeatures(twH2Title, '', '經濟日報', ['Energy Mix & Policy']).some(
+      (f) => f.key === 'entity:hydrogen_ccus'
+    )
+  );
+
+  const jpH2Title = '経産省、水素基本戦略に基づくアンモニア混焼とCCS回収実証を支援';
+  assert.equal(
+    evaluateJapanEnergySystemGate({ title: jpH2Title, source: '日経xTECH', summary: '' }),
+    true
+  );
+  assert.ok(
+    extractArticleFeatures(jpH2Title, '', '日経xTECH', ['Energy Mix & Policy']).some(
+      (f) => f.key === 'entity:hydrogen_ccus'
+    )
+  );
+
+  const krH2Title = '산업부, CHPS 청정수소 발전 입찰 및 암모니아 혼소·탄소포집 로드맵 공개';
+  assert.equal(
+    evaluateKoreaEnergySystemGate({ title: krH2Title, source: '전기신문', summary: '' }),
+    true
+  );
+  assert.ok(
+    extractArticleFeatures(krH2Title, '', '전기신문', ['Energy Mix & Policy']).some(
+      (f) => f.key === 'entity:hydrogen_ccus'
+    )
+  );
+
+  // CSS lookahead guard: "CSS" in web development must NOT trigger CCS / hydrogen_ccus
+  const cssNoise = 'Tailwind CSS grid layout tutorial for responsive web design';
+  assert.equal(evaluateWindGate(cssNoise).passed, false);
+  assert.equal(
+    evaluateTaiwanEnergySystemGate({ title: cssNoise, source: 'TechNews', summary: '' }),
+    false
+  );
+  assert.equal(
+    evaluateJapanEnergySystemGate({ title: cssNoise, source: 'Smart Japan', summary: '' }),
+    false
+  );
+  assert.equal(
+    evaluateKoreaEnergySystemGate({ title: cssNoise, source: '전기신문', summary: '' }),
+    false
+  );
+  assert.equal(
+    extractArticleFeatures(cssNoise, '', 'TechNews', []).some((f) => f.key === 'entity:hydrogen_ccus'),
+    false
+  );
+
+  // #9 Typhoon engineering resilience vs storm noise
+  const typhoonEngTitle = 'Vestas V236通過IEC Class T耐颱認證 強化台灣離岸風機抗颱順槳設計';
+  assert.equal(evaluateWindGate(typhoonEngTitle).passed, true);
+  assert.ok(
+    extractArticleFeatures(typhoonEngTitle, '', '經濟日報', ['Wind Farm Update']).some(
+      (f) => f.key === 'entity:typhoon_resilience'
+    )
+  );
+  assert.equal(evaluateWindGate('強烈颱風逼近 蘭嶼風力達12級、排風機故障停擺').passed, false);
+
+  // #10 Workforce, GWO, TIWTC, NKUST & bounded LCR
+  assert.equal(
+    evaluateWindGate('TIWTC與高科大NKUST啟動海事GWO sea survival與working at heights訓練因應船員荒').passed,
+    false
+  );
+  const workforceTitle =
+    'TIWTC與高科大NKUST啟動離岸風電GWO sea survival與working at heights訓練因應海事人員船員荒';
+  assert.equal(evaluateWindGate(workforceTitle).passed, true);
+  const wfFeats = extractArticleFeatures(workforceTitle, '', '中央社', ['Government & Policy']);
+  assert.ok(wfFeats.some((f) => f.key === 'entity:workforce_gwo'));
+
+  const lcrTitle = 'UK offshore wind LCR local content requirement boosts Tier-1 supplier talent pipeline';
+  assert.equal(evaluateWindGate(lcrTitle).passed, true);
+  assert.equal(
+    evaluateWindGate('Central bank updates LCR banking liquidity ratio for commercial lenders').passed,
+    false
+  );
+});
+
+test('normalizeSocialPostTitleAndSummary turns long LinkedIn/Facebook RSS titles into crisp headlines + summaries', () => {
+  const longFbTitle =
+    '🌊⚡ Offshore wind construction milestone reached in Greater Changhua today! Our offshore installation vessel completed the 30th jacket foundation installation ahead of schedule despite strong winter monsoon swells. Special thanks to our maritime engineers and local supply chain partners across Taichung Port. #OffshoreWind #TaiwanWind - Facebook';
+  const fbRes = normalizeSocialPostTitleAndSummary(longFbTitle, 'No summary available.', 'Facebook');
+  assert.ok(fbRes.title.length <= 125, `Expected <=125 chars, got ${fbRes.title.length}`);
+  assert.equal(fbRes.title.includes('Offshore wind construction milestone reached in Greater Changhua today!'), true);
+  assert.ok(fbRes.summary.includes('30th jacket foundation installation'));
+
+  const bracketedLinkedInTitle =
+    'WindTAIWAN 離岸風電觀察： 【經濟部啟動3-3期選商規則座談會】 今日產業協會與開發商共同討論國產化彈性與併網時程配套措施，預計年底前公布細節。 - LinkedIn';
+  const liRes = normalizeSocialPostTitleAndSummary(bracketedLinkedInTitle, '', 'LinkedIn');
+  assert.equal(liRes.title, '【經濟部啟動3-3期選商規則座談會】');
+  assert.ok(liRes.summary.includes('國產化彈性與併網時程'));
+
+  const normalRes = normalizeSocialPostTitleAndSummary(
+    '經濟部公布3-3期選商規則 - 經濟日報',
+    '經濟部說明細節。',
+    '經濟日報'
+  );
+  assert.equal(normalRes.title, '經濟部公布3-3期選商規則 - 經濟日報');
+  assert.equal(normalRes.summary, '經濟部說明細節。');
+});
+
+test('master source catalog syncs 1:1 with ALL_FEEDS and covers every spreadsheet URL and social profile', () => {
+  const catalog = buildMasterSourcesCatalog(googleNewsRss);
+  const feedRows = catalog.filter((r) => r.kind === 'feed');
+  const feedUrls = new Set(feedRows.map((r) => r.links));
+  const ingestSet = new Set(ALL_FEEDS);
+
+  assert.equal(feedUrls.size, ALL_FEEDS.length);
+  for (const u of ALL_FEEDS) {
+    assert.ok(feedUrls.has(u), `Missing ALL_FEEDS URL in serverSources catalog: ${u}`);
+  }
+  for (const u of feedUrls) {
+    assert.ok(ingestSet.has(u), `Catalog feed missing from ALL_FEEDS: ${u}`);
+  }
+
+  const normalizeHostPath = (raw: string) => {
+    const u = new URL(raw);
+    return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${u.search}`.toLowerCase();
+  };
+
+  const catalogNormalized = new Set(catalog.map((r) => normalizeHostPath(r.links)));
+  const catalogHosts = new Set(
+    catalog.map((r) => new URL(r.links).hostname.replace(/^www\./, '').toLowerCase())
+  );
+
+  // Zero duplicate normalized URLs inside catalog
+  assert.equal(catalogNormalized.size, catalog.length);
+
+  const requiredSpreadsheetUrls = [
+    // 台灣刊物 & 台灣智庫
+    'https://www.ctci.org.tw/', 'https://www.ciche.org.tw/', 'https://www.tier.org.tw/',
+    'https://www.tsoe.org.tw/', 'https://www.teff.org.tw/', 'https://www.energypark.org.tw/',
+    'https://www.geotech.org.tw/', 'https://www.ncku.edu.tw/', 'https://www.airitilibrary.com/',
+    'https://energymagazine.tw/', 'https://www.esoe.ntu.edu.tw/', 'https://www.ntou.edu.tw/',
+    'https://www.ncree.org/', 'https://www.narlabs.org.tw/', 'https://www.ntu.edu.tw/',
+    'https://www.itri.org.tw/', 'https://www.cier.edu.tw/', 'https://rsprc.ntu.edu.tw/',
+    'https://www.tri.org.tw/', 'https://www.mirdc.org.tw/', 'https://www.nepii.tw/',
+    // 台灣供應鏈 + 船舶 + 金融平台 + 結構 + 水下 + 服務
+    'https://www.tatung.com/', 'https://www.tai-i.com.tw/', 'https://www.pewc.com.tw/',
+    'https://www.deltaww.com/', 'https://www.ceci.com.tw/', 'https://www.allis.com.tw/',
+    'https://www.global.toshiba/ww/products-solutions/energy.html', 'https://www.se.com/',
+    'https://www.starenergy.com.tw/', 'https://www.fujielectric.com/', 'https://www.walsinenergy.com/',
+    'https://www.ruentex.com.tw/', 'https://global.abb/', 'https://www.cgglobal.com/',
+    'https://www.ctci.com/', 'https://www.eaton.com/', 'https://www.hyundai-electric.com/',
+    'https://www.hitachienergy.com/', 'https://www.hitachi-ies.com/', 'https://www.lscns.com/',
+    'https://www.ls-electric.com/', 'https://www.marketech.com.tw/', 'https://www.mitsubishielectric.com/',
+    'https://www.nkt.com/', 'https://www.sgb-smit.com/', 'https://www.siemens-energy.com/',
+    'https://www.seec.com.tw/', 'https://www.tewc.com.tw/', 'https://www.chem.com.tw/',
+    'https://www.taipower.com.tw/', 'https://www.teco.com.tw/', 'https://www.fortune.com.tw/',
+    'https://www.walsin.com/', 'https://www.jongshyn.com.tw/', 'https://www.csbcnet.com.tw/',
+    'https://www.cdwe.com.tw/', 'https://www.twport.com.tw/', 'https://www.dfo.com.tw/',
+    'https://www.crclass.org/', 'https://www.imo.org/', 'https://www.iog-tw.com/',
+    'https://boskalis.com/', 'https://www.clarksons.com/', 'https://www.deme-group.com/',
+    'https://www.equasis.org/', 'https://www.jandenul.com/', 'https://www.marinetraffic.com/',
+    'https://www.seaway7.com/', 'https://www.ship-technology.com/', 'https://splash247.com/feed/',
+    'https://www.vanoord.com/', 'https://www.vesselfinder.com/', 'https://www.vesselsvalue.com/',
+    'https://mops.twse.com.tw/', 'https://www.twse.com.tw/', 'https://statementdog.com/',
+    'https://www.tpex.org.tw/', 'https://goodinfo.tw/', 'https://www.tradingview.com/',
+    'https://www.tienli.com.tw/', 'https://www.cswind.com/', 'https://www.gevernova.com/',
+    'https://www.siemensgamesa.com/', 'https://www.vestas.com/', 'https://www.centurywind.com.tw/',
+    'https://www.fhi.com.tw/', 'https://www.dwtek.com/', 'https://www.pde-offshore.com/',
+    'http://www.seatrench.com', 'https://www.fugro.com/', 'https://www.dragon-geosciences.com/',
+    'https://oceaninfinity.com/', 'https://www.oeg.group/', 'https://www.subsea7.com/',
+    'https://www.technipfmc.com/', 'https://www.dwtglobal.com/',
+    // 台灣協會 & 政府 & 融資 & 標案 & 環評
+    'https://www.twnwea.org.tw/', 'https://www.teema.org.tw/', 'https://www.tami.org.tw/',
+    'https://www.tsiia.org.tw/', 'https://www.smartgrid.org.tw/', 'https://www.towia.org/',
+    'https://iho.int/', 'https://www.isope.org/', 'https://www.fig.net/',
+    'https://www.gesa.org.tw/', 'https://twindma.com/',
+    'https://www.oca.gov.tw/ch/home.jsp?id=517&parentpath=0,295,505',
+    'https://www.bsmi.gov.tw/wSite/mp?mp=1', 'https://windpower.geologycloud.tw/',
+    'https://www.cbc.gov.tw/', 'https://www.nlia.org.tw/', 'https://www.ba.org.tw/',
+    'https://www.tabf.org.tw/', 'https://www.fsc.gov.tw/',
+    'https://www.pcc.gov.tw/', 'https://web.pcc.gov.tw/', 'https://tenders.insightarise.com/',
+    'https://opendata.cwa.gov.tw/', 'https://www.oca.gov.tw/', 'https://www.namr.gov.tw/',
+    'https://nodass.namr.gov.tw/', 'https://www.fa.gov.tw/', 'https://eiadoc.moenv.gov.tw/eiaforum',
+    'https://env.moenv.gov.tw/',
+    // 台灣媒體 (all new + core existing)
+    'https://www.cdns.com.tw/rss', 'https://www.taisounds.com/', 'https://www.tssdnews.com.tw/',
+    'https://news.ebc.net.tw/', 'https://www.businessweekly.com.tw/', 'https://www.marine.org.tw/',
+    'https://opinion.cw.com.tw/', 'https://csr.cw.com.tw/', 'https://www.energytaiwan.com.tw/',
+    'https://www.windenergy-asia.com/', 'https://e-info.org.tw/', 'https://www.cw.com.tw/',
+    'https://www.businesstoday.com.tw/',
+    // 台灣離岸風場 + CPPA + 開發商及股東
+    'https://ydwp.com.tw/', 'https://orsted.tw/zh/renewable-energy-solutions/offshore-wind/our-projects',
+    'https://znwp.com.tw/', 'https://tpc-offshorewind-p2.tw/', 'https://www.venaenergy.com/',
+    'https://formosa1windpower.com/', 'https://www.jera.com.tw/formosa-2/', 'https://www.corio.com/',
+    'https://www.sre.com.tw/', 'https://hailongoffshorewind.com/tw/', 'https://www.cip.com.tw/',
+    'https://www.yunlin-offshore.com/tw/', 'https://www.cfxd.com.tw/',
+    'https://www.saswafer.com/', 'https://www.chailease.com.tw/', 'https://www.aseglobal.com/',
+    'https://www.tccg.com.tw/', 'https://www.tsee.com.tw/', 'https://etp.taipower.com.tw/',
+    'https://www.tsmc.com/', 'https://www.mrwatt.tw/', 'https://www.hdrenewables.com/',
+    'https://www.startrade.com.tw/', 'https://www.fwenergy.com.tw/', 'https://www.jv-holding.com/',
+    'https://www.fetnet.net/', 'https://www.mediatek.com/', 'https://www.umc.com/',
+    'https://www.gridelf.com/taiwan', 'https://www.lantaugroup.com/',
+    'https://www.csc.com.tw/', 'https://www.taiya.com.tw/', 'https://www.tccgroupholdings.com/',
+    'https://www.taiwanlife.com/', 'https://www.cpc.com.tw/', 'https://www.transglobe.com.tw/',
+    'https://www.acl.com.tw/', 'https://www.cathayholdings.com/', 'https://www.shinfox.com.tw/',
+    'https://www.cdpq.com/', 'https://www.cop.dk/', 'https://www.edf-re.com/',
+    'https://www.egco.com/', 'https://www.enervest.eu/', 'https://www.flotationenergy.com/',
+    'https://www.gentari.com/', 'https://www.gpscgroup.com/', 'https://www.iberdrola.com/',
+    'https://www.ixrenewables.com/', 'https://www.jera-nexbp.com/', 'https://www.mitsui.com/',
+    'https://www.northlandpower.com/', 'https://www.rwe.com/en/', 'https://www.skybornrenewables.com/',
+    'https://www.sojitz.com/', 'https://stonepeak.com/', 'https://totalenergies.com/',
+    // 國際刊物, 研究機構, 協會 & 媒體
+    'https://www.awordaboutwind.com/', 'https://foresightdk.com/', 'https://globalenergymonitor.org/',
+    'https://www.oceannews.com/rss', 'https://www.offshore-energy.biz/',
+    'https://www.powerengineeringint.com/', 'https://www.renewableenergyworld.com/feed/',
+    'https://www.rovplanet.com/', 'https://www.subseaworldnews.com/',
+    'https://www.worldpipelines.com/', 'https://www.windpower-international.com/',
+    'https://www.cwea.org.cn/', 'https://jwpa.jp/en/', 'https://jwea.or.jp/',
+    'https://wwindea.org/', 'https://asiawind.org/', 'https://www.globalwindsafety.org/',
+    'https://www.imca-int.com/', 'https://www.kweia.or.kr/', 'https://www.wind-energie.de/',
+    'https://www.wind-ship.org/', 'https://www.nwea.nl/', 'https://www.norwegianoffshorewind.no/',
+    'https://svenskvindenergi.org/', 'https://www.4coffshore.com/',
+    'https://www.hydro-international.com/rss', 'https://www.marinetechnologynews.com/rss',
+    'https://knowledge.energyinst.org/new-energy-world', 'https://www.nawindpower.com/',
+    'https://ocean-energyresources.com/feed/', 'https://www.rivieramm.com/offshore-support-journal',
+    'https://www.rivieramm.com/offshore-wind-journal',
+    // Social media company handles
+    'https://www.linkedin.com/company/boskalis',
+    'https://www.linkedin.com/company/clarksons-research',
+    'https://www.linkedin.com/company/demegroup',
+    'https://www.facebook.com/DEMEgroup',
+    'https://www.linkedin.com/company/jan-de-nul',
+    'https://www.facebook.com/jandenulgroup',
+    'https://www.linkedin.com/company/van-oord',
+    'https://www.facebook.com/VanOordDMC',
+    'https://www.linkedin.com/company/gevernova',
+    'https://www.facebook.com/gevernova',
+    'https://www.linkedin.com/company/siemensgamesa/',
+    'https://www.facebook.com/SiemensGamesa/',
+    'https://www.linkedin.com/company/vestas',
+    'https://www.facebook.com/vestas',
+    'https://www.linkedin.com/company/fugro',
+    'https://www.facebook.com/fugro',
+    'https://www.linkedin.com/company/subsea-7/',
+    'https://www.facebook.com/Subsea7Official/',
+    'https://www.linkedin.com/company/technipfmc',
+    'https://www.linkedin.com/company/itri',
+    'https://www.linkedin.com/company/delta-electronics-emea',
+    'https://www.linkedin.com/company/tsmc',
+    'https://www.linkedin.com/company/mediatek',
+    'https://www.facebook.com/MediaTekTaiwan',
+    'https://www.linkedin.com/company/iberdrola',
+    'https://www.facebook.com/iberdrola',
+    'https://www.linkedin.com/company/orsted',
+    'https://www.linkedin.com/company/rwe-',
+  ];
+
+  const allFeedsDecoded = ALL_FEEDS.map((u) => {
+    try {
+      const parsed = new URL(u);
+      return parsed.searchParams.get('q') || u;
+    } catch {
+      return u;
+    }
+  }).join('\n');
+
+  for (const rawUrl of requiredSpreadsheetUrls) {
+    const norm = normalizeHostPath(rawUrl);
+    const host = new URL(rawUrl).hostname.replace(/^www\./, '').toLowerCase();
+    assert.ok(
+      catalogNormalized.has(norm) || catalogHosts.has(host),
+      `Missing spreadsheet URL in master catalog: ${rawUrl}`
+    );
+
+    if (host.includes('linkedin.com') || host.includes('facebook.com')) {
+      const handleToken = norm.replace(/\/$/, '');
+      assert.ok(
+        allFeedsDecoded.toLowerCase().includes(handleToken),
+        `Social media profile not actively queried in ALL_FEEDS: ${rawUrl}`
+      );
+    } else {
+      const rootDomain = host.split('.').slice(-2).join('.');
+      assert.ok(
+        allFeedsDecoded.toLowerCase().includes(host) ||
+          allFeedsDecoded.toLowerCase().includes(rootDomain),
+        `Domain not actively ingested or site:-indexed in ALL_FEEDS: ${rawUrl}`
+      );
+    }
+  }
 });
 
 function detectLang(s: string): 'en' | 'zh' | 'ja' | 'ko' {

@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   EVENT_TYPES,
+  TOPIC_TAGS,
   type ArticleScope,
   type FeedCategory,
   type TopicTag,
@@ -26,11 +27,11 @@ export function createHubMcpServer(): McpServer {
     {
       title: 'Search Offshore Wind Articles',
       description:
-        'Search persisted offshore wind and Taiwan energy-system articles by keyword, region, scope, topic, language, entity event_type, and time window.',
+        'Search persisted offshore wind and regional energy-system (Taiwan, Japan, Korea, APAC) articles by keyword, region, scope, topic, language, entity event_type, and time window.',
       inputSchema: {
         query: z.string().optional().describe('Keyword query matched against title, English translation, summary, full text, and entities'),
         region: z
-          .enum(['taiwan', 'japan', 'korea', 'global', 'all'])
+          .enum(['taiwan', 'japan', 'korea', 'apac', 'global', 'all'])
           .optional()
           .describe('Market focus filter'),
         scope: z
@@ -38,19 +39,7 @@ export function createHubMcpServer(): McpServer {
           .optional()
           .describe('Domain scope filter (offshore_wind, energy_system, or other_renewable)'),
         topic: z
-          .enum([
-            'Wind Farm Update',
-            'Project Risk & Exits',
-            'Government & Policy',
-            'Tenders & Permitting',
-            'Supply Chain & Contracts',
-            'Vessel & Maritime',
-            'Finance & CPPA',
-            'Floating Wind',
-            'Grid & Storage',
-            'Power Market & Grid',
-            'Energy Mix & Policy',
-          ])
+          .enum(TOPIC_TAGS as [TopicTag, ...TopicTag[]])
           .optional(),
         language: z.enum(['en', 'zh', 'ja', 'ko']).optional(),
         event_type: z
@@ -168,7 +157,7 @@ export function createHubMcpServer(): McpServer {
       description:
         'List event clusters combining multi-language (EN/ZH/JA/KO) coverage of the same offshore wind story.',
       inputSchema: {
-        region: z.enum(['taiwan', 'japan', 'korea', 'global', 'all']).optional(),
+        region: z.enum(['taiwan', 'japan', 'korea', 'apac', 'global', 'all']).optional(),
         days: z.number().int().min(1).max(90).optional().describe('Lookback window in days (default 7)'),
         minSources: z.number().int().min(1).max(20).optional().describe('Minimum articles per cluster (default 1)'),
         limit: z.number().int().min(1).max(100).optional().describe('Maximum clusters to return (default 30)'),

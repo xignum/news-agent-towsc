@@ -12,6 +12,7 @@ export default function App() {
     const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
     if (hash === 'japan') return 'japan';
     if (hash === 'korea') return 'korea';
+    if (hash === 'apac') return 'apac';
     if (hash === 'global') return 'global';
     if (hash === 'all') return 'all';
     // Default to 'taiwan'
@@ -127,6 +128,8 @@ export default function App() {
         return 'Japan Offshore Wind';
       case 'korea':
         return 'Korea Offshore Wind';
+      case 'apac':
+        return 'Other APAC Offshore Wind';
       case 'global':
         return 'Global Offshore Wind News';
       case 'all':

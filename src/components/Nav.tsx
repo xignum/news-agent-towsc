@@ -85,6 +85,16 @@ export default function Nav({
         >
           Korea
         </button>
+        <button
+          onClick={() => onSelectCategory('apac')}
+          className={`hover:underline cursor-pointer transition-colors ${
+            currentCategory === 'apac'
+              ? 'font-bold text-gray-900 dark:text-white underline'
+              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+          }`}
+        >
+          Other APAC
+        </button>
       </div>
 
       <div className="flex items-center gap-2 text-xs">

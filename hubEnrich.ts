@@ -22,6 +22,7 @@ import { isPaywalledUrl, safeFetchPublic } from './hubSecurity.ts';
 import {
   CABLE_SECURITY_TERMS,
   FISHERIES_DISPUTE_TERMS,
+  SAFETY_INCIDENT_TERMS,
   areSimilarHeadlines,
   extractCoreHeadline,
 } from './serverTextUtils.ts';
@@ -141,6 +142,20 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
     return 'termination';
   }
   if (
+    /葉片回收|回收葉片|微波熱裂解|熱裂解|可回收樹脂|\bEzCiclo\b|除役|拆解|blade\s+recycl(?:ing|able)|recyclable\s+blade|\bRecyclableBlade\b|end[- ]of[- ]life|pyrolysis|decommission(?:ing|ed)?/i.test(
+      text
+    )
+  ) {
+    return 'decommissioning';
+  }
+  if (
+    /\bWTO\b|世界貿易組織|仲裁|國際仲裁|訴訟|興訟|控告|禁制令|假處分|關鍵礦物|稀土|出口管制|反傾銷|反補貼|關稅|301條款|232條款|受關注外國實體|injunction|arbitration|litigation|lawsuit|anti-?dumping|countervailing|export\s+controls?|Section\s+(?:232|301)|\bFEOC\b|\bCRMA\b|trade\s+(?:dispute|complaint|countermeasure)|local\s+content\s+(?:dispute|ruling|panel)/i.test(
+      text
+    )
+  ) {
+    return 'legal_dispute';
+  }
+  if (
     /延宕|展延|工程停擺|停工|延期|併網延宕|\bdelay(?:ed|s|ing)?\b|postpone|defer|slippage|push(?:ed)?\s+back|stop-?work(?:\s+order)?|lease\s+suspension/i.test(
       text
     )
@@ -148,11 +163,18 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
     return 'delay';
   }
   if (
-    /釋股|出售股權|賣股|轉讓股權|減碼|撤資|divest(?:ment|ing)?|stake\s+sale|sell[- ]down|farm[- ]down/i.test(
+    /釋股|出售股權|股權出售|賣股|轉讓股權|減碼|撤資|divest(?:ment|ing|s)?|stake\s+sale|sell[- ]down|farm[- ]down/i.test(
       text
     )
   ) {
     return 'divestment';
+  }
+  if (
+    /併購|合資|反壟斷|merger\s+clearance|take-private|joint\s+venture|\bM&A\b|\bBCFR\b/i.test(
+      text
+    )
+  ) {
+    return 'corporate_ma';
   }
   if (
     /重啟核電|核電重啟|核能延役|核電延役|重啟|\brestart\b|life\s+extension|recommission|nuclear\s+referendum/i.test(
@@ -168,7 +190,12 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
   ) {
     return 'rate_review';
   }
-  if (CABLE_SECURITY_TERMS.test(text) || /sabotage|cyber\s*attack|gray[- ]zone/i.test(text)) {
+  if (
+    CABLE_SECURITY_TERMS.test(text) ||
+    /資安|中資|國安審查|cyber\s*security(?:\s+act)?|remote\s+access|national\s+security(?:\s+review)?|sabotage|cyber\s*attack|gray[- ]zone/i.test(
+      text
+    )
+  ) {
     return 'security_incident';
   }
   if (FISHERIES_DISPUTE_TERMS.test(text)) {
@@ -182,6 +209,7 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
     return 'outage';
   }
   if (
+    SAFETY_INCIDENT_TERMS.test(text) ||
     /事故|意外|碰撞|擱淺|傷亡|斷裂|火災|漏油|\bincident\b|\baccident\b|collision|blade\s+failure|capsize/i.test(
       text
     )
@@ -203,28 +231,28 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
     return 'commissioning';
   }
   if (
-    /企業購電|購售電|\bCPPA\b|\bPPA\b|綠電轉供|綠電採購|\bT-REC\b|offtake\s+agreement|power\s+purchase/i.test(
+    /企業購電|購售電|\bCPPA\b|\bPPA\b|\bDPPA\b|綠電轉供|綠電採購|\bT-REC\b|offtake\s+agreement|power\s+purchase/i.test(
       text
     )
   ) {
     return 'cppa_deal';
   }
   if (
-    /聯貸|融資|融保|專案融資|增資|發債|綠色債|募資|financial\s+close|project\s+finance|syndicated\s+loan|credit\s+facility|equity\s+raise/i.test(
+    /聯貸|融資|融保|專案融資|增資|發債|綠色債|募資|壽險|Cathay\s+Life|國泰人壽|financial\s+close|project\s+finance|syndicated\s+loan|credit\s+facility|equity\s+raise/i.test(
       text
     )
   ) {
     return 'financing';
   }
   if (
-    /用電預測|用電成長|用電需求成長|尖峰負載|用電大戶|\bAIDC\b|資料中心用電|電力供需報告|demand\s+forecast|load\s+growth|power\s+demand/i.test(
+    /用電預測|用電成長|用電需求成長|尖峰負載|用電大戶|\bAIDC\b|資料中心用電|電力供需報告|demand\s+forecast|load\s+growth|power\s+demand|power\s+siege|fab\s+power/i.test(
       text
     )
   ) {
     return 'demand_forecast';
   }
   if (
-    /法規|條例|核管法|延役條例|環評通過|環評審查|籌設許可|電業執照|容許使用|選商規則|國產化|碳費|Clean\s+Industry\s+Bonus|policy|regulation|ruling|eia\s+approv|permit|consent|auction\s+rules/i.test(
+    /法規|條例|核管法|延役條例|環評通過|環評審查|籌設許可|電業執照|容許使用|選商規則|國產化|碳費|自主減量計畫|總量管制與排放交易|\b(?:TW|EU|UK|K|GX)-?ETS\b|\bQCPS\b|\bCBAM\b|排出量取引|배출권거래제|탄소국경조정제도|水素基本戦略|\bCHPS\b|Clean\s+Industry\s+Bonus|carbon\s+pricing|emissions\s+trading|policy|regulation|ruling|eia\s+approv|permit|consent|auction\s+rules|special\s+act|\bNZIA\b/i.test(
       text
     )
   ) {
@@ -247,6 +275,10 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
 
   const topic = art.topics[0];
   if (topic === 'Project Risk & Exits') return 'delay';
+  if (topic === 'Safety & Incidents') return 'incident';
+  if (topic === 'Security, Legal & Trade') return 'legal_dispute';
+  if (topic === 'Decommissioning & Circularity') return 'decommissioning';
+  if (topic === 'Environment & Ecology') return 'policy_ruling';
   if (topic === 'Tenders & Permitting' || topic === 'Government & Policy') return 'policy_ruling';
   if (topic === 'Vessel & Maritime') return 'maritime_vessel';
   if (topic === 'Finance & CPPA') return 'financing';
@@ -259,6 +291,7 @@ function inferOrthogonalEventType(art: StoredArticleRecord): EventType {
 
 function inferHeuristicAgency(text: string): string | null {
   if (/核安會/.test(text)) return 'Nuclear Safety Commission (核安會)';
+  if (/海保署|海洋保育署/.test(text)) return 'Ocean Conservation Administration (海保署)';
   if (/經濟部|能源署|產發署|\bMOEA\b/i.test(text)) return 'MOEA';
   if (/環境部|環評|\bMOENV\b/i.test(text)) return 'MOENV';
   if (/航港局|\bMOTCMPB\b/i.test(text)) return 'MOTCMPB';
@@ -267,9 +300,14 @@ function inferHeuristicAgency(text: string): string | null {
   if (/(?:農業部|農委會).{0,12}(?:漁業|風電|補償)/.test(text)) {
     return 'Ministry of Agriculture (農業部)';
   }
-  if (/経産省|経済産業省|\bMETI\b/i.test(text)) return 'METI';
+  if (/資源エネルギー庁|経産省|経済産業省|\bMETI\b/i.test(text)) return 'METI';
+  if (/電力広域的運営推進機関|\bOCCTO\b/i.test(text)) return 'OCCTO';
   if (/기후에너지환경부|\bMCEE\b/i.test(text)) return 'MCEE (기후에너지환경부)';
   if (/産業通商資源部|산업부|\bMOTIE\b/i.test(text)) return 'MOTIE';
+  if (/전력거래소|\bKPX\b/i.test(text)) return 'KPX';
+  if (/台灣風能訓練|風訓中心|\bTIWTC\b/i.test(text)) return 'TIWTC';
+  if (/Philippines\s+DOE|\bGEA-?5\b/i.test(text)) return 'Philippines DOE';
+  if (/\bEMA\s+Singapore\b|Energy\s+Market\s+Authority/i.test(text)) return 'Singapore EMA';
   if (/\bBOEM\b/i.test(text)) return 'BOEM';
   if (/Crown\s+Estate/i.test(text)) return 'Crown Estate';
   return null;
@@ -283,6 +321,10 @@ export function buildHeuristicEntities(art: StoredArticleRecord): ArticleEntitie
   if (art.regions.includes('taiwan') || /台灣|臺灣|\bTaiwan\b/i.test(text)) country = 'Taiwan';
   else if (art.regions.includes('japan') || /日本|\bJapan\b/i.test(text)) country = 'Japan';
   else if (art.regions.includes('korea') || /한국|\bKorea\b/i.test(text)) country = 'South Korea';
+  else if (/\bAustralia\b|澳洲/i.test(text)) country = 'Australia';
+  else if (/\bPhilippines\b|菲律賓/i.test(text)) country = 'Philippines';
+  else if (/\bVietnam\b|越南/i.test(text)) country = 'Vietnam';
+  else if (/\bSingapore\b|新加坡/i.test(text)) country = 'Singapore';
 
   const entityFeats = (art.features || []).filter(
     (f) => f.kind === 'entity' && f.key !== 'entity:risk_exits'
@@ -338,11 +380,11 @@ export async function enrichPendingArticlesWithGemini(limit = 30): Promise<numbe
         contents: `For each offshore wind / energy system article below:
 1. If language is non-English ('zh', 'ja', 'ko'), translate the headline into concise, natural English as titleEn (preserve project/company names: 海龍->Hai Long, 渢妙->Fengmiao, 大彰化->Greater Changhua, 又德->Youde, 海峽->Hai Xia, 竹風->Chu-Feng, 沃旭->Ørsted, 風睿->Synera, 世紀鋼/世紀風電->Century Wind Power, 森崴->Shinfox, 永冠->Yeong Guan, 東方風能->Dong Fang Offshore, 台船環海->CDWE, 台電->Taipower, 能源署->MOEA EA, 核安會->Nuclear Safety Commission, 區塊開發->Zonal Development). If already English, copy/clean the headline.
 2. Extract structured domain entities (omit optional fields if unknown):
-   - project: wind farm / project / power plant name (e.g. "Hai Long", "Fengmiao", "Youde", "Akita", "Sinan", "Maanshan NPP")
-   - developer: developer, OEM, or utility (e.g. "Ørsted", "CIP", "Taipower", "Vestas", "Doosan Enerbility")
-   - agency: government ministry / regulator (e.g. "MOEA", "MOENV", "METI", "MOTIE", "BOEM", "Nuclear Safety Commission")
-   - country: market country/region (e.g. "Taiwan", "Japan", "South Korea", "UK", "US", "Europe")
-   - event_type: orthogonal event classification — pick the single best value from: ${EVENT_TYPES.map((v) => `"${v}"`).join(', ')} (use "fisheries_dispute" for漁業補償/fishermen compensation protests; "security_incident" for subsea cable sabotage/gray-zone damage/maritime security; "termination" for contract exits/delistings; "delay" for schedule slippage)
+   - project: wind farm / project / power plant name (e.g. "Hai Long", "Fengmiao", "Youde", "Akita", "Sinan", "Star of the South", "Maanshan NPP")
+   - developer: developer, OEM, or utility (e.g. "Ørsted", "CIP", "Taipower", "Vestas", "Doosan Enerbility", "Cathay Life")
+   - agency: government ministry / regulator (e.g. "MOEA", "MOENV", "METI", "OCCTO", "MOTIE", "KPX", "BOEM", "Nuclear Safety Commission", "Ocean Conservation Administration", "Philippines DOE", "Singapore EMA")
+   - country: market country/region (e.g. "Taiwan", "Japan", "South Korea", "Australia", "Philippines", "Vietnam", "Singapore", "UK", "US", "Europe")
+   - event_type: orthogonal event classification — pick the single best value from: ${EVENT_TYPES.map((v) => `"${v}"`).join(', ')} (use "fisheries_dispute" for 漁業補償/fishermen compensation protests; "security_incident" for subsea cable sabotage/gray-zone damage/cybersecurity/remote access bans; "legal_dispute" for WTO complaints/arbitration/lawsuits/injunctions/critical mineral export controls/tariffs/anti-dumping; "incident" for blade failure/fire/safety incidents; "decommissioning" for blade recycling/end-of-life/decommissioning; "corporate_ma" for M&A/JVs/merger clearance; "policy_ruling" for carbon pricing/ETS/CBAM/CHPS/GX-ETS/auction rules; "termination" for contract exits/delistings; "delay" for schedule slippage)
    - confidence: number between 0 and 1 indicating extraction certainty.
 
 Input:

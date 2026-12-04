@@ -20,11 +20,15 @@ import {
   classifyArticleTopics,
   cleanSource,
   determineArticleScope,
+  evaluateApacEnergySystemGate,
+  evaluateJapanEnergySystemGate,
+  evaluateKoreaEnergySystemGate,
   evaluateTaiwanEnergySystemGate,
   evaluateWindGate,
   extractArticleFeatures,
   getSourcePriority,
   isOnshoreOnlyArticle,
+  normalizeSocialPostTitleAndSummary,
 } from './serverTextUtils.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -502,7 +506,7 @@ export function backfillStoredArticles(): {
 
   const updateRowStmt = db.prepare(
     `UPDATE articles
-     SET source = ?, scope = ?, topics_json = ?, features_json = ?, entities_json = ?
+     SET title = ?, summary = ?, source = ?, scope = ?, topics_json = ?, features_json = ?, entities_json = ?
      WHERE id = ?`
   );
   const deleteRowStmt = db.prepare('DELETE FROM articles WHERE id = ?');
@@ -526,7 +530,11 @@ export function backfillStoredArticles(): {
         }
       }
 
-      const fullText = `${row.title} ${row.summary}`;
+      const normalizedSocial = normalizeSocialPostTitleAndSummary(row.title, row.summary, nextSource);
+      const nextTitle = normalizedSocial.title;
+      const nextSummary = normalizedSocial.summary;
+
+      const fullText = `${nextTitle} ${nextSummary}`;
       const isDedicatedWind = DEDICATED_WIND_FEED_URL.test(row.feed_url);
       const passedWindGate = evaluateWindGate(fullText).passed;
       const twEnergyMatched =
@@ -534,12 +542,47 @@ export function backfillStoredArticles(): {
         !isDedicatedWind &&
         !passedWindGate &&
         evaluateTaiwanEnergySystemGate({
-          title: row.title,
+          title: nextTitle,
           source: nextSource,
-          summary: row.summary,
+          summary: nextSummary,
+        });
+      const jpEnergyMatched =
+        regions.includes('japan') &&
+        !isDedicatedWind &&
+        !passedWindGate &&
+        evaluateJapanEnergySystemGate({
+          title: nextTitle,
+          source: nextSource,
+          summary: nextSummary,
+        });
+      const krEnergyMatched =
+        regions.includes('korea') &&
+        !isDedicatedWind &&
+        !passedWindGate &&
+        evaluateKoreaEnergySystemGate({
+          title: nextTitle,
+          source: nextSource,
+          summary: nextSummary,
+        });
+      const apacEnergyMatched =
+        regions.includes('apac') &&
+        !isDedicatedWind &&
+        !passedWindGate &&
+        evaluateApacEnergySystemGate({
+          title: nextTitle,
+          source: nextSource,
+          summary: nextSummary,
         });
 
-      if (isOnshoreOnlyArticle(fullText) || (!isDedicatedWind && !passedWindGate && !twEnergyMatched)) {
+      if (
+        isOnshoreOnlyArticle(fullText) ||
+        (!isDedicatedWind &&
+          !passedWindGate &&
+          !twEnergyMatched &&
+          !jpEnergyMatched &&
+          !krEnergyMatched &&
+          !apacEnergyMatched)
+      ) {
         deleteRowStmt.run(row.id);
         if (row.cluster_id) {
           decClusterStmt.run(row.cluster_id);
@@ -550,8 +593,8 @@ export function backfillStoredArticles(): {
 
       const nextScope = determineArticleScope(fullText, isDedicatedWind, passedWindGate);
       const rawCats = safeJsonParse<string[]>(row.topics_json, []);
-      const nextTopics = classifyArticleTopics(row.title, row.summary, rawCats, { scope: nextScope });
-      const nextFeatures = extractArticleFeatures(row.title, row.summary, nextSource, nextTopics);
+      const nextTopics = classifyArticleTopics(nextTitle, nextSummary, rawCats, { scope: nextScope });
+      const nextFeatures = extractArticleFeatures(nextTitle, nextSummary, nextSource, nextTopics);
 
       const parsedEnt = safeJsonParse<ArticleEntities | null>(row.entities_json, null);
       const hasLegacyEventType =
@@ -565,6 +608,8 @@ export function backfillStoredArticles(): {
       const nextTopicsJson = JSON.stringify(nextTopics);
       const nextFeaturesJson = JSON.stringify(nextFeatures);
       if (
+        nextTitle !== row.title ||
+        nextSummary !== row.summary ||
         nextSource !== row.source ||
         nextScope !== row.scope ||
         nextTopicsJson !== row.topics_json ||
@@ -572,6 +617,8 @@ export function backfillStoredArticles(): {
         nextEntitiesJson !== row.entities_json
       ) {
         updateRowStmt.run(
+          nextTitle,
+          nextSummary,
           nextSource,
           nextScope,
           nextTopicsJson,
