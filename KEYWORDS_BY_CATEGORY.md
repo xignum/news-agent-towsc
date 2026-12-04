@@ -230,15 +230,16 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 Applied across categories to keep offshore wind signals sharp while preserving Taiwan energy-system context:
 
 1. **Project Risk & Exits (`Project Risk & Exits`):** Tracks developer exits, administrative contract terminations, forfeited performance bonds, delistings, restructurings, and schedule delays (`違約`, `解約`, `撤資`, `退場`, `終止契約`, `停工`, `延宕`, `保證金`, `沒收保證金`, `下市`, `法電再生能源`, `工程會爭議調解`, `停損`, `虧損擴大`, `重組`, `stop-work order`, `lease suspension`, `force majeure`, `cost overrun`, `undersubscribed`).
-2. **Regional Energy System Lanes (`Power Market & Grid`, `Energy Mix & Policy`):** Replaces the retired `Non-Wind` bucket across `+ Energy Context` on **Taiwan**, **Japan**, **Korea**, and **Other APAC**:
+2. **Regional Energy System Lanes (`Power Market & Grid`, `Energy Mix & Policy`):** Replaces the retired `Non-Wind` bucket across `+ Energy Context` on **Taiwan**, **China**, **Japan**, **Korea**, and **Other APAC**:
    - **Taiwan (`evaluateTaiwanEnergySystemGate`):** Tariffs, Taipower finances, reserve margins, E-dReg/dReg/sReg, `用電需求成長`/`用電成長`/`power siege`/`fab power`, `核管法`, carbon pricing (`TW-ETS`, `EU ETS`, `UK CBAM`, `QCPS`, `自主減量計畫`, `優惠費率`, `高碳洩漏風險`, `CBAM Article 9`), `CCUS`/guarded `CCS`/`PtX`/`e-methanol`/hydrogen/ammonia, `532配比`, guarded solar (`31.2 GW`/`太陽光電`/`光電`/`農地`/`水面型光電`/`汰換`), guarded geothermal (`深層地熱`/`EGS`/`土場`/`仁澤`/`冬山`/`圓山`/`大屯山`/`中油`/`豐宇綠能`), ocean energy (`Eco Wave`/`海洋能`/`波浪發電`).
+   - **China (`evaluateChinaEnergySystemGate`):** `全国碳市场`/`碳市场`/`CCER`, `绿电`/`绿证`, `电力市场`/`电力现货`, `特高压`/`柔性直流`, `新型储能`/`抽水蓄能`, `新能源消纳`/`电网消纳`, `煤电转型`, `双碳`/`能源法`, `绿氢`/`绿氨`/`绿色甲醇`/`CCUS`, `算力中心`/`数据中心用电`.
    - **Japan (`evaluateJapanEnergySystemGate`):** `GX-ETS`, `GXリーグ`, `GX推進法`, `GX経済移行債`, `排出量取引`, `カーボンプライシング`, `水素基本戦略`, `アンモニア混焼`, `CCS回収`, `長期脱炭素電源オークション`, `第6/7次エネルギー基本計画`, `OCCTO`, `系統増強`, `連系線`, `系統用蓄電池`/`BESS`, `出力制御`, `ワット・ビット連携`.
    - **Korea (`evaluateKoreaEnergySystemGate`):** `K-ETS`, `배출권거래제`, `탄소국경조정제도`, `CHPS`, `청정수소`, `암모니아 혼소`, `탄소포집`, `전력수급기본계획`/`전기본`, `KPX`, `계통연계`, `계통포화`, `출력제어`, `차세대 원전`/`SMR`, `데이터센터 전력` *(blocks Czech nuclear exports via `FOREIGN_FOR_KR`)*.
    - **Other APAC (`evaluateApacEnergySystemGate`):** Cross-border power imports and corporate PPAs (`Sun Cable`, `ASEAN Power Grid`, Singapore 6 GW low-carbon imports, Vietnam `DPPA`).
 3. **Orthogonal Event & Feature Signals:** `event_type` includes `corporate_ma`, `decommissioning`, `legal_dispute`, `security_incident`, `fisheries_dispute`, `policy_ruling`, `incident`, etc., paired with `entity:safety_incidents`, `entity:security_legal`, `entity:circularity`, `entity:ecology`, `entity:typhoon_resilience`, `entity:workforce_gwo`, `entity:carbon_pricing`, `entity:critical_minerals`, `entity:hydrogen_ccus`, `entity:ma_investors`, `entity:solar_pv`, `entity:geothermal`, and `entity:ocean_energy`.
 4. **Pure-Onshore Exclusion (`passesPureOnshoreExclusion`):** Articles mentioning onshore wind without `offshore` / `floating` context are dropped, while offshore wind grid-connection / onshore substation articles are preserved.
 5. **Cross-Category Multi-Tagging:** Articles can hold up to 3 tags across all 15 topic tags.
-6. **Mainland China / Off-Topic Exclusion (`scoreTaiwanRelevance` / `Japan` / `Korea` / `Apac`):** Blocks mainland wire outlets (`BLOCKED_PRC_SOURCES`) and mainland-only wind farm provinces/SOEs (`PRC_ONLY_TERMS`) on regional tabs unless a local project/entity is also involved, and guards the `+2` publisher boost against foreign-geo stories (including Czech nuclear export guards on JP/KR).
+6. **Mainland China / Off-Topic Exclusion (`scoreTaiwanRelevance` / `China` / `Japan` / `Korea` / `Apac`):** Dedicated **China** tab scores mainland outlets and entities (`CN_PUBLISHER`, `CN_STRONG_ENTITIES`, `CN_PLACE_ENTITIES`) positively via `scoreChinaRelevance`, while `BLOCKED_PRC_SOURCES` and `PRC_ONLY_TERMS` continue to keep mainland-only stories isolated from **Taiwan**, **Japan**, **Korea**, and **Other APAC**.
 
 ---
 
@@ -283,9 +284,10 @@ Applied across categories to keep offshore wind signals sharp while preserving T
 
 **UI Indicator:** `Social` pill badge next to `LinkedIn` / `Facebook` source labels (`ArticleList.tsx`)
 
-- **Built-in Google News Social RSS Feeds (`hubIngest.ts`, `when:14d`, 12 active feeds covering 28 tracked company pages + general social queries):**
+- **Built-in Google News Social RSS Feeds (`hubIngest.ts`, `when:14d`, 13 active feeds covering 28 tracked company pages + general social queries):**
   - **Global (4 feeds):** Broad `site:linkedin.com/{posts,pulse,company}` & `site:facebook.com`, plus targeted company feeds covering 14 LinkedIn pages (`Boskalis`, `Clarksons`, `DEME`, `Jan De Nul`, `Van Oord`, `GE Vernova`, `Siemens Gamesa`, `Vestas`, `Fugro`, `Subsea 7`, `TechnipFMC`, `Iberdrola`, `Ørsted`, `RWE`) and 9 Facebook pages (`DEME`, `Jan De Nul`, `Van Oord`, `GE Vernova`, `Siemens Gamesa`, `Vestas`, `Fugro`, `Subsea 7`, `Iberdrola`)
   - **Taiwan (ZH-TW & EN, 3 feeds):** Public LinkedIn & Facebook posts covering Taiwan developers (`沃旭`/`風睿`/`海龍`/`渢妙`), `TOWIA`, `MIRDC`, `TIWTC`, green-power deals, plus tracked TW company LinkedIn/Facebook pages (`ITRI`, `Delta Electronics`, `TSMC`, `MediaTek`)
+  - **China (EN/ZH, 1 feed):** Public LinkedIn & Facebook posts covering China offshore wind, `Mingyang`, `Goldwind`, `Envision`, and `CWEA`
   - **Japan (JA & EN, 2 feeds):** Public LinkedIn & Facebook posts covering `洋上風力`, `FLOWRA`, `JWPA`, `METI`, and `JERA`
   - **Korea (KO & EN, 2 feeds):** Public LinkedIn & Facebook posts covering `해상풍력`, `부유식`, `Bandibuli`/`Firefly`, and `Sinan`
   - **Other APAC (EN, 1 feed):** Public LinkedIn & Facebook posts covering `Australia`/`Gippsland`, `Philippines`/`GEA-5`, `Vietnam`, `Singapore`, `Sun Cable`, and `DPPA`

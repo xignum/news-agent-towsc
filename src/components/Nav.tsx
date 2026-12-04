@@ -66,6 +66,16 @@ export default function Nav({
           Taiwan
         </button>
         <button
+          onClick={() => onSelectCategory('china')}
+          className={`hover:underline cursor-pointer transition-colors ${
+            currentCategory === 'china'
+              ? 'font-bold text-gray-900 dark:text-white underline'
+              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+          }`}
+        >
+          China
+        </button>
+        <button
           onClick={() => onSelectCategory('japan')}
           className={`hover:underline cursor-pointer transition-colors ${
             currentCategory === 'japan'

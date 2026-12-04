@@ -114,7 +114,7 @@ export interface Article {
   relatedSources?: RelatedSource[];
 }
 
-export type FeedCategory = 'taiwan' | 'japan' | 'korea' | 'apac' | 'global' | 'all';
+export type FeedCategory = 'taiwan' | 'china' | 'japan' | 'korea' | 'apac' | 'global' | 'all';
 
 export type FeedSortMode = 'top' | 'latest' | 'older';
 

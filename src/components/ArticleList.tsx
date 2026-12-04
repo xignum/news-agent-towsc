@@ -198,7 +198,11 @@ export default function ArticleList({
   }, [articles]);
 
   const supportsEnergyContext =
-    category === 'taiwan' || category === 'japan' || category === 'korea' || category === 'apac';
+    category === 'taiwan' ||
+    category === 'china' ||
+    category === 'japan' ||
+    category === 'korea' ||
+    category === 'apac';
 
   const energyContextCount = useMemo(() => {
     if (!supportsEnergyContext) return 0;
@@ -676,7 +680,7 @@ export default function ArticleList({
                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                     }`}
                   >
-                    繁中
+                    {category === 'china' ? '中文' : '繁中'}
                   </button>
                 )}
                 {availableLanguages.has('ja') && (
@@ -1064,7 +1068,9 @@ export default function ArticleList({
           const isNonEnglish = Boolean(article.language && article.language !== 'en');
           const langBadgeLabel =
             article.language === 'zh'
-              ? '繁中'
+              ? category === 'china'
+                ? '中文'
+                : '繁中'
               : article.language === 'ja'
                 ? '日本語'
                 : article.language === 'ko'
@@ -1125,13 +1131,15 @@ export default function ArticleList({
                     {article.scope === 'energy_system'
                       ? category === 'apac'
                         ? 'APAC Energy Context'
-                        : category === 'japan'
-                          ? 'JP Energy Context'
-                          : category === 'korea'
-                            ? 'KR Energy Context'
-                            : category === 'taiwan'
-                              ? 'TW Energy Context'
-                              : 'Energy Context'
+                        : category === 'china'
+                          ? 'CN Energy Context'
+                          : category === 'japan'
+                            ? 'JP Energy Context'
+                            : category === 'korea'
+                              ? 'KR Energy Context'
+                              : category === 'taiwan'
+                                ? 'TW Energy Context'
+                                : 'Energy Context'
                       : 'Other Renewable'}
                   </span>
                 )}

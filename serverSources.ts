@@ -1,6 +1,6 @@
 import type { FeedSourceRow } from './src/types.ts';
 
-export type GoogleNewsLocale = 'en' | 'en-GB' | 'zh-TW' | 'ja' | 'ko';
+export type GoogleNewsLocale = 'en' | 'en-GB' | 'zh-TW' | 'zh-CN' | 'ja' | 'ko';
 
 export function buildMasterSourcesCatalog(
   googleNewsRss: (query: string, locale: GoogleNewsLocale) => string
@@ -1227,8 +1227,170 @@ export function buildMasterSourcesCatalog(
     },
 
     // =========================================================================
+    // 4C. CHINA
+    // =========================================================================
+    {
+      category: 'China - Search Query (EN Broad)',
+      website: 'Google News (EN-US) - China Offshore Wind',
+      links: googleNewsRss(
+        'China ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d',
+        'en'
+      ),
+      description: 'English-language news on Chinese offshore wind, deep-water floating wind, and provincial auctions.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Search Query (EN Provinces & OEMs)',
+      website: 'Google News (EN-US) - Yangjiang, Guangdong, Mingyang, Goldwind & SOEs',
+      links: googleNewsRss(
+        '(Yangjiang OR Guangdong OR Jiangsu OR Fujian OR Hainan OR Shandong OR Mingyang OR Goldwind OR Envision OR "Three Gorges" OR CGN OR "Shanghai Electric" OR "Dongfang Electric" OR Sany OR CWEA) ("offshore wind" OR "wind turbine" OR wind) when:7d',
+        'en'
+      ),
+      description: 'Tracks Chinese coastal wind hubs, OEMs (Mingyang, Goldwind, Envision, Shanghai Electric, Dongfang Electric, Sany), SOEs (Three Gorges, CGN), and CWEA.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Search Query (ZH-CN Core)',
+      website: 'Google News (ZH-CN) - Core 海上风电',
+      links: googleNewsRss('海上风电 when:7d', 'zh-CN'),
+      description: 'Core Simplified Chinese offshore wind feed across mainland industry, provincial tender, and financial press.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Search Query (ZH-CN Deep)',
+      website: 'Google News (ZH-CN) - Provinces, SOEs, OEMs & NEA',
+      links: googleNewsRss(
+        '(海上风电 OR 漂浮式风电 OR 深远海风电) (阳江 OR 广东 OR 江苏 OR 福建 OR 山东 OR 海南 OR 浙江 OR 广西 OR 辽宁 OR 三峡 OR 中广核 OR 国家电投 OR 华能 OR 龙源电力 OR 明阳智能 OR 金风科技 OR 远景能源 OR 东方电气 OR 电气风电 OR 三一重能 OR 国家能源局) when:7d',
+        'zh-CN'
+      ),
+      description: 'Tracks mainland deep-water/floating offshore wind, coastal provinces, state developers, Chinese turbine OEMs, and NEA.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Search Query (ZH-CN Press & Gov site:)',
+      website: 'Google News (ZH-CN) - China Trade Press, Finance & NEA',
+      links: googleNewsRss(
+        '(海上风电 OR 漂浮式风电 OR 风电) (site:cwea.org.cn OR site:bjx.com.cn OR site:cnenergynews.cn OR site:in-en.com OR site:chinawindnews.com OR site:nea.gov.cn OR site:thepaper.cn OR site:yicai.com OR site:cls.cn OR site:caixin.com OR site:cs.com.cn OR site:stcn.com OR site:news.cn) when:7d',
+        'zh-CN'
+      ),
+      description: 'Indexes CWEA, Polaris Wind (北极星), China Energy News, In-En, China Wind News, NEA, The Paper, Yicai, Cailian Press, Caixin, CS.com.cn, STCN, and Xinhua.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Search Query (ZH-CN Energy System)',
+      website: 'Google News (ZH-CN) - China Power Market, Green Certs, UHV & Storage',
+      links: googleNewsRss(
+        '(电力市场 OR 绿电 OR 绿证 OR 碳市场 OR 特高压 OR 新型储能 OR 海上风电) (国家能源局 OR 国家电网 OR 南方电网 OR 三峡 OR 中广核 OR 国家电投 OR 华能 OR 龙源电力) when:7d',
+        'zh-CN'
+      ),
+      description: 'Tracks mainland power market reform, green certificates, national carbon market, UHV transmission, and energy storage.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Search Query (ZH-TW)',
+      website: 'Google News (ZH-TW) - 中國離岸風電動態',
+      links: googleNewsRss('(中國 OR 大陸) (離岸風電 OR 漂浮式風電 OR 海上風電) when:7d', 'zh-TW'),
+      description: 'Traditional Chinese reporting on mainland China offshore and floating wind capacity and OEM developments.',
+      kind: 'feed',
+    },
+    {
+      category: 'China - Social Media (LinkedIn & Facebook)',
+      website: 'Google News Social (EN/ZH) - China Wind LinkedIn & Facebook',
+      links: googleNewsRss(
+        '(China ("offshore wind" OR "floating wind" OR Mingyang OR Goldwind OR Envision OR CWEA) OR 海上风电 OR 明阳智能 OR 金风科技) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
+        'en'
+      ),
+      description: 'Public LinkedIn and Facebook posts covering China offshore wind projects, Mingyang, Goldwind, Envision, and CWEA.',
+      kind: 'feed',
+    },
+
+    // =========================================================================
     // 5. PORTALS & OUTLETS INDEXED VIA GOOGLE NEWS (site:)
     // =========================================================================
+    {
+      category: 'China - Policies & Industry (Indexed site:)',
+      website: 'National Energy Administration (国家能源局 NEA)',
+      links: 'https://www.nea.gov.cn/',
+      description: 'China National Energy Administration five-year wind/renewable plans, green power policies, and provincial capacity notices (indexed via site:nea.gov.cn).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Windfarms & Supply Chain (Indexed site:)',
+      website: 'Polaris Wind Power Network (北极星风力发电网)',
+      links: 'https://wind.bjx.com.cn/',
+      description: 'Major Chinese wind industry trade portal covering offshore tenders, provincial allocations, and OEM bids (indexed via site:bjx.com.cn).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Policies & Energy (Indexed site:)',
+      website: 'China Energy News (中国能源报)',
+      links: 'https://www.cnenergynews.cn/',
+      description: 'Official mainland energy industry newspaper covering offshore wind, UHV grid integration, and energy policy (indexed via site:cnenergynews.cn).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Windfarms & Supply Chain (Indexed site:)',
+      website: 'International Energy Network (国际能源网)',
+      links: 'https://www.in-en.com/',
+      description: 'Chinese renewable energy portal covering offshore wind construction, turbine contracts, and power markets (indexed via site:in-en.com).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Windfarms & Supply Chain (Indexed site:)',
+      website: 'China Wind News (每日风电)',
+      links: 'https://www.chinawindnews.com/',
+      description: 'Dedicated Chinese wind news outlet covering offshore wind farms, turbine launches, and developer tenders (indexed via site:chinawindnews.com).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - News & Policy (Indexed site:)',
+      website: 'The Paper (澎湃新闻)',
+      links: 'https://www.thepaper.cn/',
+      description: 'Mainland news outlet covering energy transition, offshore wind projects, and provincial industrial policy (indexed via site:thepaper.cn).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Business & Finance (Indexed site:)',
+      website: 'Yicai (第一财经)',
+      links: 'https://www.yicai.com/',
+      description: 'Mainland financial daily covering offshore wind OEMs, power market reforms, and green finance (indexed via site:yicai.com).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Business & Finance (Indexed site:)',
+      website: 'Cailian Press (财联社)',
+      links: 'https://www.cls.cn/',
+      description: 'Real-time Chinese financial news wire covering listed wind OEMs, power grid investments, and tenders (indexed via site:cls.cn).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Business & Finance (Indexed site:)',
+      website: 'Caixin (财新)',
+      links: 'https://www.caixin.com/',
+      description: 'Chinese investigative business and policy reporting on power markets, carbon trading, and wind infrastructure (indexed via site:caixin.com).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Business & Finance (Indexed site:)',
+      website: 'China Securities Journal (中国证券报)',
+      links: 'https://www.cs.com.cn/',
+      description: 'Mainland securities newspaper covering listed wind turbine, cable, and utility announcements (indexed via site:cs.com.cn).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - Business & Finance (Indexed site:)',
+      website: 'Securities Times (证券时报)',
+      links: 'https://www.stcn.com/',
+      description: 'Mainland financial outlet covering wind supply chain orders, exports, and renewable earnings (indexed via site:stcn.com).',
+      kind: 'indexed_portal',
+    },
+    {
+      category: 'China - News & Policy (Indexed site:)',
+      website: 'Xinhuanet (新华网)',
+      links: 'https://www.news.cn/',
+      description: 'National news wire covering China offshore wind commissioning milestones, UHV grids, and NEA announcements (indexed via site:news.cn).',
+      kind: 'indexed_portal',
+    },
     {
       category: 'Taiwan - Policies (Indexed site:)',
       website: 'Ministry of Environment - EIA System (環境部環評書件查詢系統)',
@@ -3117,7 +3279,7 @@ export function buildMasterSourcesCatalog(
       category: 'Global - Associations (Indexed site:)',
       website: 'Chinese Wind Energy Association (CWEA)',
       links: 'https://www.cwea.org.cn/',
-      description: 'Wind energy association statistics and industry policy reference (filtered through strict regional guards; indexed via site:cwea.org.cn).',
+      description: 'China Wind Energy Association statistics and industry policy reference (powers China tab and global association index; indexed via site:cwea.org.cn).',
       kind: 'indexed_portal',
     },
     {

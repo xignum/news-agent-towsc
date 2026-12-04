@@ -21,6 +21,7 @@ import {
   cleanSource,
   determineArticleScope,
   evaluateApacEnergySystemGate,
+  evaluateChinaEnergySystemGate,
   evaluateJapanEnergySystemGate,
   evaluateKoreaEnergySystemGate,
   evaluateTaiwanEnergySystemGate,
@@ -546,6 +547,15 @@ export function backfillStoredArticles(): {
           source: nextSource,
           summary: nextSummary,
         });
+      const cnEnergyMatched =
+        regions.includes('china') &&
+        !isDedicatedWind &&
+        !passedWindGate &&
+        evaluateChinaEnergySystemGate({
+          title: nextTitle,
+          source: nextSource,
+          summary: nextSummary,
+        });
       const jpEnergyMatched =
         regions.includes('japan') &&
         !isDedicatedWind &&
@@ -579,6 +589,7 @@ export function backfillStoredArticles(): {
         (!isDedicatedWind &&
           !passedWindGate &&
           !twEnergyMatched &&
+          !cnEnergyMatched &&
           !jpEnergyMatched &&
           !krEnergyMatched &&
           !apacEnergyMatched)

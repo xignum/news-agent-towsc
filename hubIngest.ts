@@ -14,6 +14,7 @@ import {
   detectLanguage,
   determineArticleScope,
   evaluateApacEnergySystemGate,
+  evaluateChinaEnergySystemGate,
   evaluateJapanEnergySystemGate,
   evaluateKoreaEnergySystemGate,
   evaluateTaiwanEnergySystemGate,
@@ -25,6 +26,7 @@ import {
   normalizeFeedSourceName,
   normalizeSocialPostTitleAndSummary,
   scoreApacRelevance,
+  scoreChinaRelevance,
   scoreJapanRelevance,
   scoreKoreaRelevance,
   scoreTaiwanRelevance,
@@ -59,7 +61,7 @@ const __dirname = path.dirname(__filename);
 
 export function googleNewsRss(
   query: string,
-  locale: 'en' | 'en-GB' | 'zh-TW' | 'ja' | 'ko'
+  locale: 'en' | 'en-GB' | 'zh-TW' | 'zh-CN' | 'ja' | 'ko'
 ): string {
   const encoded = encodeURIComponent(query);
   if (locale === 'en') {
@@ -73,6 +75,9 @@ export function googleNewsRss(
   }
   if (locale === 'ko') {
     return `https://news.google.com/rss/search?q=${encoded}&hl=ko&gl=KR&ceid=KR:ko`;
+  }
+  if (locale === 'zh-CN') {
+    return `https://news.google.com/rss/search?q=${encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`;
   }
   return `https://news.google.com/rss/search?q=${encoded}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant`;
 }
@@ -449,8 +454,48 @@ export const APAC_FEEDS = [
   ),
 ];
 
+export const CHINA_FEEDS = [
+  'https://www.offshorewind.biz/feed/',
+  'https://services.rechargenews.com/api/feed/rss',
+  'https://asia.nikkei.com/rss/feed/nar',
+  'https://windtaiwan.com/Article.aspx?cate=ARC00005',
+  googleNewsRss(
+    'China ("offshore wind" OR "floating wind" OR "wind farm" OR "wind power") when:7d',
+    'en'
+  ),
+  googleNewsRss(
+    '(Yangjiang OR Guangdong OR Jiangsu OR Fujian OR Hainan OR Shandong OR Mingyang OR Goldwind OR Envision OR "Three Gorges" OR CGN OR "Shanghai Electric" OR "Dongfang Electric" OR Sany OR CWEA) ("offshore wind" OR "wind turbine" OR wind) when:7d',
+    'en'
+  ),
+  googleNewsRss('海上风电 when:7d', 'zh-CN'),
+  googleNewsRss(
+    '(海上风电 OR 漂浮式风电 OR 深远海风电) (阳江 OR 广东 OR 江苏 OR 福建 OR 山东 OR 海南 OR 浙江 OR 广西 OR 辽宁 OR 三峡 OR 中广核 OR 国家电投 OR 华能 OR 龙源电力 OR 明阳智能 OR 金风科技 OR 远景能源 OR 东方电气 OR 电气风电 OR 三一重能 OR 国家能源局) when:7d',
+    'zh-CN'
+  ),
+  googleNewsRss(
+    '(海上风电 OR 漂浮式风电 OR 风电) (site:cwea.org.cn OR site:bjx.com.cn OR site:cnenergynews.cn OR site:in-en.com OR site:chinawindnews.com OR site:nea.gov.cn OR site:thepaper.cn OR site:yicai.com OR site:cls.cn OR site:caixin.com OR site:cs.com.cn OR site:stcn.com OR site:news.cn) when:7d',
+    'zh-CN'
+  ),
+  googleNewsRss(
+    '(电力市场 OR 绿电 OR 绿证 OR 碳市场 OR 特高压 OR 新型储能 OR 海上风电) (国家能源局 OR 国家电网 OR 南方电网 OR 三峡 OR 中广核 OR 国家电投 OR 华能 OR 龙源电力) when:7d',
+    'zh-CN'
+  ),
+  googleNewsRss('(中國 OR 大陸) (離岸風電 OR 漂浮式風電 OR 海上風電) when:7d', 'zh-TW'),
+  googleNewsRss(
+    '(China ("offshore wind" OR "floating wind" OR Mingyang OR Goldwind OR Envision OR CWEA) OR 海上风电 OR 明阳智能 OR 金风科技) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
+    'en'
+  ),
+];
+
 export const ALL_FEEDS = Array.from(
-  new Set([...GLOBAL_FEEDS, ...TAIWAN_FEEDS, ...JAPAN_FEEDS, ...KOREA_FEEDS, ...APAC_FEEDS])
+  new Set([
+    ...GLOBAL_FEEDS,
+    ...TAIWAN_FEEDS,
+    ...CHINA_FEEDS,
+    ...JAPAN_FEEDS,
+    ...KOREA_FEEDS,
+    ...APAC_FEEDS,
+  ])
 );
 
 export function parseCustomSocialFeeds(raw = process.env.CUSTOM_SOCIAL_FEEDS): string[] {
@@ -477,14 +522,15 @@ export function getEffectiveAllFeeds(): string[] {
 
 const GLOBAL_FEED_SET = new Set(GLOBAL_FEEDS);
 const TAIWAN_FEED_SET = new Set(TAIWAN_FEEDS);
+const CHINA_FEED_SET = new Set(CHINA_FEEDS);
 const JAPAN_FEED_SET = new Set(JAPAN_FEEDS);
 const KOREA_FEED_SET = new Set(KOREA_FEEDS);
 const APAC_FEED_SET = new Set(APAC_FEEDS);
 
 export interface FeedDefinition {
   url: string;
-  regions: ('taiwan' | 'japan' | 'korea' | 'apac' | 'global')[];
-  publisherRegion: 'taiwan' | 'japan' | 'korea' | 'apac' | 'global' | 'mixed';
+  regions: ('taiwan' | 'china' | 'japan' | 'korea' | 'apac' | 'global')[];
+  publisherRegion: 'taiwan' | 'china' | 'japan' | 'korea' | 'apac' | 'global' | 'mixed';
   tier: 1 | 2 | 3;
   dedicatedWind: boolean;
 }
@@ -494,8 +540,9 @@ const TIER_2_GENERAL_FEED_URL =
   /electrek\.co|marinelink\.com|shipuniverse\.com|seatrade-maritime\.com|powermag\.com|rtoinsider\.com|latitudemedia\.com|nytimes\.com|mt\.co\.kr|segye\.com|newstapa\.org|ettoday|news\.ltn\.com\.tw|udn\.com\/rssfeed|cdns\.com\.tw|japantimes\.co\.jp|nhk\.or\.jp/i;
 
 function classifyFeedDefinition(url: string): FeedDefinition {
-  const regions: ('taiwan' | 'japan' | 'korea' | 'apac' | 'global')[] = [];
+  const regions: ('taiwan' | 'china' | 'japan' | 'korea' | 'apac' | 'global')[] = [];
   if (TAIWAN_FEED_SET.has(url)) regions.push('taiwan');
+  if (CHINA_FEED_SET.has(url)) regions.push('china');
   if (JAPAN_FEED_SET.has(url)) regions.push('japan');
   if (KOREA_FEED_SET.has(url)) regions.push('korea');
   if (APAC_FEED_SET.has(url)) regions.push('apac');
@@ -512,6 +559,8 @@ function classifyFeedDefinition(url: string): FeedDefinition {
       publisherRegion = 'taiwan';
     } else if (TAIWAN_FEED_SET.has(url)) {
       publisherRegion = 'taiwan';
+    } else if (CHINA_FEED_SET.has(url) && !GLOBAL_FEED_SET.has(url)) {
+      publisherRegion = 'china';
     } else if (JAPAN_FEED_SET.has(url)) {
       publisherRegion = 'japan';
     } else if (KOREA_FEED_SET.has(url)) {
@@ -801,6 +850,7 @@ export async function generateDailyDigest(dateStr?: string): Promise<void> {
 
   const byRegion = {
     taiwan: searchArticlesInDb({ region: 'taiwan', days: 2, limit: 15 }),
+    china: searchArticlesInDb({ region: 'china', days: 2, limit: 10 }),
     japan: searchArticlesInDb({ region: 'japan', days: 2, limit: 10 }),
     korea: searchArticlesInDb({ region: 'korea', days: 2, limit: 10 }),
     apac: searchArticlesInDb({ region: 'apac', days: 2, limit: 10 }),
@@ -846,6 +896,7 @@ export async function generateDailyDigest(dateStr?: string): Promise<void> {
   };
 
   addRegionSection('Taiwan Focus', byRegion.taiwan);
+  addRegionSection('China Focus', byRegion.china);
   addRegionSection('Japan Focus', byRegion.japan);
   addRegionSection('Korea Focus', byRegion.korea);
   addRegionSection('Other APAC Focus', byRegion.apac);
@@ -865,6 +916,7 @@ export async function generateDailyDigest(dateStr?: string): Promise<void> {
     topClusters: topClusters.slice(0, 15),
     regions: {
       taiwan: byRegion.taiwan.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
+      china: byRegion.china.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
       japan: byRegion.japan.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
       korea: byRegion.korea.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
       apac: byRegion.apac.map((a) => ({ id: a.id, title: a.title, titleEn: a.titleEn, source: a.source, url: a.canonicalUrl, scope: a.scope, topics: a.topics, entities: a.entities })),
@@ -1052,6 +1104,10 @@ export async function runIngestionCycle(options: {
         (TAIWAN_FEED_SET.has(c.feedUrl) || isCustomSocial) && !c.isDedicatedWindFeed && !hasWindGate
           ? evaluateTaiwanEnergySystemGate(c)
           : false;
+      const cnEnergySystemGate =
+        (CHINA_FEED_SET.has(c.feedUrl) || isCustomSocial) && !c.isDedicatedWindFeed && !hasWindGate
+          ? evaluateChinaEnergySystemGate(c)
+          : false;
       const jpEnergySystemGate =
         (JAPAN_FEED_SET.has(c.feedUrl) || isCustomSocial) && !c.isDedicatedWindFeed && !hasWindGate
           ? evaluateJapanEnergySystemGate(c)
@@ -1078,6 +1134,18 @@ export async function runIngestionCycle(options: {
           }) >= 2
         ) {
           regions.push('taiwan');
+        }
+      }
+      if (CHINA_FEED_SET.has(c.feedUrl) || isCustomSocial) {
+        if (
+          (c.isDedicatedWindFeed || hasWindGate || cnEnergySystemGate) &&
+          scoreChinaRelevance(c, {
+            strongGatePassed,
+            energySystemMatched: cnEnergySystemGate,
+            publisherRegion: pubRegion,
+          }) >= 2
+        ) {
+          regions.push('china');
         }
       }
       if (JAPAN_FEED_SET.has(c.feedUrl) || isCustomSocial) {

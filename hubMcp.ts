@@ -27,11 +27,11 @@ export function createHubMcpServer(): McpServer {
     {
       title: 'Search Offshore Wind Articles',
       description:
-        'Search persisted offshore wind and regional energy-system (Taiwan, Japan, Korea, APAC) articles by keyword, region, scope, topic, language, entity event_type, and time window.',
+        'Search persisted offshore wind and regional energy-system (Taiwan, China, Japan, Korea, APAC) articles by keyword, region, scope, topic, language, entity event_type, and time window.',
       inputSchema: {
         query: z.string().optional().describe('Keyword query matched against title, English translation, summary, full text, and entities'),
         region: z
-          .enum(['taiwan', 'japan', 'korea', 'apac', 'global', 'all'])
+          .enum(['taiwan', 'china', 'japan', 'korea', 'apac', 'global', 'all'])
           .optional()
           .describe('Market focus filter'),
         scope: z
@@ -157,7 +157,7 @@ export function createHubMcpServer(): McpServer {
       description:
         'List event clusters combining multi-language (EN/ZH/JA/KO) coverage of the same offshore wind story.',
       inputSchema: {
-        region: z.enum(['taiwan', 'japan', 'korea', 'apac', 'global', 'all']).optional(),
+        region: z.enum(['taiwan', 'china', 'japan', 'korea', 'apac', 'global', 'all']).optional(),
         days: z.number().int().min(1).max(90).optional().describe('Lookback window in days (default 7)'),
         minSources: z.number().int().min(1).max(20).optional().describe('Minimum articles per cluster (default 1)'),
         limit: z.number().int().min(1).max(100).optional().describe('Maximum clusters to return (default 30)'),

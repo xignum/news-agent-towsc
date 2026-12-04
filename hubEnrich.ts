@@ -309,6 +309,10 @@ function inferHeuristicAgency(text: string): string | null {
   if (/Philippines\s+DOE|\bGEA-?5\b/i.test(text)) return 'Philippines DOE';
   if (/\bEMA\s+Singapore\b|Energy\s+Market\s+Authority/i.test(text)) return 'Singapore EMA';
   if (/\bBOEM\b/i.test(text)) return 'BOEM';
+  if (/國家能源局|国家能源局|National\s+Energy\s+Administration/i.test(text)) {
+    return 'National Energy Administration (NEA)';
+  }
+  if (/國家發改委|国家发改委|\bNDRC\b/i.test(text)) return 'NDRC';
   if (/Crown\s+Estate/i.test(text)) return 'Crown Estate';
   return null;
 }
@@ -319,6 +323,9 @@ export function buildHeuristicEntities(art: StoredArticleRecord): ArticleEntitie
 
   let country: string | null = null;
   if (art.regions.includes('taiwan') || /台灣|臺灣|\bTaiwan\b/i.test(text)) country = 'Taiwan';
+  else if (art.regions.includes('china') || /中國|中国|陽江|阳江|廣東|广东|江蘇|江苏|\bChina\b|\bPRC\b/i.test(text)) {
+    country = 'China';
+  }
   else if (art.regions.includes('japan') || /日本|\bJapan\b/i.test(text)) country = 'Japan';
   else if (art.regions.includes('korea') || /한국|\bKorea\b/i.test(text)) country = 'South Korea';
   else if (/\bAustralia\b|澳洲/i.test(text)) country = 'Australia';
@@ -378,12 +385,12 @@ export async function enrichPendingArticlesWithGemini(limit = 30): Promise<numbe
       const response = await ai.models.generateContent({
         model: GEMINI_ENRICHMENT_MODEL,
         contents: `For each offshore wind / energy system article below:
-1. If language is non-English ('zh', 'ja', 'ko'), translate the headline into concise, natural English as titleEn (preserve project/company names: 海龍->Hai Long, 渢妙->Fengmiao, 大彰化->Greater Changhua, 又德->Youde, 海峽->Hai Xia, 竹風->Chu-Feng, 沃旭->Ørsted, 風睿->Synera, 世紀鋼/世紀風電->Century Wind Power, 森崴->Shinfox, 永冠->Yeong Guan, 東方風能->Dong Fang Offshore, 台船環海->CDWE, 台電->Taipower, 能源署->MOEA EA, 核安會->Nuclear Safety Commission, 區塊開發->Zonal Development). If already English, copy/clean the headline.
+1. If language is non-English ('zh', 'ja', 'ko'), translate the headline into concise, natural English as titleEn (preserve project/company names: 海龍->Hai Long, 渢妙->Fengmiao, 大彰化->Greater Changhua, 又德->Youde, 海峽->Hai Xia, 竹風->Chu-Feng, 沃旭->Ørsted, 風睿->Synera, 世紀鋼/世紀風電->Century Wind Power, 森崴->Shinfox, 永冠->Yeong Guan, 東方風能->Dong Fang Offshore, 台船環海->CDWE, 台電->Taipower, 能源署->MOEA EA, 核安會->Nuclear Safety Commission, 區塊開發->Zonal Development, 明陽智能/明阳智能->Mingyang Smart Energy, 金風科技/金风科技->Goldwind, 遠景能源/远景能源->Envision Energy, 電氣風電/电气风电->Shanghai Electric Wind Power, 東方電氣/东方电气->Dongfang Electric, 三峽集團/三峡集团->China Three Gorges, 中廣核/中广核->CGN, 國家電投/国家电投->SPIC, 龍源電力/龙源电力->Longyuan Power, 國家能源局/国家能源局->NEA). If already English, copy/clean the headline.
 2. Extract structured domain entities (omit optional fields if unknown):
-   - project: wind farm / project / power plant name (e.g. "Hai Long", "Fengmiao", "Youde", "Akita", "Sinan", "Star of the South", "Maanshan NPP")
-   - developer: developer, OEM, or utility (e.g. "Ørsted", "CIP", "Taipower", "Vestas", "Doosan Enerbility", "Cathay Life")
-   - agency: government ministry / regulator (e.g. "MOEA", "MOENV", "METI", "OCCTO", "MOTIE", "KPX", "BOEM", "Nuclear Safety Commission", "Ocean Conservation Administration", "Philippines DOE", "Singapore EMA")
-   - country: market country/region (e.g. "Taiwan", "Japan", "South Korea", "Australia", "Philippines", "Vietnam", "Singapore", "UK", "US", "Europe")
+   - project: wind farm / project / power plant name (e.g. "Hai Long", "Fengmiao", "Youde", "Yangjiang Qingzhou", "Akita", "Sinan", "Star of the South", "Maanshan NPP")
+   - developer: developer, OEM, or utility (e.g. "Ørsted", "CIP", "Taipower", "Vestas", "Mingyang", "Goldwind", "China Three Gorges", "CGN", "Doosan Enerbility", "Cathay Life")
+   - agency: government ministry / regulator (e.g. "MOEA", "MOENV", "NEA", "NDRC", "METI", "OCCTO", "MOTIE", "KPX", "BOEM", "Nuclear Safety Commission", "Ocean Conservation Administration", "Philippines DOE", "Singapore EMA")
+   - country: market country/region (e.g. "Taiwan", "China", "Japan", "South Korea", "Australia", "Philippines", "Vietnam", "Singapore", "UK", "US", "Europe")
    - event_type: orthogonal event classification — pick the single best value from: ${EVENT_TYPES.map((v) => `"${v}"`).join(', ')} (use "fisheries_dispute" for 漁業補償/fishermen compensation protests; "security_incident" for subsea cable sabotage/gray-zone damage/cybersecurity/remote access bans; "legal_dispute" for WTO complaints/arbitration/lawsuits/injunctions/critical mineral export controls/tariffs/anti-dumping; "incident" for blade failure/fire/safety incidents; "decommissioning" for blade recycling/end-of-life/decommissioning; "corporate_ma" for M&A/JVs/merger clearance; "policy_ruling" for carbon pricing/ETS/CBAM/CHPS/GX-ETS/auction rules; "termination" for contract exits/delistings; "delay" for schedule slippage)
    - confidence: number between 0 and 1 indicating extraction certainty.
 

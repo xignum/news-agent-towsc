@@ -9,6 +9,7 @@ import { buildMasterSourcesCatalog } from './serverSources.ts';
 import {
   ALL_FEEDS,
   APAC_FEEDS,
+  CHINA_FEEDS,
   GLOBAL_FEEDS,
   JAPAN_FEEDS,
   KOREA_FEEDS,
@@ -42,7 +43,7 @@ import {
 } from './hubSecurity.ts';
 import { createHubMcpServer } from './hubMcp.ts';
 
-export { GLOBAL_FEEDS, TAIWAN_FEEDS, JAPAN_FEEDS, KOREA_FEEDS, APAC_FEEDS, ALL_FEEDS };
+export { GLOBAL_FEEDS, TAIWAN_FEEDS, CHINA_FEEDS, JAPAN_FEEDS, KOREA_FEEDS, APAC_FEEDS, ALL_FEEDS };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,6 +76,9 @@ function resolveCategoryConfig(rawCategory: string | undefined): {
   categoryName: string;
   feedUrls: string[];
 } {
+  if (rawCategory === 'china') {
+    return { category: 'china', categoryName: 'China Offshore Wind', feedUrls: CHINA_FEEDS };
+  }
   if (rawCategory === 'japan') {
     return { category: 'japan', categoryName: 'Japan Offshore Wind', feedUrls: JAPAN_FEEDS };
   }
@@ -235,10 +239,10 @@ app.post('/api/translate-headlines', async (req, res) => {
 
         const response = await ai.models.generateContent({
           model: GEMINI_ENRICHMENT_MODEL,
-          contents: `Translate each offshore wind & energy news headline (Traditional Chinese, Japanese, or Korean) into concise, natural English suitable for an industry news wire. Preserve company/project names accurately (e.g., 海龍 -> Hai Long, 渢妙 -> Fengmiao, 大彰化 -> Greater Changhua, 沃旭 -> Ørsted, 風睿 -> Synera, 世紀鋼/世紀風電 -> Century Iron & Steel / Century Wind Power, 森崴 -> Shinfox, 永冠 -> Yeong Guan, 東方風能 -> Dong Fang Offshore, 台船環海 -> CDWE, 台電 -> Taipower, 能源署 -> Energy Administration, 經濟部 -> MOEA, 區塊開發 -> Zonal Development, 國產化 -> localization, 洋上風力 -> offshore wind, 浮体式 -> floating, 経産省 -> METI, 東京電力 -> TEPCO, レノバ -> Renova, 三菱商事 -> Mitsubishi Corp., 丸紅 -> Marubeni, 해상풍력 -> offshore wind, 부유식 -> floating, 산업부 -> MOTIE, 한전 -> KEPCO, 두산에너빌리티 -> Doosan Enerbility, 한화오션 -> Hanwha Ocean, 씨에스윈드 -> CS Wind, 세아윈드 -> SeAH Wind, 신안 -> Sinan, 반딧불이 -> Bandibuli). Keep or strip the trailing media outlet tag cleanly, and return every item matching its exact index.\n\nInput:\n${prompt}`,
+          contents: `Translate each offshore wind & energy news headline (Traditional Chinese, Simplified Chinese, Japanese, or Korean) into concise, natural English suitable for an industry news wire. Preserve company/project names accurately (e.g., 海龍 -> Hai Long, 渢妙 -> Fengmiao, 大彰化 -> Greater Changhua, 沃旭 -> Ørsted, 風睿 -> Synera, 世紀鋼/世紀風電 -> Century Iron & Steel / Century Wind Power, 森崴 -> Shinfox, 永冠 -> Yeong Guan, 東方風能 -> Dong Fang Offshore, 台船環海 -> CDWE, 台電 -> Taipower, 能源署 -> Energy Administration, 經濟部 -> MOEA, 區塊開發 -> Zonal Development, 國產化 -> localization, 明阳智能 -> Mingyang Smart Energy, 金风科技 -> Goldwind, 远景能源 -> Envision Energy, 三峡集团 -> China Three Gorges, 中广核 -> CGN, 国家能源局 -> NEA, 洋上風力 -> offshore wind, 浮体式 -> floating, 経産省 -> METI, 東京電力 -> TEPCO, レノバ -> Renova, 三菱商事 -> Mitsubishi Corp., 丸紅 -> Marubeni, 해상풍력 -> offshore wind, 부유식 -> floating, 산업부 -> MOTIE, 한전 -> KEPCO, 두산에너빌리티 -> Doosan Enerbility, 한화오션 -> Hanwha Ocean, 씨에스윈드 -> CS Wind, 세아윈드 -> SeAH Wind, 신안 -> Sinan, 반딧불이 -> Bandibuli). Keep or strip the trailing media outlet tag cleanly, and return every item matching its exact index.\n\nInput:\n${prompt}`,
           config: {
             systemInstruction:
-              'You are a specialized Taiwan, Japan, Korea & APAC offshore wind news translator. Return accurate, concise English headlines matching the input item index.',
+              'You are a specialized Taiwan, China, Japan, Korea & APAC offshore wind news translator. Return accurate, concise English headlines matching the input item index.',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.ARRAY,

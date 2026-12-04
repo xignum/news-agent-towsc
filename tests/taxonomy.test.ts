@@ -9,6 +9,7 @@ import {
   cleanSource,
   determineArticleScope,
   evaluateApacEnergySystemGate,
+  evaluateChinaEnergySystemGate,
   evaluateJapanEnergySystemGate,
   evaluateKoreaEnergySystemGate,
   evaluateTaiwanEnergySystemGate,
@@ -18,6 +19,7 @@ import {
   normalizeFeedSourceName,
   normalizeSocialPostTitleAndSummary,
   scoreApacRelevance,
+  scoreChinaRelevance,
   scoreJapanRelevance,
   scoreKoreaRelevance,
   scoreTaiwanRelevance,
@@ -446,6 +448,25 @@ test('SQLite backfillStoredArticles upgrades legacy Non-Wind/event_type rows, re
       rawPayload: {},
     },
     {
+      id: 'art_legacy_cn_energy',
+      canonicalUrl: 'https://example.com/cn-uhv',
+      originalUrl: 'https://example.com/cn-uhv',
+      title: '国家能源局推动绿证交易与特高压新能源消纳 - 新华网',
+      source: '新华网',
+      summary: '国家电网加快特高压输电工程建设。',
+      pubDate: new Date(now).toUTCString(),
+      pubMs: now,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'zh',
+      scope: 'offshore_wind',
+      topics: ['Government & Policy'],
+      features: [],
+      sourcePriority: 2,
+      regions: ['china', 'all'],
+      feedUrl: 'https://news.google.com/rss/search?q=nea&hl=zh-CN&gl=CN&ceid=CN:zh-Hans',
+      rawPayload: {},
+    },
+    {
       id: 'art_legacy_social_fb',
       canonicalUrl: 'https://www.facebook.com/hailong/posts/123456',
       originalUrl: 'https://www.facebook.com/hailong/posts/123456',
@@ -475,7 +496,7 @@ test('SQLite backfillStoredArticles upgrades legacy Non-Wind/event_type rows, re
   const stats = backfillStoredArticles();
   assert.equal(stats.removedStaleNoise, 1);
   assert.equal(stats.resetLegacyEntities, 1);
-  assert.equal(stats.updatedRows, 4);
+  assert.equal(stats.updatedRows, 5);
 
   const needing = getArticlesNeedingEnrichment(10);
   assert.ok(needing.some((a) => a.id === 'art_legacy_tw_energy'));
@@ -486,6 +507,10 @@ test('SQLite backfillStoredArticles upgrades legacy Non-Wind/event_type rows, re
   assert.equal(found[0].scope, 'energy_system');
   assert.ok(found[0].topics.includes('Power Market & Grid'));
   assert.equal((found[0].topics as string[]).includes('Non-Wind'), false);
+
+  const foundCn = searchArticlesInDb({ query: '绿证', region: 'china', days: 7, limit: 10 });
+  assert.equal(foundCn.length, 1);
+  assert.equal(foundCn[0].scope, 'energy_system');
 
   const foundJp = searchArticlesInDb({ query: 'GX-ETS', days: 7, limit: 10 });
   assert.equal(foundJp.length, 1);
@@ -1123,3 +1148,91 @@ function detectLang(s: string): 'en' | 'zh' | 'ja' | 'ko' {
   if (/[\u4e00-\u9fa5]/.test(s)) return 'zh';
   return 'en';
 }
+
+test('China regional tab captures Simplified/English China offshore wind & energy-system stories while staying isolated from TW/JP/KR/APAC', () => {
+  const cnWindTitle = '阳江海上风电项目全容量并网发电 - 北极星风力发电网';
+  assert.equal(evaluateWindGate(cnWindTitle).passed, true);
+  assert.equal(detectLang(cnWindTitle), 'zh');
+  const cnWindTopics = classifyArticleTopics(cnWindTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(cnWindTopics.includes('Wind Farm Update'));
+  const cnWindFeats = extractArticleFeatures(cnWindTitle, '', '北极星风力发电网', cnWindTopics);
+  assert.ok(cnWindFeats.some((f) => f.key === 'entity:cn_provinces'));
+  assert.ok(
+    scoreChinaRelevance({ title: cnWindTitle, source: '北极星风力发电网', summary: '' }) >= 5
+  );
+
+  const cnFloatingTitle = '明阳智能发布深远海漂浮式风电机组 - 财联社';
+  assert.equal(evaluateWindGate(cnFloatingTitle).passed, true);
+  const cnFloatingTopics = classifyArticleTopics(cnFloatingTitle, '', [], { scope: 'offshore_wind' });
+  assert.ok(cnFloatingTopics.includes('Floating Wind'));
+  const cnFloatingFeats = extractArticleFeatures(cnFloatingTitle, '', '财联社', cnFloatingTopics);
+  assert.ok(cnFloatingFeats.some((f) => f.key === 'entity:mingyang'));
+  assert.ok(scoreChinaRelevance({ title: cnFloatingTitle, source: '财联社', summary: '' }) >= 2);
+  assert.equal(
+    scoreTaiwanRelevance({ title: cnFloatingTitle, source: '财联社', summary: '' }),
+    -99
+  );
+  assert.equal(
+    scoreJapanRelevance({ title: cnFloatingTitle, source: '财联社', summary: '' }),
+    -99
+  );
+  assert.equal(
+    scoreKoreaRelevance({ title: cnFloatingTitle, source: '财联社', summary: '' }),
+    -99
+  );
+  assert.equal(
+    scoreApacRelevance({ title: cnFloatingTitle, source: '财联社', summary: '' }),
+    -99
+  );
+
+  // Pure foreign stories fail scoreChinaRelevance
+  assert.ok(
+    scoreChinaRelevance({
+      title: 'Taiwan Hai Long offshore wind farm reaches first power - Taipei Times',
+      source: 'Taipei Times',
+      summary: '',
+    }) < 2
+  );
+  assert.ok(
+    scoreChinaRelevance({
+      title: 'Japan METI opens Akita offshore wind auction - Nikkei',
+      source: 'Nikkei',
+      summary: '',
+    }) < 2
+  );
+  assert.ok(
+    scoreChinaRelevance({
+      title: 'Ørsted completes Hornsea 3 subsea cable installation in North Sea - Recharge',
+      source: 'Recharge',
+      summary: '',
+    }) < 2
+  );
+
+  // China Energy System gate admits mainland power market / UHV / green cert items while rejecting foreign & non-wind storage
+  const cnEnergyTitle = '国家能源局推动绿证交易与特高压新能源消纳 - 新华网';
+  assert.equal(evaluateWindGate(cnEnergyTitle).passed, false);
+  assert.equal(
+    evaluateChinaEnergySystemGate({ title: cnEnergyTitle, source: '新华网', summary: '' }),
+    true
+  );
+  assert.equal(
+    determineArticleScope(cnEnergyTitle, false, false),
+    'energy_system'
+  );
+  assert.ok(
+    scoreChinaRelevance(
+      { title: cnEnergyTitle, source: '新华网', summary: '' },
+      { energySystemMatched: true }
+    ) >= 2
+  );
+
+  assert.equal(
+    evaluateChinaEnergySystemGate({
+      title: 'Japan restarts nuclear power market balancing reforms - Nikkei',
+      source: 'Nikkei',
+      summary: '',
+    }),
+    false
+  );
+  assert.equal(evaluateWindGate('远景能源发布陆上储能新品').passed, false);
+});
