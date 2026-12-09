@@ -190,6 +190,150 @@ export const GLOBAL_FEEDS = [
     '("offshore wind" OR "floating wind" OR "wind turbine" OR "subsea") (site:facebook.com/DEMEgroup OR site:facebook.com/jandenulgroup OR site:facebook.com/VanOordDMC OR site:facebook.com/gevernova OR site:facebook.com/SiemensGamesa OR site:facebook.com/vestas OR site:facebook.com/fugro OR site:facebook.com/Subsea7Official OR site:facebook.com/iberdrola) when:14d',
     'en'
   ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind farm") (site:bbc.com OR site:cnbc.com OR site:wsj.com OR site:worldmaritimenews.com OR site:iacs.org.uk OR site:globaloffshorewind.com OR site:guidetofloatingoffshorewind.com OR site:business.gov.uk OR site:english.rvo.nl) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "subsea cable" OR "geotechnical") (site:allseas.com OR site:cadeler.com OR site:fredolsenwindcarrier.com OR site:heerema.com OR site:jumbomaritime.nl OR site:mcdermott.com OR site:saipem.com OR site:swire.com OR site:apemltd.com OR site:deep.nl OR site:deltares.nl OR site:egs-survey.com OR site:gardline.com OR site:geoquip-marine.com OR site:mmaoffshore.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "wind turbine" OR "wind blade" OR "subsea cable" OR "monopile") (site:enercon.de OR site:flender.com OR site:gurit.com OR site:kkwindsolutions.com OR site:lmwindpower.com OR site:nordex-online.com OR site:schaeffler.com OR site:skf.com OR site:tpicomposites.com OR site:zf.com OR site:hellenic-cables.com OR site:jdrcables.com OR site:nexans.com OR site:prysmian.com OR site:global-sei.com OR site:tekmargroup.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "monopile" OR "jacket foundation" OR "wind farm") (site:abl-group.com OR site:cwind.global OR site:deutsche-windtechnik.com OR site:dnv.com OR site:fairwind.com OR site:james-fisher.com OR site:peak-wind.com OR site:swire-renewable-energy.com OR site:tuv.com OR site:ventoenergy.com OR site:bladt.dk OR site:eew-group.com OR site:sif-group.com OR site:smulders.com OR site:welcon.dk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "project finance" OR "wind farm") (site:arup.com OR site:cowi.com OR site:k2management.com OR site:mottmac.com OR site:niras.com OR site:ramboll.com OR site:tylin.com OR site:semcomaritime.com OR site:turnerandtownsend.com OR site:woodthilsted.com OR site:bakermckenzie.com OR site:erm.com OR site:rpsgroup.com OR site:tuvsud.com OR site:xodusgroup.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "renewable energy" OR "project finance") (site:aon.com OR site:group.bnpparibas OR site:ca-cib.com OR site:companiesmarketcap.com OR site:lseg.com OR site:marsh.com OR site:bluenotes.anz.com OR site:infolink-group.com OR site:pvinsights.com OR site:energytrend.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "ROV" OR "seabed") (site:anatec.com OR site:cathiegroup.com OR site:deepoceangroup.com OR site:dof.com OR site:geoxyz.eu OR site:hydrofix.co.uk OR site:hyperbaricconsult.com OR site:n-sea.com OR site:sulmara.com OR site:xocean.com OR site:acteon.com OR site:balmoralcomtec.com OR site:uniquegroup.com OR site:briggsmarine.com OR site:powercsl.com OR site:venterra-group.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "ROV" OR "seabed") (site:reachsubsea.no OR site:isurvey-group.com OR site:film-ocean.com OR site:aqma.no OR site:ducmarinegroup.com OR site:jdcon.dk OR site:firstmarinesolutions.com OR site:oceaneering.com OR site:irishseacontractors.com OR site:leaskmarine.com OR site:pharosoffshoregroup.com OR site:rotech.co.uk OR site:offshoremm.com OR site:nof.co.uk OR site:flexlife.co.uk OR site:belugaseatech.co.uk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "SOV" OR "CSOV" OR "CTV" OR "walk-to-work") (site:actamarine.com OR site:bs-offshore.com OR site:bibbymarine.com OR site:esvagt.com OR site:glomar.nl OR site:iwsfleet.com OR site:lda.fr OR site:mpi-offshore.com OR site:njordoffshore.com OR site:northstarshipping.co.uk OR site:n-o-s.eu OR site:ostensjo.no OR site:seacatservices.com OR site:seazip.com OR site:vroon.nl OR site:windcatworkboats.com OR site:ziton.eu) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "wind turbine" OR "wind blade" OR "blade repair" OR "drone inspection") (site:bladefence.com OR site:thecyberhawk.com OR site:dvinblade.com OR site:gevwindpower.com OR site:mistrasgroup.com OR site:skyspecs.com OR site:anakata.co.uk OR site:birlinntech.com OR site:bladebug.co.uk OR site:cornis.fr OR site:dangleacademy.com OR site:perceptual-robotics.com OR site:skagenbladetechnology.com OR site:skagensmaleren.dk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "SCADA" OR "predictive maintenance") (site:naturalpower.com OR site:onyxinsight.com OR site:outsmart.nl OR site:searoc.com OR site:bachmann.com OR site:greenbyte.com OR site:powerfactors.com OR site:altrad.com OR site:enermech.com OR site:opusintegrity.com OR site:safinahgroup.com OR site:bilfinger.com OR site:cwind.group OR site:forcetechnology.com OR site:3sun.co.uk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "substation" OR "O&M") (site:aibel.com OR site:bostonenergy.co.uk OR site:buss-energy.com OR site:connectedwind.com OR site:fonenergyservices.com OR site:globalwindservice.com OR site:pdms.com OR site:reetec.eu OR site:res-group.com OR site:scan-tech.no OR site:swire-re.com OR site:windea.de) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "wind turbine" OR "high voltage" OR "O&M" OR "generator") (site:aquaterraenergy.com OR site:correllgroup.com OR site:dynatechrenewables.com OR site:echobolt.com OR site:edshv.com OR site:enova-service.de OR site:gridinta.eu OR site:ingeteam.com OR site:jrdynamics.co.uk OR site:mjrpower.com OR site:rtswind.com OR site:sedwell.com OR site:ventusenergy.com OR site:archerwell.com OR site:windhoist.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "ROV" OR "AUV" OR "subsea") (site:4subsea.com OR site:hprrov.com OR site:rovop.com OR site:rovco.com OR site:beam.global OR site:ashtead-technology.com OR site:seatronics-group.com OR (site:saab.com "Seaeye") OR site:ecagroup.com OR site:kferrotech.no OR site:ikm.com OR site:rsdiving.dk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "substation" OR "O&M" OR "SOV" OR "CTV") (site:chouest.com OR site:atlanticwindtransfers.com OR site:seawardservices.com OR site:ropepartner.com OR site:spiewindconnect.com OR site:abb.com OR site:burnsmcd.com OR site:kiewit.com OR site:us.orsted.com OR site:avangrid.com OR site:kalypsooffshore.com OR site:canpac.ca OR site:phnx-international.com OR site:v2subsea.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "CSOV" OR "SOV" OR "CTV" OR "WTIV" OR "cable-lay") (site:nauticenergy.co.uk OR site:damen.com OR site:north-star.co.uk OR site:vard.com OR site:ulstein.com OR site:strategicmarine.com OR site:westwoodenergy.com OR site:spinergie.com OR site:sea-impact.com OR site:pelergy.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "green hydrogen" OR "power-to-x" OR "grid storage" OR "BESS" OR "subsea") (site:ormat.com OR site:fervoenergy.com OR site:voith.com OR site:andritz.com OR site:ecowavepower.com OR site:nelhydrogen.com OR site:itm-power.com OR site:plugpower.com OR site:bloomenergy.com OR site:ballard.com OR site:airliquide.com OR site:linde.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "grid storage" OR "BESS" OR "solar" OR "RE100" OR "inverter") (site:longi.com OR site:jinkosolar.com OR site:trinasolar.com OR site:firstsolar.com OR site:csisolar.com OR site:solaredge.com OR site:enphase.com OR site:sma.de OR site:fluenceenergy.com OR site:wartsila.com OR site:sungrowpower.com OR site:catl.com OR site:lgensol.com OR site:samsungsdi.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind farm" OR "renewable energy") (site:venagroup.com OR site:bluefloat.com OR site:macquarie.com OR site:wpd.de) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "HVDC" OR "interconnector" OR "substation" OR "grid" OR "transmission") (site:neso.energy OR site:entsoe.eu OR site:cigre.org OR site:iea.org) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "grid storage" OR "BESS" OR "LDES" OR "pumped hydro" OR "energy storage" OR "battery") (site:hydropower.org OR site:ease-storage.eu OR site:ldescouncil.com OR site:benchmarkminerals.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "project finance" OR "export credit" OR "wind farm") (site:ksure.or.kr OR site:credendo.com OR site:eifo.dk OR site:ukexportfinance.gov.uk OR site:nexi.go.jp OR site:jbic.go.jp OR site:eulerhermes.com OR site:bpifrance.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "project finance" OR "renewable energy" OR "wind farm") (site:inframationnews.com OR site:proximoinfra.com OR site:pfie.com OR site:gtreview.com OR site:renewablesnow.com OR site:ijglobal.com OR site:climatebonds.net OR site:afry.com OR site:pwc.com OR site:deloitte.com OR site:orrick.com OR site:wfw.com OR site:cliffordchance.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "project finance" OR "infrastructure" OR "wind farm") (site:linklaters.com OR site:gcube-insurance.com OR site:blackstone.com OR site:aresmgmt.com OR site:brookfield.com OR site:apollo.com OR site:partnersgroup.com OR site:blackrock.com OR site:ifminvestors.com OR site:allianzgi.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "project finance" OR "syndicated loan" OR "wind farm") (site:mufg.jp OR site:smbc.co.jp OR site:mizuhogroup.com OR site:db.com OR site:societegenerale.com OR site:abnamro.com OR site:natixis.com OR site:bbva.com OR site:hkbea.com OR site:ocbc.com OR site:commerzbank.com OR site:kdb.co.kr OR site:sbishinseibank.co.jp OR site:jpmorgan.com OR site:santander.com OR site:kfw-ipex-bank.de) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "wind vessel" OR "renewable energy") (site:hellenicshippingnews.com OR site:upstreamonline.com OR site:map.tgs4c.com OR site:windsystemsmag.com OR site:bnamericas.com OR site:windkraft-journal.de OR site:montel.energy OR site:hydrogeninsight.com OR site:energycentral.com OR site:power-eng.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "renewable energy" OR "solar" OR "grid") (site:pv-magazine.com OR site:pv-tech.org OR site:taiyangnews.info OR site:solarpowerportal.co.uk OR site:solarpowerworldonline.com OR site:businessgreen.com OR site:energylivenews.com OR site:renewableenergymagazine.com OR site:theenergymix.com OR site:grist.org OR site:climatechangenews.com OR site:edie.net) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "renewable energy" OR "green hydrogen" OR "geothermal" OR "power grid") (site:ember-energy.org OR site:auroraer.com OR site:carbontracker.org OR site:globaldata.com OR site:ise.fraunhofer.de OR site:ren21.net OR site:irena.org OR site:globalrenewablesalliance.org OR site:geothermal-energy.org OR site:wfo-global.org OR site:gh2.org OR site:oceanenergypathway.org) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "marine mammal" OR "cetacean" OR "seabird" OR "offshore safety" OR "marine energy") (site:globaloffshorewindalliance.org OR site:gowa-energy.org OR site:ocean-energy-systems.org OR site:gplusoffshorewind.com OR site:tethys.pnnl.gov OR site:ices.dk OR site:uk.whales.org OR site:birdlife.org OR site:iucn.org) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind farm" OR "clean energy" OR "lease sale") (site:smartenergy.org.au OR site:seanz.org.nz OR site:cleanenergycouncil.org.au OR site:offshorewindus.org OR site:renewablesassociation.ca OR site:cleanpower.org OR site:acore.org OR site:nationaloffshorewind.org OR site:rwsc.org OR site:boem.gov OR site:seia.org OR site:amdee.org) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "seabed lease" OR "wind energy" OR "clean energy") (site:solarpowereurope.org OR site:globalsolarcouncil.org OR site:kowpa.or.kr OR site:jpea.gr.jp OR site:inwea.org OR site:indianwindpower.com OR site:creia.net OR site:abeeolica.org.br OR site:acera.cl OR site:owic.org.uk OR site:orjip.org.uk OR site:supergen-ore.net OR site:oeuk.org.uk OR site:thecrownestate.co.uk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "subsea" OR "vessel" OR "maritime" OR "port" OR "corrosion") (site:intermanager.org OR site:imarest.org OR site:ics-shipping.org OR site:iaphworldports.org OR site:iala-aism.org OR site:cirm.org OR site:bimco.org OR site:ampp.org OR site:iadc.org) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind energy" OR "ocean energy" OR "grid") (site:psew.pl OR site:norwep.com OR site:nedzero.nl OR site:france-renouvelables.fr OR site:fornybarnorge.no OR site:associazioneaero.it OR site:windenergyireland.com OR site:pimew.pl OR site:greenpowerdenmark.dk OR site:bwo-offshorewind.de OR site:oceanenergy-europe.eu OR site:offshore-coalition.eu) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "renewable energy" OR "green hydrogen" OR "power grid") (site:offshore-stiftung.de OR site:vdma.org OR site:wab.net OR site:anev.org OR site:elettricitafutura.it OR site:suisse-eole.ch OR site:igwindkraft.at OR site:eletaen.gr OR site:eurelectric.org OR site:hydrogeneurope.eu OR site:energy.ec.europa.eu OR site:wavec.org) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "wind blade" OR "blade repair" OR "O&M" OR "robotics") (site:roperobotics.com OR site:aerones.com OR site:bladebug.com OR site:ore.catapult.org.uk) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "critical minerals" OR "rare earths" OR "permanent magnets" OR "anti-dumping" OR "export control" OR tariff) (site:usgs.gov OR site:fastmarkets.com OR site:metal.com OR site:lynasrareearths.com OR site:mpmaterials.com OR site:bis.gov OR site:ustr.gov OR site:wto.org) when:14d',
+    'en'
+  ),
 ];
 
 export const TAIWAN_FEEDS = [
@@ -330,6 +474,30 @@ export const TAIWAN_FEEDS = [
     'zh-TW'
   ),
   googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 綠電 OR 能源轉型) (site:nexttv.com.tw OR site:news.cts.com.tw OR site:cnews.com.tw OR site:changhua.gov.tw OR site:wuo-wuo.com OR site:mnews.tw OR site:newtalk.tw OR site:thenewslens.com OR site:greenpeace.org OR site:esg.gvm.com.tw OR site:ec.ltn.com.tw OR site:finance.technews.tw OR site:digitimes.com.tw OR site:eettaiwan.com) when:7d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 海域地工 OR 海事人員 OR 綠電) (site:weatherrisk.com OR site:geomap.gsmma.gov.tw OR site:odb.nstc.gov.tw OR site:gweb.wra.gov.tw OR site:tiwtc.com OR site:nkust.edu.tw OR site:learnenergy.tw OR site:iot.gov.tw OR site:portal.sw.nat.gov.tw OR site:ocean.moi.gov.tw OR site:leeandli.com OR site:iek.itri.org.tw OR site:semi.org OR site:taiwanwindenergy.com) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 水下基礎 OR 葉片 OR 風電) (site:swancor.com OR site:ygg.com.tw OR site:gppglobal.com.tw OR site:sgs.com OR site:csmc.com.tw OR site:century.com.tw OR site:taiwansteel.com.tw OR site:pecl.com.tw OR site:sdms.com.tw OR site:lungteh.com OR site:iwegroup.com.tw OR site:ts-ec.com OR site:kunitech.com.tw OR site:rsea.com.tw OR site:sinotech.com.tw OR site:hung-hua.com.tw OR site:htoffshore.com) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 綠電 OR 聯貸 OR 專案融資 OR 綠電交易) (site:ctbcbank.com OR site:bot.com.tw OR site:esunbank.com OR site:cathaybk.com.tw OR site:kpmg.com OR site:tejwin.com OR site:tii.org.tw OR site:tdcc.com.tw OR site:bcctaipei.com) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    'Taiwan ("offshore wind" OR "renewable energy" OR "green power" OR "wind farm") (site:eiger.law OR site:taiwaninsight.org OR site:law.asia OR site:bcctaipei.com OR site:semi.org OR site:taiwanwindenergy.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 浮動式風電 OR 綠電 OR 風睿 OR 沃旭 OR 台智電 OR 世紀鋼) (site:tw.news.yahoo.com OR site:today.line.me OR site:cmoney.tw) when:7d',
+    'zh-TW'
+  ),
+  googleNewsRss(
     '(離岸風電 OR 離岸風場 OR 浮動式風電 OR TOWIA OR 沃旭 OR 風睿 OR 海龍 OR 渢妙 OR 綠電交易) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
     'zh-TW'
   ),
@@ -338,8 +506,60 @@ export const TAIWAN_FEEDS = [
     'en'
   ),
   googleNewsRss(
-    '("offshore wind" OR "green power" OR "renewable energy" OR RE100 OR 離岸風電 OR 綠電) (site:linkedin.com/company/itri OR site:linkedin.com/company/delta-electronics-emea OR site:linkedin.com/company/tsmc OR site:linkedin.com/company/mediatek OR site:facebook.com/MediaTekTaiwan) when:14d',
+    '("offshore wind" OR "green power" OR "renewable energy" OR "subsea" OR RE100 OR 離岸風電 OR 綠電 OR 海事工程) (site:linkedin.com/company/itri OR site:linkedin.com/company/delta-electronics-emea OR site:linkedin.com/company/tsmc OR site:linkedin.com/company/mediatek OR site:facebook.com/MediaTekTaiwan OR site:linkedin.com/company/windtaiwan OR site:tw.linkedin.com/company/eunika OR site:linkedin.com/company/eunika OR site:linkedin.com/company/maxlines-offshore-services-inc OR site:linkedin.com/company/towsc) when:14d',
     'en'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 風電 OR 海底電纜 OR 維運船 OR 台中港 OR "offshore wind" OR "CSOV" OR "CTV") (site:greatsea.com.tw OR site:ateenergy.com.tw OR site:cwptw.com OR site:tasanshang.com OR site:prosperouswind.com OR site:umo.com.tw OR site:yihaioffshore.com OR site:pkroffshore.com OR site:tc.twport.com.tw OR site:oceanpulse.com.tw OR site:taiwantrade.com OR site:taitra.org.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(太陽光電 OR 太陽能 OR 儲能 OR 綠電 OR 離岸風電 OR RE100 OR 能源轉型) (site:motech.com.tw OR site:neosolarpower.com OR site:gwafers.com OR site:hengs.com OR site:urecorp.com OR site:tsecpv.com OR site:antech.com.tw OR site:taya.com.tw OR site:solartech.com.tw OR site:kyec.com.tw OR site:skytech.com.tw OR site:tse.com.tw OR site:everenergy.com.tw OR site:danengroup.com OR site:simplo.com.tw OR site:fpg.com.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(台灣 OR 臺灣 OR 經濟部 OR 台電 OR 中油 OR 綠電 OR 儲能 OR 氫能 OR 地熱 OR 太陽光電) (site:ormat.com OR site:fervoenergy.com OR site:voith.com OR site:andritz.com OR site:ecowavepower.com OR site:nelhydrogen.com OR site:itm-power.com OR site:plugpower.com OR site:bloomenergy.com OR site:ballard.com OR site:airliquide.com OR site:linde.com OR site:fluenceenergy.com OR site:wartsila.com OR site:sungrowpower.com OR site:catl.com OR site:lgensol.com OR site:samsungsdi.com) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 再生能源 OR 綠電 OR 能源轉型 OR 電力供需 OR 環評 OR 海域空間 OR 聯貸) (site:moea.gov.tw OR site:service.moea.gov.tw OR site:ndc.gov.tw OR site:oac.gov.tw OR site:moa.gov.tw OR site:nstc.gov.tw OR site:motc.gov.tw OR site:wra.gov.tw OR site:moi.gov.tw OR site:banking.gov.tw OR site:ftc.gov.tw OR site:data.gov.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 太陽光電 OR 淨零 OR 能源轉型 OR 鯨豚 OR 候鳥 OR 生態 OR 環評) (site:tpvia.org.tw OR site:taise.org.tw OR site:rcec.sinica.edu.tw OR site:biodiv.sinica.edu.tw OR site:portal.taibif.tw OR site:cetaceans.org.tw OR site:bird.org.tw OR site:wbst.org.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(綠電 OR CPPA OR PPA OR 企業購電 OR 再生能源 OR 離岸風電 OR 太陽光電 OR 地熱 OR 電力交易 OR RE100 OR "offshore wind" OR "renewable energy") (site:taiwan-tta.com OR site:new-greenpower.com OR site:synererenewable.com OR site:aquila-clean-energy-apac.com OR site:baseloadcap.com OR site:etp.taipower.com.tw OR site:sutong.com.tw OR site:promate.com.tw OR site:yfy.com OR site:sunnyfounder.com OR site:southpower.com.tw OR site:hualiengreenenergy.com.tw OR site:shimenshan.com.tw OR site:kiwienergy.com.tw OR site:sunnyrich.com.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(綠電 OR CPPA OR PPA OR 企業購電 OR 綠電轉供 OR RE100 OR 再生能源憑證 OR 離岸風電 OR "renewable energy" OR "clean energy") (site:sdmonster.com.tw OR site:tienengreen.com.tw OR site:hotaimotor.com.tw OR site:jardines.com OR site:twcarbon.com.tw OR site:gorilla-energy.com.tw OR site:taiwancarbon.com OR site:sas-ses.energy OR site:taiwanmobile.com OR site:winbond.com OR site:nanya.com OR site:airproducts.com OR site:americanexpress.com OR site:ecic.com OR site:largan.com.tw OR site:blog.google) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 浮動式風電 OR 風場 OR 綠電 OR "offshore wind" OR "floating wind") (site:venagroup.com OR site:bluefloat.com OR site:macquarie.com OR site:wpd.de) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(儲能 OR 電力調度 OR 台電 OR dReg OR sReg OR E-dReg OR 光儲 OR 電池 OR 離岸風電 OR 電網 OR 再生能源) (site:ic.tpex.org.tw OR site:ida.gov.tw OR site:syen.com.tw OR site:rechargepower.com.tw OR site:lithium-energy.com OR site:liteon.com OR site:fsp-group.com OR site:yulonenergy.com.tw OR site:aleees.com OR site:ritwin.com.tw OR site:benqmaterials.com) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(儲能 OR 電力調度 OR 台電 OR dReg OR sReg OR E-dReg OR 光儲 OR 電池 OR 離岸風電 OR 電網 OR 再生能源) (site:longenergy.com.tw OR site:ginlong.com.tw OR site:chromaate.com OR site:gustech.com.tw OR site:enetek.com.tw OR site:concords.com.tw OR site:acbel.com OR site:atenergy.com.tw OR site:rongcarbon.com OR site:seetel-energy.com OR site:grtek.com.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 聯貸 OR 專案融資 OR 融資保證 OR 綠色金融 OR 綠電 OR 儲能) (site:megabank.com.tw OR site:firstbank.com.tw OR site:hncb.com.tw OR site:tcb-bank.com.tw OR site:bankchb.com OR site:landbank.com.tw OR site:tbb.com.tw OR site:scsb.com.tw OR site:taishinbank.com.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 聯貸 OR 專案融資 OR 融資保證 OR 綠色金融 OR 綠電 OR 儲能) (site:kgibank.com OR site:ktb.com.tw OR site:tcbbank.com.tw OR site:entiebank.com.tw OR site:bop.com.tw OR site:skbank.com.tw OR site:agribank.com.tw OR site:eximbank.com.tw OR site:lcs.com.tw) when:14d',
+    'zh-TW'
+  ),
+  googleNewsRss(
+    '(離岸風電 OR 離岸風場 OR 風力發電 OR 再生能源 OR 國產化 OR 關鍵礦物 OR 稀土 OR 反傾銷 OR 關稅 OR 出口管制) (site:moeaidb.gov.tw OR site:trade.gov.tw OR site:moeaitc.gov.tw OR site:web.customs.gov.tw) when:14d',
+    'zh-TW'
   ),
 ];
 
@@ -369,7 +589,7 @@ export const JAPAN_FEEDS = [
     'ja'
   ),
   googleNewsRss(
-    '(洋上風力 OR 浮体式洋上風力) (site:newswitch.jp OR site:nikkei.com OR site:denkishimbun.com OR site:kankyo-business.jp OR site:xtech.nikkei.com OR site:jwpa.jp OR site:jwea.or.jp OR site:nhk.or.jp) when:7d',
+    '(洋上風力 OR 浮体式洋上風力) (site:newswitch.jp OR site:nikkan.co.jp OR site:nikkei.com OR site:denkishimbun.com OR site:kankyo-business.jp OR site:xtech.nikkei.com OR site:jwpa.jp OR site:jwea.or.jp OR site:nhk.or.jp) when:7d',
     'ja'
   ),
   googleNewsRss(
@@ -378,6 +598,14 @@ export const JAPAN_FEEDS = [
   ),
   googleNewsRss(
     'Japan ("offshore wind" OR "floating wind" OR FLOWRA OR JWPA OR METI OR JERA) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "O&M" OR "CTV" OR 洋上風力) (site:okaoge.co.jp OR site:jwd.co.jp OR site:hokutaku-co.jp OR site:horizon-om.com OR site:jfe-eng.co.jp OR site:marubeni.com OR site:nyk.com OR site:eos-es.co.jp OR site:akimoku.co.jp OR site:hosaka.co.jp) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "O&M" OR "marine" OR "salvage" OR 洋上風力) (site:eneos-re.com OR site:tohoku-epco.co.jp OR site:mol.co.jp OR site:tokyokisen.co.jp OR site:fukadasalvage.co.jp OR site:nipponsalvage.co.jp OR site:penta-ocean.co.jp OR site:yorigami.co.jp OR site:nakabohtec.co.jp) when:14d',
     'en'
   ),
 ];
@@ -409,7 +637,7 @@ export const KOREA_FEEDS = [
     'en'
   ),
   googleNewsRss(
-    '("offshore wind" OR "floating wind") (site:businesskorea.co.kr OR site:koreaherald.com OR site:kweia.or.kr) when:7d',
+    '("offshore wind" OR "floating wind") (site:businesskorea.co.kr OR site:koreaherald.com OR site:koreajoongangdaily.joins.com OR site:kedglobal.com OR site:kweia.or.kr) when:7d',
     'en'
   ),
   googleNewsRss('해상풍력 when:7d', 'ko'),
@@ -427,6 +655,14 @@ export const KOREA_FEEDS = [
   ),
   googleNewsRss(
     '("South Korea" OR Korea) ("offshore wind" OR "floating wind" OR Bandibuli OR Firefly OR Sinan) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "substation" OR "O&M" OR 해상풍력) (site:actemium.com OR site:gsentech.co.kr OR site:skoceanplant.com OR site:dongkuksnc.co.kr OR site:hsgsungdong.com OR site:daewooenc.com OR site:gsenc.com OR site:hanwhaocean.com OR site:en.hdec.kr OR site:kolonglobal.com OR site:poscoenc.com OR site:samsungshi.com OR site:skecoplant.com OR site:kps.co.kr) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "subsea cable" OR "O&M" OR 해상풍력) (site:hyosungheavyindustries.com OR site:iljinelectric.co.kr OR site:taihan.com OR site:ciner.com.tr OR site:cip.com OR site:pacificoenergy.co.kr OR site:skinnovation.com OR site:atwom.co.kr OR site:doosanenerbility.com OR site:unison.co.kr OR site:klem.co.kr OR site:owcltd.com OR site:windetect.com) when:14d',
     'en'
   ),
 ];
@@ -450,6 +686,22 @@ export const APAC_FEEDS = [
   ),
   googleNewsRss(
     '(Australia OR Gippsland OR Philippines OR "GEA-5" OR Vietnam OR Singapore) ("offshore wind" OR "floating wind" OR "Sun Cable" OR DPPA) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "power import" OR "Sun Cable" OR DPPA OR "GEA-5") (site:businesstimes.com.sg OR site:straitstimes.com OR site:businessnewsaustralia.com OR site:vir.com.vn OR site:ptsc.com.vn OR site:sapuraenergy.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "ROV" OR "survey" OR "O&M") (site:egssurvey.com.au OR site:guardiangeomatics.com.au OR site:uteccorporation.com OR site:muehlhan.com OR site:cyanrenewables.com OR site:pacificradiance.com OR site:posh.com.sg OR site:synergymarinegroup.com OR site:psamarine.com OR site:franklinoffshore.com OR site:divetechoffshore.com OR site:mencast.com.sg) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "ROV" OR "survey" OR "O&M") (site:kimheng.com.sg OR site:geonamics.com OR site:str-subsea.com OR site:pageo.co.id OR site:sea-landtech.com OR site:beex.sg OR site:sbss.com OR site:subdimension.global OR site:wsoffshore.com OR site:sembcorp.com OR site:vietsov.com.vn OR site:seahorse.com.vn) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea cable" OR "ROV" OR "subsea" OR "OSV") (site:t7global.com.my OR site:deleum.com OR site:iconoffshore.com.my OR site:clssubsea.com OR site:mermaid-group.com OR site:beacon-offshore.com OR site:zea-quest.com OR site:vantrisenergy.com OR site:atlantissubsea.com OR site:seascapesubsea.co.id OR site:bskh.com.my) when:14d',
     'en'
   ),
 ];
@@ -483,6 +735,14 @@ export const CHINA_FEEDS = [
   googleNewsRss('(中國 OR 大陸) (離岸風電 OR 漂浮式風電 OR 海上風電) when:7d', 'zh-TW'),
   googleNewsRss(
     '(China ("offshore wind" OR "floating wind" OR Mingyang OR Goldwind OR Envision OR CWEA) OR 海上风电 OR 明阳智能 OR 金风科技) (site:linkedin.com/posts OR site:linkedin.com/pulse OR site:linkedin.com/company OR site:facebook.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR 海上风电 OR 漂浮式风电) (site:envision-group.com OR site:goldwind.com OR site:myse.com.cn OR site:sanyre.com) when:14d',
+    'en'
+  ),
+  googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "wind turbine" OR "O&M" OR 海上风电 OR 漂浮式风电 OR 风电) (site:dongfang.com OR site:shanghai-electric.com OR site:clypg.com.cn OR site:ctg.com.cn OR site:cnoocengineering.com OR site:cccc3rd.com OR site:powerchina.cn OR site:cssc.net.cn OR site:coscoshipping.com OR site:dhhi.com.cn OR site:cimc-raffles.com OR site:zpmc.com) when:14d',
     'en'
   ),
 ];
@@ -535,7 +795,8 @@ export interface FeedDefinition {
   dedicatedWind: boolean;
 }
 
-const AGGREGATOR_FEED_URL = /tw\.stock\.yahoo\.com|pchome|cmoney|yam\.com/i;
+const AGGREGATOR_FEED_URL =
+  /tw\.stock\.yahoo\.com|tw\.news\.yahoo\.com|today\.line\.me|pchome|cmoney|yam\.com/i;
 const TIER_2_GENERAL_FEED_URL =
   /electrek\.co|marinelink\.com|shipuniverse\.com|seatrade-maritime\.com|powermag\.com|rtoinsider\.com|latitudemedia\.com|nytimes\.com|mt\.co\.kr|segye\.com|newstapa\.org|ettoday|news\.ltn\.com\.tw|udn\.com\/rssfeed|cdns\.com\.tw|japantimes\.co\.jp|nhk\.or\.jp/i;
 

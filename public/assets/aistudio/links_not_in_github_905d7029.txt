@@ -1,0 +1,280 @@
+Links in the Google Sheet (MI sources) that the GitHub file KEYWORDS_BY_CATEGORY.md does not contain
+Compared by website (domain). Publishers the GitHub file names without a URL (e.g. Reuters, Bloomberg, SETN) count as covered.
+Sorted by sheet, then category (column A), then in sheet order. Format: name | URL
+
+Total: 192 entries (178 unique URLs; some companies appear under several categories)
+======================================================================
+【台灣媒體/刊物】 12 筆
+======================================================================
+
+▍台灣媒體-能源（2）
+  - 環境資訊中心 | https://e-info.org.tw/
+  - Energy Taiwan | https://www.energytaiwan.com.tw/
+
+▍台灣媒體-風能（1）
+  - WIND ENERGY ASIA | https://www.windenergy-asia.com/
+
+▍（無分類）（9）
+  - 太報 | https://www.taisounds.com/
+  - 台灣新生報 | https://www.tssdnews.com.tw/
+  - 東森新聞 | https://news.ebc.net.tw/
+  - 壹電視新聞 | https://www.nexttv.com.tw/
+  - 華視新聞網 | https://news.cts.com.tw/
+  - 匯流新聞網 | https://cnews.com.tw/
+  - 彰化人彰化事 | https://www.changhua.gov.tw/
+  - 窩窩 wuowuo | https://wuo-wuo.com/
+  - 鏡新聞 | https://www.mnews.tw/
+
+======================================================================
+【台灣供應鏈】 141 筆
+======================================================================
+
+▍台灣供應鏈-水下（11）
+  - APEM Group | https://www.apemltd.com/
+  - Deep BV | https://www.deep.nl/
+  - Deltares | https://www.deltares.nl/en
+  - EGS Taiwan | https://www.egs-survey.com/
+  - Gardline | https://www.gardline.com/
+  - GEOQUIP / GEOQUIP Marine | https://www.geoquip-marine.com/
+  - MMA Offshore | https://www.mmaoffshore.com/
+  - Weatherrisk Explore | https://www.weatherrisk.com/
+  - 經濟部地質調查及礦業管理中心－地質資料整合查詢 | https://geomap.gsmma.gov.tw/
+  - 國科會海洋學門資料庫 Ocean Data Bank | https://odb.nstc.gov.tw/
+  - 經濟部水利署水文資訊網 | https://gweb.wra.gov.tw/
+
+▍台灣供應鏈-服務（18）
+  - ABL Group | https://abl-group.com/
+  - CWind Taiwan | https://www.cwind.global/
+  - Deutsche Windtechnik | https://www.deutsche-windtechnik.com/
+  - DNV | https://www.dnv.com/
+  - Eunika Underwater Engineering Services | https://tw.linkedin.com/company/eunika?utm_source=chatgpt.com
+  - FairWind | https://www.fairwind.com/
+  - GPP | https://www.gppglobal.com.tw/
+  - James Fisher | https://www.james-fisher.com/
+  - Maxlines Offshore Services | https://www.linkedin.com/company/maxlines-offshore-services-inc/?utm_source=chatgpt.com
+  - PEAK Wind | https://www.peak-wind.com/
+  - SGS Taiwan | https://www.sgs.com/zh-tw
+  - Swire Renewable Energy | https://www.swire-renewable-energy.com/
+  - Taiwan Offshore Wind Farm Services | https://www.linkedin.com/company/towsc/?utm_source=chatgpt.com
+  - TÜV Rheinland | https://www.tuv.com/
+  - Vento Energy Support | https://www.ventoenergy.com/
+  - 臺灣風能訓練股份有限公司 TIWTC | https://www.tiwtc.com/
+  - 國立高雄科技大學海事人員訓練處 | https://www.nkust.edu.tw/
+  - 能源教育資源總中心 | https://learnenergy.tw/
+
+▍台灣供應鏈-金融平台（15）
+  - 中國信託 | https://www.ctbcbank.com/
+  - 台灣銀行 | https://www.bot.com.tw/
+  - 玉山銀行 | https://www.esunbank.com/
+  - 國泰世華銀行 | https://www.cathaybk.com.tw/
+  - Aon | https://www.aon.com/
+  - BNP Paribas | https://group.bnpparibas/en/
+  - CMoney 理財寶 | https://www.cmoney.tw/
+  - CompaniesMarketCap | https://companiesmarketcap.com/
+  - Crédit Agricole CIB | https://www.ca-cib.com/
+  - KPMG Taiwan | https://kpmg.com/tw/zh/home.html
+  - LSEG | https://www.lseg.com/
+  - Marsh | https://www.marsh.com/
+  - TEJ 台灣經濟新報 | https://www.tejwin.com/
+  - 保險事業發展中心 | https://www.tii.org.tw/
+  - 台灣集中保管結算所 | https://www.tdcc.com.tw/
+
+▍台灣供應鏈-風機（16）
+  - Enercon | https://www.enercon.de/en/
+  - Envision Energy 遠景能源 | https://www.envision-group.com/
+  - Flender | https://www.flender.com/
+  - Goldwind 金風科技 | https://www.goldwind.com/
+  - Gurit | https://www.gurit.com/
+  - KK Wind Solutions | https://www.kkwindsolutions.com/
+  - LM Wind Power | https://www.lmwindpower.com/
+  - Mingyang 明陽智能 | https://www.myse.com.cn/
+  - Nordex | https://www.nordex-online.com/
+  - SANY Renewable Energy | https://www.sanyre.com/
+  - Schaeffler | https://www.schaeffler.com/
+  - SKF | https://www.skf.com/
+  - Swancor 上緯 | https://www.swancor.com/
+  - TPI Composites | https://www.tpicomposites.com/
+  - Yeong Guan Energy 永冠能源 | https://www.ygg.com.tw/
+  - ZF Wind Power | https://www.zf.com/
+
+▍台灣供應鏈-海纜（7）
+  - 台電電網韌性建設專區 | https://www.taipower.com.tw/
+  - Hellenic Cables | https://www.hellenic-cables.com/
+  - JDR Cable Systems | https://www.jdrcables.com/
+  - Nexans | https://www.nexans.com/
+  - Prysmian Group | https://www.prysmian.com/
+  - Sumitomo Electric | https://global-sei.com/
+  - Tekmar Group | https://www.tekmargroup.com/
+
+▍台灣供應鏈-專業管理（6）
+  - Baker McKenzie | https://www.bakermckenzie.com/
+  - ERM | https://www.erm.com/
+  - Lee and Li 理律法律事務所 | https://www.leeandli.com/
+  - RPS | https://www.rpsgroup.com/
+  - TÜV SÜD | https://www.tuvsud.com/
+  - Xodus | https://xodusgroup.com/
+
+▍台灣供應鏈-產業平台（10）
+  - 英國政府 UK Offshore Wind Supply Chain Directory | https://www.business.gov.uk/campaign/uk-offshore-wind-supply-chain-directory/?lang=en-gb
+  - BCCT Taiwan Offshore Wind Supply Chain Report | https://www.bcctaipei.com/sites/default/files/2022-03/Taiwan%20Offshore%20Wind%20Supply%20Chain%20Report%200322.pdf
+  - British Chamber of Commerce in Taipei | https://www.bcctaipei.com/
+  - Dutch Offshore Wind Guide | https://english.rvo.nl/sites/default/files/2021/10/Dutch%20Offshore%20Wind%20Guide%202022.pdf
+  - Energy Taiwan | https://www.energytaiwan.com.tw/
+  - Global Offshore Wind | https://www.globaloffshorewind.com/
+  - Guide to a Floating Offshore Wind Farm | https://asia.guidetofloatingoffshorewind.com/supply-chain/
+  - IACS | https://iacs.org.uk/
+  - SEMI GESA 風能產業委員會 | https://www.semi.org/en/communities/taiwan-committees/wind-energy-committee
+  - Taiwan International Wind Energy Conference | https://www.taiwanwindenergy.com/
+
+▍台灣供應鏈-船舶（11）
+  - Allseas | https://allseas.com/
+  - Cadeler | https://www.cadeler.com/
+  - Fred. Olsen Windcarrier | https://www.fredolsenwindcarrier.com/
+  - Heerema Marine Contractors | https://www.heerema.com/
+  - McDermott | https://www.mcdermott.com/
+  - Saipem | https://www.saipem.com/
+  - Swire Pacific Offshore | https://www.swire.com/
+  - 交通部運輸研究所 | https://www.iot.gov.tw/
+  - 財政部關務署－船舶資料查詢 | https://portal.sw.nat.gov.tw/APGQ/GB339
+  - 內政部多維度海域資訊服務平台 | https://ocean.moi.gov.tw/
+  - 台灣電子航行圖中心 | https://ocean.moi.gov.tw/TENCC/
+
+▍台灣供應鏈-結構（14）
+  - 中鋼 | https://www.csc.com.tw/
+  - 中鋼機械 | https://www.csmc.com.tw/
+  - 世紀鋼 | https://www.century.com.tw/
+  - 台灣鋼鐵 | https://www.taiwansteel.com.tw/
+  - 泰興工程 | https://www.pecl.com.tw/
+  - 興達海洋 | https://www.sdms.com.tw/
+  - 龍德造船 | https://www.lungteh.com/
+  - Bladt Industries | https://www.bladt.dk/
+  - EEW Group | https://www.eew-group.com/
+  - IWE | https://www.iwegroup.com.tw/
+  - Sif Group | https://sif-group.com/
+  - Smulders | https://www.smulders.com/
+  - Tai-Shing Engineering | https://www.ts-ec.com/
+  - Welcon | https://www.welcon.dk/
+
+▍台灣供應鏈-電力設備（12）
+  - 光宇工程顧問 | https://www.kunitech.com.tw/
+  - 東芝能源系統 | https://www.global.toshiba/ww/products-solutions/energy.html
+  - 富士電機 | https://www.fujielectric.com/
+  - COWI | https://www.cowi.com/
+  - Hitachi Industrial Equipment Systems | https://www.hitachi-ies.com/
+  - K2 Management | https://www.k2management.com/
+  - NIRAS | https://www.niras.com/
+  - Ramboll | https://www.ramboll.com/
+  - RSEA 榮工工程 | https://www.rsea.com.tw/
+  - SGB-SMIT Group | https://www.sgb-smit.com/
+  - SinoTech Engineering Consultants 中興工程 | https://www.sinotech.com.tw/
+  - T.Y. Lin International | https://www.tylin.com/
+
+▍台灣供應鏈-EPC（21）
+  - 中興工程 | https://www.sinotech.com.tw/
+  - 宏華營造 | https://www.hung-hua.com.tw/
+  - Allseas | https://allseas.com/
+  - Arup | https://www.arup.com/
+  - Cadeler | https://www.cadeler.com/
+  - COWI | https://www.cowi.com/
+  - Fred. Olsen Windcarrier | https://www.fredolsenwindcarrier.com/
+  - Heerema Marine Contractors | https://www.heerema.com/
+  - High Tien Offshore | https://www.htoffshore.com/
+  - Jumbo Offshore | https://www.jumbomaritime.nl/
+  - K2 Management | https://www.k2management.com/
+  - McDermott | https://www.mcdermott.com/
+  - Mott MacDonald | https://www.mottmac.com/
+  - NIRAS | https://www.niras.com/
+  - PTSC M&C | https://www.ptsc.com.vn/
+  - Ramboll | https://www.ramboll.com/
+  - Saipem | https://www.saipem.com/
+  - Sapura Energy | https://www.sapuraenergy.com/
+  - Semco Maritime | https://www.semcomaritime.com/
+  - Turner & Townsend | https://www.turnerandtownsend.com/
+  - Wood Thilsted | https://woodthilsted.com/
+
+======================================================================
+【台灣協會/政府/智庫】 7 筆
+======================================================================
+
+▍台灣電機機械協會（3）
+  - 台灣區電機電子工業同業公會 TEEMA | https://www.teema.org.tw/
+  - 台灣區機器工業同業公會 TAMI | https://www.tami.org.tw/
+  - 台灣區鋼鐵工業同業公會 | https://www.tsiia.org.tw/
+
+▍台灣海事工程協會（2）
+  - 國際海洋工程學會 ISOPE | https://www.isope.org/
+  - 國際測量師聯合會 FIG | https://www.fig.net/
+
+▍台灣智庫（1）
+  - 第二期能源國家型科技計畫（NEP-II） | https://www.nepii.tw/
+
+▍（無分類）（1）
+  - 台灣智慧電網產業協會 | https://www.smartgrid.org.tw/
+
+======================================================================
+【台灣ppa/cppa】 2 筆
+======================================================================
+
+▍台灣CPPA/PPA-政府（1）
+  - 台灣電力交易平台 | https://etp.taipower.com.tw/
+
+▍台灣CPPA/PPA-資訊平台（1）
+  - Grid Elf | https://www.gridelf.com/taiwan
+
+======================================================================
+【台灣風場/開發商/股東】 9 筆
+======================================================================
+
+▍風場-開發商及股東（9）
+  - 中鋼 CSC | https://www.csc.com.tw/
+  - 台泥 | https://www.tccgroupholdings.com/
+  - 台灣中油 | https://www.cpc.com.tw/
+  - 台灣電力公司 | https://www.taipower.com.tw/
+  - 亞洲水泥 | https://www.acl.com.tw/
+  - Enervest | https://www.enervest.eu/
+  - IX Renewables | https://www.ixrenewables.com/
+  - Mitsui & Co. 三井物產 | https://www.mitsui.com/
+  - Sojitz 双日 | https://www.sojitz.com/
+
+======================================================================
+【國際媒體】 16 筆
+======================================================================
+
+▍國際風電媒體（1）
+  - New Energy World | https://knowledge.energyinst.org/new-energy-world
+
+▍國際刊物-海事工程刊物（1）
+  - ROV Planet | https://www.rovplanet.com/
+
+▍國際刊物-電機工程刊物（1）
+  - World Pipelines | https://www.worldpipelines.com/
+
+▍（無分類）（13）
+  - 日刊工業新聞 | https://www.nikkan.co.jp/
+  - BBC News | https://www.bbc.com/news
+  - CNBC | https://www.cnbc.com/
+  - Korea JoongAng Daily | https://koreajoongangdaily.joins.com/
+  - Maeil Business Newspaper | https://www.mk.co.kr/
+  - The Business Times Singapore | https://www.businesstimes.com.sg/
+  - The Business Times（澳洲） | https://www.businessnewsaustralia.com/
+  - The Guardian | https://www.theguardian.com/
+  - The Korea Economic Daily | https://www.kedglobal.com/
+  - The Straits Times | https://www.straitstimes.com/
+  - The Wall Street Journal | https://www.wsj.com/
+  - Vietnam Investment Review | https://vir.com.vn/
+  - World Maritime News | https://worldmaritimenews.com/
+
+======================================================================
+【國際協會】 5 筆
+======================================================================
+
+▍國際協會-亞洲（1）
+  - 中國風能協會（China Wind Energy Association） | https://www.cwea.org.cn/
+
+▍國際協會-全球（1）
+  - International Windship Association（IWSA） | https://www.wind-ship.org/
+
+▍國際協會-歐洲（3）
+  - Netherlands Wind Energy Association | https://www.nwea.nl/
+  - Norwegian Offshore Wind | https://www.norwegianoffshorewind.no/
+  - Swedish Wind Energy Association | https://svenskvindenergi.org/
