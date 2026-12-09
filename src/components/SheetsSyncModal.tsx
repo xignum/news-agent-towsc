@@ -45,6 +45,7 @@ import {
   recalculateSourceRowNumbers,
   serializeKeywordsByCategoryMarkdown,
   serializeSourcesMarkdown,
+  shouldIgnoreWorkbookSheetTab,
   workbookToSheetPayloads,
   type CategorizeBySheetTitlesResult,
   type CategorizeSheetMode,
@@ -272,17 +273,8 @@ export default function SheetsSyncModal({
       tabs: SheetTabInfo[],
       token: string
     ): Promise<Record<string, string[][]>> => {
-      // Read all category & keyword tabs (skip only Summary and Results tabs so renamed/custom tabs are preserved)
-      const targetTabs = tabs.filter((t) => {
-        const title = t.title.trim();
-        if (/^(?:00\s*[.\-:·\s]*)?(?:summary|分類總覽|總覽|overview)\b/i.test(title)) {
-          return false;
-        }
-        if (/^(?:\d{1,2}\s*[.\-:·\s]*)?(?:results|news results|article results)\b/i.test(title)) {
-          return false;
-        }
-        return true;
-      });
+      // Read all individual sheet segments & keyword tabs (skip Summary, Master sources, and Results tabs)
+      const targetTabs = tabs.filter((t) => !shouldIgnoreWorkbookSheetTab(t.title));
       const out: Record<string, string[][]> = {};
       const chunkSize = 25;
 
@@ -1668,7 +1660,7 @@ export default function SheetsSyncModal({
                           checked={categorizeKeywordsToo}
                           onChange={(e) => setCategorizeKeywordsToo(e.target.checked)}
                         />
-                        <span>Group Keywords &amp; Rules by sheet titles</span>
+                        <span>Group Keywords &amp; Rules by sheet segments (excluding Master sources &amp; Results)</span>
                       </label>
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import type {
 import {
   KEYWORD_TAB_TITLE,
   WORKBOOK_CATEGORY_SPECS,
+  alignKeywordsToCategoryTabs,
   normalizeUrlForCompare,
   recalculateKeywordRowNumbers,
   recalculateSourceRowNumbers,
@@ -402,7 +403,7 @@ export function buildDefaultWorkbookData(): SyncedWorkbookSnapshot {
 
   return {
     categories,
-    keywords: buildDefaultKeywordRows(),
+    keywords: alignKeywordsToCategoryTabs(buildDefaultKeywordRows(), categories, true),
     keywordTabTitle: KEYWORD_TAB_TITLE,
   };
 }

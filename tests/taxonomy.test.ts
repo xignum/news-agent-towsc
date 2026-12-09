@@ -1710,9 +1710,13 @@ test('two-way manual Google Sheet edits diff cleanly, persist in SQLite, update 
 test('custom and renamed Google Sheet tab titles are preserved and categorize current sources & keywords accurately by sheet title', () => {
   const baseline = buildDefaultWorkbookData();
 
-  // Simulate a user who edited Google Sheets: renamed tabs without 01-20 prefixes, created new custom category tabs, and left Summary/Sheet1 empty
+  // Simulate a user who edited Google Sheets: renamed tabs without 01-20 prefixes, created new custom category tabs, and left Summary/Master sources/Results tabs present
   const customSheetTabs: Record<string, string[][]> = {
     '00. Summary · 分類總覽': [['#', 'Tab Name · 分頁名稱', 'Live Rows · 即時筆數']],
+    'Master sources': [
+      [...SOURCE_SHEET_HEADERS],
+      ['1', '1', 'Master', 'Combined Source Link', 'https://example-master-only.org/', 'Indexed Portal 🔍', 'Should not become a category'],
+    ],
     Sheet1: [],
     'EU Offshore O&M · 歐洲運維': [
       [...SOURCE_SHEET_HEADERS],
@@ -1725,16 +1729,26 @@ test('custom and renamed Google Sheet tab titles are preserved and categorize cu
     'Environment & Fisheries · 環境漁業': [[...SOURCE_SHEET_HEADERS]],
     'Social Media · 社群專頁': [[...SOURCE_SHEET_HEADERS]],
     'Active RSS & Google News · 即時新聞查詢': [[...SOURCE_SHEET_HEADERS]],
+    'Results (TAIWAN)': [
+      ['Title', 'Source', 'Published', 'Language', 'Topics', 'Summary', 'Link'],
+      ['Taiwan Wind News', 'UDN', '2026-01-01', 'zh-TW', 'Policy', 'Summary', 'https://example-result.tw/news/1'],
+    ],
     '22. Results (TAIWAN)': [['Title', 'Source', 'Published', 'Language', 'Topics', 'Summary', 'Link']],
   };
 
-  // 1) Dynamic parsing preserves custom unnumbered tabs and exact titles (ignoring Summary, blank Sheet1, and Results)
+  // 1) Dynamic parsing preserves custom unnumbered tabs and exact titles (ignoring Summary, Master sources, blank Sheet1, and Results (TAIWAN))
   const parsed = parseGoogleSheetTabsToWorkbook(customSheetTabs, baseline);
   assert.equal(parsed.workbook.categories.length, 8);
+  assert.equal(parsed.workbook.categories.some((c) => /master sources/i.test(c.tabTitle)), false);
+  assert.equal(parsed.workbook.categories.some((c) => /results/i.test(c.tabTitle)), false);
   assert.equal(parsed.workbook.categories[0].tabTitle, 'EU Offshore O&M · 歐洲運維');
   assert.equal(parsed.workbook.categories[0].enTitle, 'EU Offshore O&M');
   assert.equal(parsed.workbook.categories[0].zhTitle, '歐洲運維');
   assert.equal(parsed.workbook.categories[4].tabTitle, 'Floating Wind · 浮動式風電');
+
+  // Even without a Keyword tab in the edited sheet, parsed keyword category keys auto-align to the sheet's individual segments
+  const customSheetTitlesSet = new Set(parsed.workbook.categories.map((c) => c.tabTitle));
+  assert.ok(parsed.workbook.keywords.every((k) => customSheetTitlesSet.has(k.subcategory)));
 
   // 2) Categorize current list in fill_unassigned mode (keeps manual row notes + assigns rest + groups keywords)
   const categorized = categorizeWorkbookBySheetTitles(customSheetTabs, baseline, {
@@ -1783,14 +1797,18 @@ test('custom and renamed Google Sheet tab titles are preserved and categorize cu
   const rssRows = byTitle.get('Active RSS & Google News · 即時新聞查詢') || [];
   assert.ok(rssRows.some((r) => r.link.includes('news.google.com/rss/search')));
 
-  // Keywords tab rows are grouped by the new custom sheet titles
-  const customSheetTitlesSet = new Set(categorized.workbook.categories.map((c) => c.tabTitle));
+  // Keywords tab rows are grouped strictly by the sheet's individual segments (excluding Master sources & Results (TAIWAN))
   assert.ok(categorized.workbook.keywords.every((k) => customSheetTitlesSet.has(k.subcategory)));
 
-  // Markdown serialization handles custom 8-tab layout dynamically
+  // Markdown serialization handles custom 8-tab layout dynamically and excludes Master sources & Results (TAIWAN)
   const md = serializeSourcesMarkdown(categorized.workbook, null);
+  const kwMd = serializeKeywordsByCategoryMarkdown(categorized.workbook, null);
   assert.ok(md.includes('**8 Source Category Tabs (`01`–`08`)**'));
   assert.ok(md.includes('## Floating Wind · 浮動式風電'));
+  assert.equal(md.includes('## Master sources'), false);
+  assert.equal(md.includes('## Results (TAIWAN)'), false);
+  assert.equal(kwMd.includes('Master sources'), false);
+  assert.equal(kwMd.includes('Results (TAIWAN)'), false);
 
   // recategorize_all mode assigns every unique URL from scratch without duplicates across tabs
   const recatAll = categorizeWorkbookBySheetTitles(customSheetTabs, baseline, {
