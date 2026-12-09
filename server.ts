@@ -24,6 +24,7 @@ import {
 } from './hubIngest.ts';
 import {
   backfillStoredArticles,
+  clearSyncedWorkbookRecord,
   exportArticlesFromDb,
   getAllFeedHealth,
   getArticleDetailFromDb,
@@ -32,16 +33,35 @@ import {
   getHubDb,
   getPersistedTranslationByTitle,
   getStoredArticleCount,
+  getSyncedWorkbookRecord,
   listClustersFromDb,
   savePersistedTranslationByTitle,
+  saveSyncedWorkbookRecord,
 } from './hubDb.ts';
 import { GEMINI_ENRICHMENT_MODEL, getGeminiClient } from './hubEnrich.ts';
 import {
+  assertSafePublicUrl,
   createSlidingWindowRateLimiter,
   verifyFirebaseAuthHeader,
   verifyHubApiKey,
 } from './hubSecurity.ts';
 import { createHubMcpServer } from './hubMcp.ts';
+import { buildDefaultWorkbookData, mergeWorkbookIntoCatalog } from './serverWorkbook.ts';
+import {
+  KEYWORD_TAB_TITLE,
+  WORKBOOK_CATEGORY_SPECS,
+  recalculateKeywordRowNumbers,
+  recalculateSourceRowNumbers,
+  serializeKeywordsByCategoryMarkdown,
+  serializeSourcesMarkdown,
+} from './src/shared/sheetsWorkbook.ts';
+import type {
+  SyncedWorkbookSnapshot,
+  WorkbookCategoryTab,
+  WorkbookKeywordRow,
+  WorkbookSourceRow,
+  WorkbookSyncMetadata,
+} from './src/types.ts';
 
 export { GLOBAL_FEEDS, TAIWAN_FEEDS, CHINA_FEEDS, JAPAN_FEEDS, KOREA_FEEDS, APAC_FEEDS, ALL_FEEDS };
 
@@ -49,7 +69,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' }));
 const PORT = process.env.PORT || 3000;
 
 // Initialize SQLite store and backfill any legacy rows on boot
@@ -97,8 +117,7 @@ function resolveCategoryConfig(rawCategory: string | undefined): {
   return { category: 'taiwan', categoryName: 'Taiwan Offshore Wind', feedUrls: TAIWAN_FEEDS };
 }
 
-// 1. Source Catalog Route
-app.get('/api/sources', (_req, res) => {
+function buildSourcesPayload() {
   const customSocialRows = parseCustomSocialFeeds().map((url) => {
     let host = 'Social RSS Bridge';
     try {
@@ -107,21 +126,268 @@ app.get('/api/sources', (_req, res) => {
       // ignore
     }
     return {
-      category: 'Social Media - Custom RSS Bridge',
+      category: '18. Social Media · 社群媒體與企業專頁',
       website: `Custom Social Feed (${host})`,
       links: url,
       description: 'User-configured LinkedIn/Facebook RSS or Atom bridge via CUSTOM_SOCIAL_FEEDS.',
       kind: 'feed' as const,
     };
   });
-  const sources = [...buildMasterSourcesCatalog(googleNewsRss), ...customSocialRows];
+
+  const baseSources = [...buildMasterSourcesCatalog(googleNewsRss), ...customSocialRows];
+  const storedSync = getSyncedWorkbookRecord();
+  const workbook = storedSync?.workbook || buildDefaultWorkbookData();
+  const syncMeta: WorkbookSyncMetadata = storedSync?.meta || {
+    isCustomSynced: false,
+    syncedAt: null,
+    spreadsheetId: null,
+    spreadsheetUrl: null,
+    syncedByEmail: null,
+  };
+
+  const sources = mergeWorkbookIntoCatalog(baseSources, workbook, syncMeta.isCustomSynced);
   const totalFeeds = sources.filter((s) => s.kind === 'feed').length;
   const totalPortals = sources.filter((s) => s.kind === 'indexed_portal').length;
-  res.json({
+
+  return {
     sources,
     totalFeeds,
     totalPortals,
-  });
+    workbook,
+    syncMeta,
+  };
+}
+
+function isQuickSafeUrlSyntax(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host === 'metadata.google.internal' ||
+      host.startsWith('127.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host === '0.0.0.0' ||
+      host === '::1'
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 1. Source Catalog Route
+app.get('/api/sources', (_req, res) => {
+  res.json(buildSourcesPayload());
+});
+
+// 1b. Apply Manual Google Sheet Workbook Changes (Authenticated)
+app.post('/api/sources/sync-from-sheet', async (req, res) => {
+  try {
+    let callerEmail: string | null = null;
+    try {
+      const verified = await verifyFirebaseAuthHeader(req.headers.authorization);
+      callerEmail = verified.email ?? null;
+    } catch (authErr: unknown) {
+      return res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+    }
+
+    const body = (req.body || {}) as {
+      spreadsheetId?: unknown;
+      spreadsheetUrl?: unknown;
+      workbook?: Partial<SyncedWorkbookSnapshot>;
+    };
+
+    const rawWorkbook = body.workbook;
+    if (!rawWorkbook || !Array.isArray(rawWorkbook.categories)) {
+      return res.status(400).json({ error: 'Invalid workbook payload.' });
+    }
+
+    const defaultWorkbook = buildDefaultWorkbookData();
+    const knownFeedUrls = new Set(ALL_FEEDS);
+    const specMap = new Map(WORKBOOK_CATEGORY_SPECS.map((s) => [s.catNum, s]));
+    const newActiveFeedUrls: string[] = [];
+
+    const sanitizedCategories: WorkbookCategoryTab[] = [];
+    for (const rawCat of rawWorkbook.categories.slice(0, 60)) {
+      const catNum = Number(rawCat?.catNum);
+      if (!Number.isInteger(catNum) || catNum < 1 || catNum > 60) continue;
+      const spec = specMap.get(catNum);
+      const fallbackCat = defaultWorkbook.categories.find((c) => c.catNum === catNum);
+      const rawRows = Array.isArray(rawCat.rows) ? rawCat.rows.slice(0, 2000) : [];
+
+      const sanitizedRows: WorkbookSourceRow[] = [];
+      for (const r of rawRows) {
+        if (!r || typeof r !== 'object') continue;
+        const link = typeof r.link === 'string' ? r.link.trim().slice(0, 1200) : '';
+        const source = typeof r.source === 'string' ? r.source.trim().slice(0, 300) : '';
+        if (!source && !link) continue;
+        if (link && !isQuickSafeUrlSyntax(link)) {
+          return res.status(400).json({
+            error: `Blocked invalid or unsafe URL in Category ${catNum}: ${link.slice(0, 120)}`,
+          });
+        }
+        const tracking =
+          typeof r.tracking === 'string' && r.tracking.trim()
+            ? r.tracking.trim().slice(0, 100)
+            : 'Indexed Portal 🔍';
+        const isFeedRow =
+          /active feed|active social feed|direct feed|✅/i.test(tracking) ||
+          /^https:\/\/news\.google\.com\/rss\/search\?/i.test(link);
+        if (isFeedRow && link && !knownFeedUrls.has(link)) {
+          newActiveFeedUrls.push(link);
+        }
+
+        sanitizedRows.push({
+          index: sanitizedRows.length + 1,
+          subIndex: sanitizedRows.length + 1,
+          subcategory:
+            typeof r.subcategory === 'string' && r.subcategory.trim()
+              ? r.subcategory.trim().slice(0, 200)
+              : 'General',
+          source: source || link,
+          link,
+          tracking,
+          notes: typeof r.notes === 'string' ? r.notes.trim().slice(0, 1000) : '',
+        });
+      }
+
+      const resolvedTabTitle =
+        typeof rawCat.tabTitle === 'string' && rawCat.tabTitle.trim()
+          ? rawCat.tabTitle.trim().slice(0, 95)
+          : spec?.tabTitle || fallbackCat?.tabTitle || `${catNum}. Category`;
+      const isExactBuiltInTab =
+        spec && spec.tabTitle.toLowerCase() === resolvedTabTitle.toLowerCase();
+      const rawEn =
+        typeof rawCat.enTitle === 'string' && rawCat.enTitle.trim()
+          ? rawCat.enTitle.trim().slice(0, 120)
+          : '';
+      const rawZh =
+        typeof rawCat.zhTitle === 'string' && rawCat.zhTitle.trim()
+          ? rawCat.zhTitle.trim().slice(0, 120)
+          : '';
+
+      sanitizedCategories.push({
+        catNum,
+        tabTitle: resolvedTabTitle,
+        enTitle: rawEn || (isExactBuiltInTab ? spec.enTitle : resolvedTabTitle),
+        zhTitle: rawZh || (isExactBuiltInTab ? spec.zhTitle : resolvedTabTitle),
+        rows: recalculateSourceRowNumbers(sanitizedRows),
+      });
+    }
+
+    // Validate any newly added active RSS endpoints via DNS SSRF protection (bounded batch)
+    for (const candidateFeedUrl of Array.from(new Set(newActiveFeedUrls)).slice(0, 30)) {
+      try {
+        await assertSafePublicUrl(candidateFeedUrl);
+      } catch (ssrfErr: unknown) {
+        return res.status(400).json({
+          error: `Rejected unsafe feed URL (${candidateFeedUrl}): ${
+            ssrfErr instanceof Error ? ssrfErr.message : 'Invalid destination'
+          }`,
+        });
+      }
+    }
+
+    const rawKeywords = Array.isArray(rawWorkbook.keywords)
+      ? rawWorkbook.keywords.slice(0, 500)
+      : defaultWorkbook.keywords;
+    const sanitizedKeywords: WorkbookKeywordRow[] = [];
+    for (const k of rawKeywords) {
+      if (!k || typeof k !== 'object') continue;
+      const ruleName = typeof k.ruleName === 'string' ? k.ruleName.trim().slice(0, 250) : '';
+      const keywords = typeof k.keywords === 'string' ? k.keywords.trim().slice(0, 4000) : '';
+      if (!ruleName && !keywords) continue;
+      sanitizedKeywords.push({
+        index: sanitizedKeywords.length + 1,
+        subIndex: sanitizedKeywords.length + 1,
+        subcategory:
+          typeof k.subcategory === 'string' && k.subcategory.trim()
+            ? k.subcategory.trim().slice(0, 200)
+            : 'General Rules',
+        ruleName: ruleName || 'Custom Rule',
+        target: typeof k.target === 'string' ? k.target.trim().slice(0, 250) : '',
+        status:
+          typeof k.status === 'string' && k.status.trim()
+            ? k.status.trim().slice(0, 80)
+            : 'Active ✅',
+        keywords,
+      });
+    }
+
+    sanitizedCategories.sort((a, b) => a.catNum - b.catNum);
+    const nextWorkbook: SyncedWorkbookSnapshot = {
+      categories: sanitizedCategories,
+      keywords: recalculateKeywordRowNumbers(sanitizedKeywords),
+      keywordTabTitle:
+        typeof rawWorkbook.keywordTabTitle === 'string' && rawWorkbook.keywordTabTitle.trim()
+          ? rawWorkbook.keywordTabTitle.trim().slice(0, 95)
+          : KEYWORD_TAB_TITLE,
+    };
+
+    const spreadsheetId =
+      typeof body.spreadsheetId === 'string' ? body.spreadsheetId.trim().slice(0, 128) : null;
+    const rawSpreadsheetUrl =
+      typeof body.spreadsheetUrl === 'string' ? body.spreadsheetUrl.trim().slice(0, 400) : null;
+    const spreadsheetUrl =
+      rawSpreadsheetUrl && /^https:\/\/docs\.google\.com\/spreadsheets\//i.test(rawSpreadsheetUrl)
+        ? rawSpreadsheetUrl
+        : null;
+
+    const saved = saveSyncedWorkbookRecord({
+      spreadsheetId,
+      spreadsheetUrl,
+      workbook: nextWorkbook,
+      syncedByEmail: callerEmail,
+    });
+
+    const payload = buildSourcesPayload();
+    return res.json({
+      ...payload,
+      sourcesMarkdown: serializeSourcesMarkdown(payload.workbook, saved.meta.syncedAt),
+      keywordsMarkdown: serializeKeywordsByCategoryMarkdown(payload.workbook, saved.meta.syncedAt),
+    });
+  } catch (error: unknown) {
+    console.error('Error applying sheet sync:', error);
+    return res.status(500).json({
+      error: error instanceof Error ? error.message : 'Failed to save synced workbook.',
+    });
+  }
+});
+
+// 1c. Reset Synced Workbook Overrides Back to Repository Default (Authenticated)
+app.post('/api/sources/reset-default', async (req, res) => {
+  try {
+    try {
+      await verifyFirebaseAuthHeader(req.headers.authorization);
+    } catch (authErr: unknown) {
+      return res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+    }
+    clearSyncedWorkbookRecord();
+    const payload = buildSourcesPayload();
+    return res.json({
+      ...payload,
+      sourcesMarkdown: serializeSourcesMarkdown(payload.workbook, null),
+      keywordsMarkdown: serializeKeywordsByCategoryMarkdown(payload.workbook, null),
+    });
+  } catch (error: unknown) {
+    return res.status(500).json({
+      error: error instanceof Error ? error.message : 'Failed to reset synced workbook.',
+    });
+  }
 });
 
 // 2. UI Articles Route (backed by persistent SQLite + scheduled cron ingestion)

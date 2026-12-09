@@ -26,14 +26,31 @@ import {
 } from '../serverTextUtils.ts';
 import {
   backfillStoredArticles,
+  clearSyncedWorkbookRecord,
   getArticlesNeedingEnrichment,
   getHubDb,
+  getSyncedWorkbookRecord,
+  saveSyncedWorkbookRecord,
   searchArticlesInDb,
   upsertIngestedArticles,
 } from '../hubDb.ts';
 import { buildHeuristicEntities } from '../hubEnrich.ts';
-import { ALL_FEEDS, googleNewsRss } from '../hubIngest.ts';
+import { ALL_FEEDS, getEffectiveAllFeeds, googleNewsRss } from '../hubIngest.ts';
 import { buildMasterSourcesCatalog } from '../serverSources.ts';
+import { buildDefaultWorkbookData, mergeWorkbookIntoCatalog } from '../serverWorkbook.ts';
+import {
+  KEYWORD_SHEET_HEADERS,
+  KEYWORD_TAB_TITLE,
+  SOURCE_SHEET_HEADERS,
+  SUMMARY_TAB_TITLE,
+  WORKBOOK_CATEGORY_SPECS,
+  categorizeWorkbookBySheetTitles,
+  diffWorkbooks,
+  parseGoogleSheetTabsToWorkbook,
+  serializeKeywordsByCategoryMarkdown,
+  serializeSourcesMarkdown,
+  workbookToSheetPayloads,
+} from '../src/shared/sheetsWorkbook.ts';
 
 test('unbounded English substring and homonym false positives are rejected at wind gate', () => {
   const falsePositives = [
@@ -1547,4 +1564,239 @@ test('China regional tab captures Simplified/English China offshore wind & energ
     false
   );
   assert.equal(evaluateWindGate('远景能源发布陆上储能新品').passed, false);
+});
+
+test('unified 00-21 Google Sheets workbook matches GitHub SOURCES.md and KEYWORDS_BY_CATEGORY.md 1:1', () => {
+  const wb = buildDefaultWorkbookData();
+  assert.equal(wb.categories.length, 20);
+  assert.equal(
+    wb.categories.reduce((acc, c) => acc + c.rows.length, 0),
+    1777
+  );
+  assert.equal(
+    wb.categories.filter((c) => c.catNum <= 17).reduce((acc, c) => acc + c.rows.length, 0),
+    1484
+  );
+  assert.equal(
+    wb.categories.filter((c) => c.catNum >= 18).reduce((acc, c) => acc + c.rows.length, 0),
+    293
+  );
+  assert.ok(wb.keywords.length >= 250);
+
+  // Verify Google Sheets tab title rules (<= 100 chars, unique, zero forbidden characters)
+  const forbiddenChars = /[*?:\\/[\]]/;
+  const allTitles = [
+    SUMMARY_TAB_TITLE,
+    ...WORKBOOK_CATEGORY_SPECS.map((s) => s.tabTitle),
+    KEYWORD_TAB_TITLE,
+  ];
+  assert.equal(new Set(allTitles).size, allTitles.length);
+  for (const title of allTitles) {
+    assert.ok(title.length > 0 && title.length <= 100, `Invalid sheet title length: ${title}`);
+    assert.equal(forbiddenChars.test(title), false, `Forbidden sheet title chars: ${title}`);
+  }
+
+  // Verify GitHub Markdown files match serialized Sheets Sync workbook byte-for-byte
+  const rootDir = path.resolve(import.meta.dirname, '..');
+  const diskSourcesMd = fs.readFileSync(path.join(rootDir, 'SOURCES.md'), 'utf8');
+  const diskKeywordsMd = fs.readFileSync(path.join(rootDir, 'KEYWORDS_BY_CATEGORY.md'), 'utf8');
+
+  assert.equal(diskSourcesMd, serializeSourcesMarkdown(wb, null));
+  assert.equal(diskKeywordsMd, serializeKeywordsByCategoryMarkdown(wb, null));
+  assert.ok(diskSourcesMd.includes(`## ${SUMMARY_TAB_TITLE}`));
+  assert.ok(diskSourcesMd.includes(`## ${KEYWORD_TAB_TITLE}`));
+  assert.ok(diskKeywordsMd.includes(`## ${KEYWORD_TAB_TITLE}`));
+  assert.ok(diskKeywordsMd.includes(`| ${KEYWORD_SHEET_HEADERS.join(' | ')} |`));
+});
+
+test('two-way manual Google Sheet edits diff cleanly, persist in SQLite, update active feeds, and regenerate matching Markdown', () => {
+  const baseline = buildDefaultWorkbookData();
+  const payloads = workbookToSheetPayloads(baseline);
+
+  // Build simulated Google Sheets tab matrices and perform manual edits on Tab 04 and Tab 21
+  const sheetMap: Record<string, string[][]> = {};
+  for (const p of payloads) {
+    sheetMap[p.tabTitle] = p.values.map((row) => [...row]);
+  }
+
+  const twMediaTitle = WORKBOOK_CATEGORY_SPECS[3].tabTitle;
+  const twMediaMatrix = sheetMap[twMediaTitle];
+  assert.deepEqual(twMediaMatrix[0], [...SOURCE_SHEET_HEADERS]);
+  // Delete row 2, edit row 1 note, append a brand new active feed row
+  const deletedSourceName = twMediaMatrix[2][3];
+  twMediaMatrix.splice(2, 1);
+  twMediaMatrix[1][6] = 'Manually updated Taiwan outlet note';
+  twMediaMatrix.push([
+    '999',
+    '999',
+    '台灣媒體-新增手動追蹤',
+    'Custom Manual Wind Feed',
+    'https://example-offshore-news.org/rss.xml',
+    'Active Feed ✅',
+    'Added manually in Google Sheets',
+  ]);
+
+  const kwMatrix = sheetMap[KEYWORD_TAB_TITLE];
+  assert.deepEqual(kwMatrix[0], [...KEYWORD_SHEET_HEADERS]);
+  // Edit an existing rule in Tab 21 + add a brand new Google News Search Query row
+  kwMatrix[7][6] = `${kwMatrix[7][6]}, custom-policy-token`;
+  const customQuery = '("Round 3-3" OR "海廣風場") Taiwan "offshore wind"';
+  kwMatrix.push([
+    '999',
+    '999',
+    'Search Queries · Google 新聞搜尋查詢 (Taiwan)',
+    'Taiwan Custom Sheet Query #99 (zh-TW)',
+    'Google News RSS · Taiwan',
+    'Active ✅',
+    customQuery,
+  ]);
+
+  const parsed = parseGoogleSheetTabsToWorkbook(sheetMap, baseline);
+  assert.equal(parsed.matchedTabs.length, 21);
+
+  const diff = diffWorkbooks(baseline, parsed.workbook);
+  assert.equal(diff.totalAdded, 2); // 1 source in Tab 04 + 1 keyword rule in Tab 21
+  assert.equal(diff.totalRemoved, 1); // deleted row 2 in Tab 04
+  assert.equal(diff.totalModified, 2); // edited Tab 04 row 1 note + edited Tab 21 rule row
+  assert.ok(diff.changedTabs.some((t) => t.catNum === 4));
+  assert.ok(diff.changedTabs.some((t) => t.catNum === 21));
+
+  // Persist to SQLite and verify catalog, effective feeds, and regenerated Markdown reflect the manual edits
+  if (!process.env.HUB_DB_PATH) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'towsc-wb-sync-'));
+    process.env.HUB_DB_PATH = path.join(tmpDir, 'hub.sqlite');
+  }
+  getHubDb();
+  clearSyncedWorkbookRecord();
+  try {
+    saveSyncedWorkbookRecord({
+      spreadsheetId: 'sheet_test_123',
+      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/sheet_test_123/edit',
+      workbook: parsed.workbook,
+      syncedByEmail: 'analyst@towsc.com',
+    });
+
+    const loaded = getSyncedWorkbookRecord();
+    assert.ok(loaded);
+    assert.equal(loaded.meta.isCustomSynced, true);
+    assert.equal(loaded.meta.spreadsheetId, 'sheet_test_123');
+
+    const baseCatalog = buildMasterSourcesCatalog(googleNewsRss);
+    const mergedCatalog = mergeWorkbookIntoCatalog(baseCatalog, loaded.workbook, true);
+    assert.ok(mergedCatalog.some((r) => r.links === 'https://example-offshore-news.org/rss.xml'));
+    assert.equal(
+      mergedCatalog.some((r) => r.website === deletedSourceName),
+      false
+    );
+
+    const effectiveFeeds = getEffectiveAllFeeds();
+    assert.ok(effectiveFeeds.includes('https://example-offshore-news.org/rss.xml'));
+    assert.ok(effectiveFeeds.includes(googleNewsRss(customQuery, 'zh-TW')));
+
+    const regeneratedSources = serializeSourcesMarkdown(loaded.workbook, loaded.meta.syncedAt);
+    const regeneratedKeywords = serializeKeywordsByCategoryMarkdown(
+      loaded.workbook,
+      loaded.meta.syncedAt
+    );
+    assert.ok(regeneratedSources.includes('Custom Manual Wind Feed'));
+    assert.ok(regeneratedSources.includes('custom-policy-token'));
+    assert.ok(regeneratedKeywords.includes('custom-policy-token'));
+    assert.ok(regeneratedKeywords.includes('Taiwan Custom Sheet Query #99'));
+  } finally {
+    clearSyncedWorkbookRecord();
+  }
+});
+
+test('custom and renamed Google Sheet tab titles are preserved and categorize current sources & keywords accurately by sheet title', () => {
+  const baseline = buildDefaultWorkbookData();
+
+  // Simulate a user who edited Google Sheets: renamed tabs without 01-20 prefixes, created new custom category tabs, and left Summary/Sheet1 empty
+  const customSheetTabs: Record<string, string[][]> = {
+    '00. Summary · 分類總覽': [['#', 'Tab Name · 分頁名稱', 'Live Rows · 即時筆數']],
+    Sheet1: [],
+    'EU Offshore O&M · 歐洲運維': [
+      [...SOURCE_SHEET_HEADERS],
+      ['1', '1', 'Subsea', 'Cathie', 'https://www.cathiegroup.com/', 'Indexed Portal 🔍', 'User custom note preserved'],
+    ],
+    'Taiwan Media & Press · 台灣新聞媒體': [[...SOURCE_SHEET_HEADERS]],
+    'Taiwan Supply Chain · 台灣供應鏈與製造': [[...SOURCE_SHEET_HEADERS]],
+    'Taiwan Project Finance & Banks · 台灣融資銀行': [[...SOURCE_SHEET_HEADERS]],
+    'Floating Wind · 浮動式風電': [[...SOURCE_SHEET_HEADERS]],
+    'Environment & Fisheries · 環境漁業': [[...SOURCE_SHEET_HEADERS]],
+    'Social Media · 社群專頁': [[...SOURCE_SHEET_HEADERS]],
+    'Active RSS & Google News · 即時新聞查詢': [[...SOURCE_SHEET_HEADERS]],
+    '22. Results (TAIWAN)': [['Title', 'Source', 'Published', 'Language', 'Topics', 'Summary', 'Link']],
+  };
+
+  // 1) Dynamic parsing preserves custom unnumbered tabs and exact titles (ignoring Summary, blank Sheet1, and Results)
+  const parsed = parseGoogleSheetTabsToWorkbook(customSheetTabs, baseline);
+  assert.equal(parsed.workbook.categories.length, 8);
+  assert.equal(parsed.workbook.categories[0].tabTitle, 'EU Offshore O&M · 歐洲運維');
+  assert.equal(parsed.workbook.categories[0].enTitle, 'EU Offshore O&M');
+  assert.equal(parsed.workbook.categories[0].zhTitle, '歐洲運維');
+  assert.equal(parsed.workbook.categories[4].tabTitle, 'Floating Wind · 浮動式風電');
+
+  // 2) Categorize current list in fill_unassigned mode (keeps manual row notes + assigns rest + groups keywords)
+  const categorized = categorizeWorkbookBySheetTitles(customSheetTabs, baseline, {
+    mode: 'fill_unassigned',
+    categorizeKeywords: true,
+  });
+
+  assert.equal(categorized.workbook.categories.length, 8);
+  assert.equal(categorized.keptExistingCount, 1);
+  assert.ok(categorized.assignedCount > 1000);
+  assert.equal(categorized.keywordsCategorizedCount, categorized.workbook.keywords.length);
+
+  const byTitle = new Map(categorized.workbook.categories.map((c) => [c.tabTitle, c.rows]));
+
+  // Manual row note on Cathie is untouched
+  const euOmRows = byTitle.get('EU Offshore O&M · 歐洲運維') || [];
+  const cathie = euOmRows.find((r) => r.link.includes('cathiegroup.com'));
+  assert.ok(cathie);
+  assert.equal(cathie.notes, 'User custom note preserved');
+
+  // Taiwan media -> Taiwan Media & Press
+  const twMediaRows = byTitle.get('Taiwan Media & Press · 台灣新聞媒體') || [];
+  assert.ok(twMediaRows.some((r) => r.link.includes('money.udn.com')));
+
+  // Supply chain manufacturer -> Taiwan Supply Chain
+  const supplyRows = byTitle.get('Taiwan Supply Chain · 台灣供應鏈與製造') || [];
+  assert.ok(supplyRows.some((r) => r.link.includes('centurywind.com.tw')));
+
+  // Bank -> Taiwan Project Finance & Banks
+  const financeRows = byTitle.get('Taiwan Project Finance & Banks · 台灣融資銀行') || [];
+  assert.ok(financeRows.some((r) => r.link.includes('bot.com.tw') || r.link.includes('ctbcbank.com')));
+
+  // Floating wind companies -> Floating Wind custom tab
+  const floatingRows = byTitle.get('Floating Wind · 浮動式風電') || [];
+  assert.ok(floatingRows.some((r) => r.link.includes('bluefloat.com')));
+
+  // Environment NGOs -> Environment & Fisheries
+  const envRows = byTitle.get('Environment & Fisheries · 環境漁業') || [];
+  assert.ok(envRows.some((r) => r.link.includes('cetaceans.org.tw')));
+
+  // LinkedIn / Facebook handles -> Social Media
+  const socialRows = byTitle.get('Social Media · 社群專頁') || [];
+  assert.ok(socialRows.some((r) => r.link.includes('linkedin.com')));
+
+  // Google News feeds -> Active RSS & Google News
+  const rssRows = byTitle.get('Active RSS & Google News · 即時新聞查詢') || [];
+  assert.ok(rssRows.some((r) => r.link.includes('news.google.com/rss/search')));
+
+  // Keywords tab rows are grouped by the new custom sheet titles
+  const customSheetTitlesSet = new Set(categorized.workbook.categories.map((c) => c.tabTitle));
+  assert.ok(categorized.workbook.keywords.every((k) => customSheetTitlesSet.has(k.subcategory)));
+
+  // Markdown serialization handles custom 8-tab layout dynamically
+  const md = serializeSourcesMarkdown(categorized.workbook, null);
+  assert.ok(md.includes('**8 Source Category Tabs (`01`–`08`)**'));
+  assert.ok(md.includes('## Floating Wind · 浮動式風電'));
+
+  // recategorize_all mode assigns every unique URL from scratch without duplicates across tabs
+  const recatAll = categorizeWorkbookBySheetTitles(customSheetTabs, baseline, {
+    mode: 'recategorize_all',
+    categorizeKeywords: false,
+  });
+  const totalRecatRows = recatAll.workbook.categories.reduce((acc, c) => acc + c.rows.length, 0);
+  assert.ok(totalRecatRows >= 1290);
 });

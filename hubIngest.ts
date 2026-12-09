@@ -42,6 +42,7 @@ import {
   getAllFeedHealth,
   getCachedResolvedUrl,
   getFeedHealthRecord,
+  getSyncedWorkbookRecord,
   listClustersFromDb,
   saveCachedResolvedUrl,
   saveDigestToDb,
@@ -777,7 +778,64 @@ export function parseCustomSocialFeeds(raw = process.env.CUSTOM_SOCIAL_FEEDS): s
 }
 
 export function getEffectiveAllFeeds(): string[] {
-  return Array.from(new Set([...ALL_FEEDS, ...parseCustomSocialFeeds()]));
+  const extraSyncedFeeds: string[] = [];
+  try {
+    const synced = getSyncedWorkbookRecord();
+    if (synced?.workbook?.categories) {
+      for (const cat of synced.workbook.categories) {
+        for (const row of cat.rows || []) {
+          const link = (row.link || '').trim();
+          const tracking = (row.tracking || '').trim();
+          const isFeedRow =
+            /active feed|active social feed|direct feed|✅/i.test(tracking) ||
+            /^https:\/\/news\.google\.com\/rss\/search\?/i.test(link);
+          if (!isFeedRow || !link) continue;
+          try {
+            const parsed = new URL(link);
+            if (
+              (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+              !parsed.username &&
+              !parsed.password
+            ) {
+              extraSyncedFeeds.push(parsed.toString());
+            }
+          } catch {
+            // Ignore malformed synced URL
+          }
+        }
+      }
+    }
+    if (synced?.workbook?.keywords) {
+      for (const kw of synced.workbook.keywords) {
+        const status = (kw.status || '').trim();
+        if (/pause|disable|off|inactive|停用|暫停/i.test(status)) continue;
+        const targetMatch = (kw.target || '').match(
+          /Google News RSS\s*·\s*(Global|Taiwan|China|Japan|Korea|Other APAC)/i
+        );
+        const query = (kw.keywords || '').trim();
+        if (!targetMatch || !query) continue;
+
+        let locale: 'en' | 'en-GB' | 'zh-TW' | 'zh-CN' | 'ja' | 'ko' = 'en';
+        const ruleLower = (kw.ruleName || '').toLowerCase();
+        const regionLower = targetMatch[1].toLowerCase();
+        if (ruleLower.includes('(en-gb)')) locale = 'en-GB';
+        else if (ruleLower.includes('(zh-tw)')) locale = 'zh-TW';
+        else if (ruleLower.includes('(zh-cn)')) locale = 'zh-CN';
+        else if (ruleLower.includes('(ja)')) locale = 'ja';
+        else if (ruleLower.includes('(ko)')) locale = 'ko';
+        else if (ruleLower.includes('(en-us)') || ruleLower.includes('(en)')) locale = 'en';
+        else if (regionLower === 'taiwan') locale = /[\u4e00-\u9fff]/.test(query) ? 'zh-TW' : 'en';
+        else if (regionLower === 'china') locale = /[\u4e00-\u9fff]/.test(query) ? 'zh-CN' : 'en';
+        else if (regionLower === 'japan') locale = /[\u3040-\u30ff]/.test(query) ? 'ja' : 'en';
+        else if (regionLower === 'korea') locale = /[\uac00-\ud7af]/.test(query) ? 'ko' : 'en';
+
+        extraSyncedFeeds.push(googleNewsRss(query, locale));
+      }
+    }
+  } catch {
+    // Non-fatal if DB unavailable during cold unit test import
+  }
+  return Array.from(new Set([...ALL_FEEDS, ...parseCustomSocialFeeds(), ...extraSyncedFeeds]));
 }
 
 const GLOBAL_FEED_SET = new Set(GLOBAL_FEEDS);

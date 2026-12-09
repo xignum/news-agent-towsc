@@ -10,7 +10,9 @@ import {
   type ArticleScope,
   type ContentStatus,
   type FeedCategory,
+  type SyncedWorkbookSnapshot,
   type TopicTag,
+  type WorkbookSyncMetadata,
 } from './src/types.ts';
 import {
   DEDICATED_WIND_FEED_URL,
@@ -274,6 +276,15 @@ export function getHubDb(): DatabaseSync {
       source_url TEXT PRIMARY KEY,
       resolved_url TEXT NOT NULL,
       resolved_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sheet_sync_state (
+      id TEXT PRIMARY KEY,
+      spreadsheet_id TEXT,
+      spreadsheet_url TEXT,
+      workbook_json TEXT NOT NULL,
+      synced_at TEXT NOT NULL,
+      synced_by_email TEXT
     );
   `);
 
@@ -1251,3 +1262,73 @@ export function getDigestFromDb(digestDate?: string): DigestRecord | null {
     payload: safeJsonParse<unknown>(row.payload_json, null),
   };
 }
+
+export interface StoredWorkbookSyncRecord {
+  workbook: SyncedWorkbookSnapshot;
+  meta: WorkbookSyncMetadata;
+}
+
+export function getSyncedWorkbookRecord(): StoredWorkbookSyncRecord | null {
+  const db = getHubDb();
+  const row = db
+    .prepare('SELECT * FROM sheet_sync_state WHERE id = ?')
+    .get('active') as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const workbook = safeJsonParse<SyncedWorkbookSnapshot | null>(row.workbook_json, null);
+  if (!workbook || !Array.isArray(workbook.categories)) {
+    return null;
+  }
+  return {
+    workbook,
+    meta: {
+      isCustomSynced: true,
+      syncedAt: typeof row.synced_at === 'string' ? row.synced_at : null,
+      spreadsheetId: typeof row.spreadsheet_id === 'string' ? row.spreadsheet_id : null,
+      spreadsheetUrl: typeof row.spreadsheet_url === 'string' ? row.spreadsheet_url : null,
+      syncedByEmail: typeof row.synced_by_email === 'string' ? row.synced_by_email : null,
+    },
+  };
+}
+
+export function saveSyncedWorkbookRecord(input: {
+  spreadsheetId?: string | null;
+  spreadsheetUrl?: string | null;
+  workbook: SyncedWorkbookSnapshot;
+  syncedByEmail?: string | null;
+}): StoredWorkbookSyncRecord {
+  const db = getHubDb();
+  const syncedAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO sheet_sync_state (id, spreadsheet_id, spreadsheet_url, workbook_json, synced_at, synced_by_email)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       spreadsheet_id = excluded.spreadsheet_id,
+       spreadsheet_url = excluded.spreadsheet_url,
+       workbook_json = excluded.workbook_json,
+       synced_at = excluded.synced_at,
+       synced_by_email = excluded.synced_by_email`
+  ).run(
+    'active',
+    input.spreadsheetId || null,
+    input.spreadsheetUrl || null,
+    JSON.stringify(input.workbook),
+    syncedAt,
+    input.syncedByEmail || null
+  );
+  return {
+    workbook: input.workbook,
+    meta: {
+      isCustomSynced: true,
+      syncedAt,
+      spreadsheetId: input.spreadsheetId || null,
+      spreadsheetUrl: input.spreadsheetUrl || null,
+      syncedByEmail: input.syncedByEmail || null,
+    },
+  };
+}
+
+export function clearSyncedWorkbookRecord(): void {
+  const db = getHubDb();
+  db.prepare('DELETE FROM sheet_sync_state WHERE id = ?').run('active');
+}
+

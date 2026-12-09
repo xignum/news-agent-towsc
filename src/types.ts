@@ -136,9 +136,53 @@ export interface FeedSourceRow {
   kind: 'feed' | 'indexed_portal';
 }
 
+export interface WorkbookSourceRow {
+  index: number;
+  subIndex: number;
+  subcategory: string;
+  source: string;
+  link: string;
+  tracking: string;
+  notes: string;
+}
+
+export interface WorkbookCategoryTab {
+  catNum: number;
+  tabTitle: string;
+  enTitle: string;
+  zhTitle: string;
+  rows: WorkbookSourceRow[];
+}
+
+export interface WorkbookKeywordRow {
+  index: number;
+  subIndex: number;
+  subcategory: string;
+  ruleName: string;
+  target: string;
+  status: string;
+  keywords: string;
+}
+
+export interface WorkbookSyncMetadata {
+  isCustomSynced: boolean;
+  syncedAt: string | null;
+  spreadsheetId: string | null;
+  spreadsheetUrl: string | null;
+  syncedByEmail: string | null;
+}
+
+export interface SyncedWorkbookSnapshot {
+  categories: WorkbookCategoryTab[];
+  keywords: WorkbookKeywordRow[];
+  keywordTabTitle: string;
+}
+
 export interface SourcesResponse {
   sources: FeedSourceRow[];
   totalFeeds: number;
   totalPortals: number;
+  workbook?: SyncedWorkbookSnapshot;
+  syncMeta?: WorkbookSyncMetadata;
 }
 
