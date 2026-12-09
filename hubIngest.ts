@@ -442,7 +442,7 @@ export const TAIWAN_FEEDS = [
     'zh-TW'
   ),
   googleNewsRss(
-    '(離岸風電 OR 離岸風場 OR 綠電 OR 海底電纜) (site:oca.gov.tw OR site:bsmi.gov.tw OR site:namr.gov.tw OR site:windpower.geologycloud.tw OR site:cwa.gov.tw OR site:cbc.gov.tw OR site:fsc.gov.tw OR site:nlia.org.tw OR site:ba.org.tw OR site:tabf.org.tw OR site:tenders.insightarise.com) when:14d',
+    '(離岸風電 OR 離岸風場 OR 綠電 OR 海底電纜) (site:oca.gov.tw OR site:bsmi.gov.tw OR site:namr.gov.tw OR site:windpower.geologycloud.tw OR site:cwa.gov.tw OR site:cbc.gov.tw OR site:fsc.gov.tw OR site:nlia.org.tw OR site:ba.org.tw OR site:tabf.org.tw OR site:tenders.insightarise.com OR site:orstedprocurement.com) when:14d',
     'zh-TW'
   ),
   googleNewsRss(

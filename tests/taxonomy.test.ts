@@ -1412,6 +1412,8 @@ test('master source catalog syncs 1:1 with ALL_FEEDS and covers every spreadshee
     'https://www.fastmarkets.com/', 'https://www.metal.com/',
     'https://lynasrareearths.com/', 'https://mpmaterials.com/',
     'https://www.bis.gov/', 'https://ustr.gov/', 'https://www.wto.org/',
+    // Procurement portal verification
+    'https://www.orstedprocurement.com/web/login.html',
   ];
 
   const allFeedsDecoded = ALL_FEEDS.map((u) => {

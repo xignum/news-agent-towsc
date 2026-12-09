@@ -1,6 +1,6 @@
 # Category-Based Keywords & Sources Reference
 
-This document organizes all active RSS feeds, monitored portals, Google News search queries, and multilingual classification keywords **by industry category instead of region**, complementing the region-first reference in [KEYWORDS.md](./KEYWORDS.md).
+This document organizes all active RSS feeds, monitored portals, Google News search queries, and multilingual classification keywords **by industry category instead of region**, complementing **[SOURCES.md](./SOURCES.md)** *(complete numbered bilingual directory by workbook sheet category)* and [KEYWORDS.md](./KEYWORDS.md) *(by region)*.
 
 ---
 
@@ -140,7 +140,7 @@ This document organizes all active RSS feeds, monitored portals, Google News sea
 | Direct News RSS | Liberty Times Business 自由財經 | `https://news.ltn.com.tw/rss/business.xml` |
 | Direct Energy RSS | Utility Dive / Electric Times / Energy News / E2 News / Energy Daily (KR) | `utilitydive.com`, `electimes.com`, `energy-news.co.kr`, `e2news.com`, `cdn.energydaily.co.kr` |
 | Direct Analyst RSS | BloombergNEF / Energy Monitor | `https://about.bnef.com/feed/`, `https://www.energymonitor.ai/feed/` |
-| `site:` Indexed Portals | Government e-Procurement (`web.pcc.gov.tw`), InsightArise Tenders (`tenders.insightarise.com`), UAnalyze (`uanalyze.com.tw`), MOENV EIA (`eiadoc.moenv.gov.tw/eiaweb/`), 에너지경제신문 (`ekn.kr`), 시사저널e (`sidae.com`), 뉴스타파 (`newstapa.org`), Enerdata, S&P Global, Montel News, Global Energy Monitor (`globalenergymonitor.org`), FORESIGHT (`foresightdk.com`) | Indexed via Google News `site:` queries |
+| `site:` Indexed Portals | Government e-Procurement (`web.pcc.gov.tw`), InsightArise Tenders (`tenders.insightarise.com`), Ørsted Procurement (`orstedprocurement.com`), UAnalyze (`uanalyze.com.tw`), MOENV EIA (`eiadoc.moenv.gov.tw/eiaweb/`), 에너지경제신문 (`ekn.kr`), 시사저널e (`sidae.com`), 뉴스타파 (`newstapa.org`), Enerdata, S&P Global, Montel News, Global Energy Monitor (`globalenergymonitor.org`), FORESIGHT (`foresightdk.com`) | Indexed via Google News `site:` queries |
 
 ### Category Keywords
 - **Search Query Focus:**
