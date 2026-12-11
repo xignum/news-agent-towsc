@@ -2,31 +2,85 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Nav from './components/Nav';
 import ArticleList from './components/ArticleList';
 import SheetsSyncModal from './components/SheetsSyncModal';
-import { Article, FeedCategory, FeedSortMode, ArticlesResponse } from './types';
+import {
+  Article,
+  ArticleTimeFilter,
+  ArticlesResponse,
+  FailedFeedBreakdownGroup,
+  FeedCategory,
+  FeedSortMode,
+  OlderTimeFilter,
+} from './types';
 import { useSharedTraining } from './hooks/useSharedTraining';
 
 const CLIENT_CACHE_TTL_MS = 3 * 60 * 1000;
 
-export default function App() {
-  const [category, setCategory] = useState<FeedCategory>(() => {
-    const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-    if (hash === 'china') return 'china';
-    if (hash === 'japan') return 'japan';
-    if (hash === 'korea') return 'korea';
-    if (hash === 'apac') return 'apac';
-    if (hash === 'global') return 'global';
-    if (hash === 'all') return 'all';
-    // Default to 'taiwan'
-    return 'taiwan';
-  });
+function readInitialRouteState(): {
+  category: FeedCategory;
+  sortMode: FeedSortMode;
+  timeFilter: ArticleTimeFilter;
+  olderTimeFilter: OlderTimeFilter;
+} {
+  const rawHash = window.location.hash.replace(/^#\/?/, '');
+  const [hashPath, hashQuery] = rawHash.split('?');
+  const normalizedCat = (hashPath || '').toLowerCase();
+  let category: FeedCategory = 'taiwan';
+  if (
+    normalizedCat === 'china' ||
+    normalizedCat === 'japan' ||
+    normalizedCat === 'korea' ||
+    normalizedCat === 'apac' ||
+    normalizedCat === 'global' ||
+    normalizedCat === 'all' ||
+    normalizedCat === 'taiwan'
+  ) {
+    category = normalizedCat;
+  }
 
-  const [sortMode, setSortMode] = useState<FeedSortMode>('top');
+  const hashParams = new URLSearchParams(hashQuery || '');
+  const searchParams = new URLSearchParams(window.location.search);
+  const rawDays = (hashParams.get('days') || searchParams.get('days') || '').trim().toLowerCase();
+
+  if (rawDays === '14' || rawDays === '14d' || rawDays === '8-14d') {
+    return {
+      category,
+      sortMode: 'older',
+      timeFilter: '24h',
+      olderTimeFilter: rawDays === '14d' ? '14d' : '8-14d',
+    };
+  }
+  if (rawDays === '7' || rawDays === '7d') {
+    return { category, sortMode: 'top', timeFilter: '7d', olderTimeFilter: '8-14d' };
+  }
+  if (rawDays === '3' || rawDays === '3d') {
+    return { category, sortMode: 'top', timeFilter: '3d', olderTimeFilter: '8-14d' };
+  }
+  return { category, sortMode: 'top', timeFilter: '24h', olderTimeFilter: '8-14d' };
+}
+
+export default function App() {
+  const initialRoute = useMemo(() => readInitialRouteState(), []);
+  const [category, setCategory] = useState<FeedCategory>(initialRoute.category);
+  const [sortMode, setSortMode] = useState<FeedSortMode>(initialRoute.sortMode);
+  const [timeFilter, setTimeFilter] = useState<ArticleTimeFilter>(initialRoute.timeFilter);
+  const [olderTimeFilter, setOlderTimeFilter] = useState<OlderTimeFilter>(
+    initialRoute.olderTimeFilter
+  );
   const [articles, setArticles] = useState<Article[]>([]);
   const [failedFeedCount, setFailedFeedCount] = useState<number>(0);
+  const [failedFeedsBreakdown, setFailedFeedsBreakdown] = useState<FailedFeedBreakdownGroup[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const clientCacheRef = useRef<
-    Map<string, { articles: Article[]; failedFeedCount: number; timestamp: number }>
+    Map<
+      string,
+      {
+        articles: Article[];
+        failedFeedCount: number;
+        failedFeedsBreakdown: FailedFeedBreakdownGroup[];
+        timestamp: number;
+      }
+    >
   >(new Map());
   const requestSeqRef = useRef<number>(0);
 
@@ -70,15 +124,23 @@ export default function App() {
     }
   };
 
-  const requiredDays: 7 | 14 = sortMode === 'older' ? 14 : 7;
+  const requiredDays: 1 | 3 | 7 | 14 =
+    sortMode === 'older'
+      ? 14
+      : timeFilter === '24h'
+        ? 1
+        : timeFilter === '3d'
+          ? 3
+          : 7;
 
   const fetchCategoryArticles = useCallback(
-    async (cat: FeedCategory, days: 7 | 14) => {
+    async (cat: FeedCategory, days: number) => {
       const cacheKey = `${cat}:${days}`;
       const cached = clientCacheRef.current.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < CLIENT_CACHE_TTL_MS) {
         setArticles(cached.articles);
         setFailedFeedCount(cached.failedFeedCount);
+        setFailedFeedsBreakdown(cached.failedFeedsBreakdown);
         setError(null);
         setLoading(false);
         return;
@@ -96,13 +158,16 @@ export default function App() {
         if (seq !== requestSeqRef.current) return;
         const nextArticles = data.articles || [];
         const nextFailed = data.failedFeedCount || 0;
+        const nextBreakdown = data.failedFeedsBreakdown || [];
         clientCacheRef.current.set(cacheKey, {
           articles: nextArticles,
           failedFeedCount: nextFailed,
+          failedFeedsBreakdown: nextBreakdown,
           timestamp: Date.now(),
         });
         setArticles(nextArticles);
         setFailedFeedCount(nextFailed);
+        setFailedFeedsBreakdown(nextBreakdown);
       } catch (err: any) {
         if (seq !== requestSeqRef.current) return;
         console.error(err);
@@ -118,7 +183,7 @@ export default function App() {
 
   useEffect(() => {
     fetchCategoryArticles(category, requiredDays);
-    window.history.replaceState(null, '', `#/${category}`);
+    window.history.replaceState(null, '', `#/${category}?days=${requiredDays}`);
   }, [category, requiredDays, fetchCategoryArticles]);
 
   const pageTitle = useMemo(() => {
@@ -165,10 +230,23 @@ export default function App() {
           {loading
             ? requiredDays === 14
               ? 'Compiling older news from up to 14 days ago...'
-              : 'Loading articles from the last 7 days...'
+              : requiredDays === 1
+                ? 'Loading articles from the last 24 hours...'
+                : `Loading articles from the last ${requiredDays} days...`
             : requiredDays === 14
               ? `Compiled ${articles.length} article${articles.length === 1 ? '' : 's'} from up to 14 days ago`
-              : `Showing ${articles.length} article${articles.length === 1 ? '' : 's'} from the last 7 days`}
+              : requiredDays === 1
+                ? `Showing ${articles.length} article${articles.length === 1 ? '' : 's'} from the last 24 hours`
+                : `Showing ${articles.length} article${articles.length === 1 ? '' : 's'} from the last ${requiredDays} days`}
+          {' · '}
+          <a
+            href={`/api/articles?category=${category}&days=${requiredDays}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-gray-800 dark:hover:text-gray-200"
+          >
+            JSON (days={requiredDays})
+          </a>
         </p>
 
         {shared.authError && (
@@ -246,9 +324,21 @@ export default function App() {
           )}
 
         {failedFeedCount > 0 && (
-          <p className="text-sm text-amber-600 dark:text-amber-400 mb-4">
-            ⚠️ {failedFeedCount} source{failedFeedCount === 1 ? '' : 's'} could not be loaded right now.
-          </p>
+          <div className="mb-4 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+            <span className="font-semibold">
+              ⚠️ {failedFeedCount} total failed
+            </span>
+            {failedFeedsBreakdown.length > 0 ? (
+              <span>
+                {', '}
+                {failedFeedsBreakdown
+                  .map((g) => `${g.count} failed due to ${g.reason}`)
+                  .join(', ')}
+              </span>
+            ) : (
+              <span> to load right now.</span>
+            )}
+          </div>
         )}
 
         {error && (
@@ -263,6 +353,10 @@ export default function App() {
           loading={loading}
           sortMode={sortMode}
           onSortModeChange={setSortMode}
+          timeFilter={timeFilter}
+          onTimeFilterChange={setTimeFilter}
+          olderTimeFilter={olderTimeFilter}
+          onOlderTimeFilterChange={setOlderTimeFilter}
           training={shared.training}
           pendingVoteIds={shared.pendingVoteIds}
           workspaceStatus={shared.workspaceStatus}

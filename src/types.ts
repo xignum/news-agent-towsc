@@ -118,12 +118,22 @@ export type FeedCategory = 'taiwan' | 'china' | 'japan' | 'korea' | 'apac' | 'gl
 
 export type FeedSortMode = 'top' | 'latest' | 'older';
 
+export type ArticleTimeFilter = '24h' | '3d' | '7d';
+
+export type OlderTimeFilter = '8-14d' | '14d';
+
+export interface FailedFeedBreakdownGroup {
+  reason: string;
+  count: number;
+}
+
 export interface ArticlesResponse {
   category: FeedCategory;
   categoryName: string;
-  days?: 7 | 14;
+  days?: number;
   articles: Article[];
   failedFeedCount: number;
+  failedFeedsBreakdown?: FailedFeedBreakdownGroup[];
   totalFeeds: number;
   lastUpdated: string;
 }

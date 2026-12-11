@@ -159,6 +159,20 @@ export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
   return parsed;
 }
 
+function extractErrorCauseDetails(err: unknown): { code: string; message: string } {
+  if (!err || typeof err !== 'object') {
+    return { code: '', message: String(err || '') };
+  }
+  const top = err as { code?: unknown; message?: unknown; cause?: unknown };
+  const cause =
+    top.cause && typeof top.cause === 'object'
+      ? (top.cause as { code?: unknown; message?: unknown })
+      : null;
+  const code = String(cause?.code || top.code || '').trim();
+  const message = String(cause?.message || top.message || '').trim();
+  return { code, message };
+}
+
 export async function safeFetchPublic(
   rawUrl: string,
   options: {
@@ -176,62 +190,150 @@ export async function safeFetchPublic(
 
   let currentUrl = rawUrl;
   let hops = 0;
+  const requestStartMs = Date.now();
+  const deadlineMs = requestStartMs + timeoutMs;
 
   while (true) {
-    const safeUrl = await assertSafePublicUrl(currentUrl);
-    const res = await fetch(safeUrl.toString(), {
-      method: options.method ?? 'GET',
-      headers: options.headers,
-      body: options.body,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs),
+    const dnsRemainingMs = Math.max(1000, deadlineMs - Date.now());
+    let dnsHost = currentUrl;
+    try {
+      dnsHost = new URL(currentUrl).hostname || currentUrl;
+    } catch {
+      // let assertSafePublicUrl validate invalid URL
+    }
+
+    let dnsTimer: ReturnType<typeof setTimeout> | undefined;
+    const safeUrl = await Promise.race([
+      assertSafePublicUrl(currentUrl),
+      new Promise<never>((_resolve, reject) => {
+        dnsTimer = setTimeout(() => {
+          reject(
+            new Error(
+              `Timeout during DNS lookup (${dnsHost}, ${Date.now() - requestStartMs}ms)`
+            )
+          );
+        }, Math.min(5000, dnsRemainingMs));
+      }),
+    ]).finally(() => {
+      if (dnsTimer) clearTimeout(dnsTimer);
     });
 
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location');
-      if (location && hops < maxRedirects) {
-        hops += 1;
-        currentUrl = new URL(location, safeUrl.toString()).toString();
-        continue;
-      }
+    const fetchRemainingMs = deadlineMs - Date.now();
+    if (fetchRemainingMs <= 0) {
+      throw new Error(
+        hops > 0
+          ? `Timeout after ${hops} redirect(s) waiting for ${safeUrl.hostname} (${Date.now() - requestStartMs}ms)`
+          : `Timeout waiting for server response / TTFB from ${safeUrl.hostname} (${Date.now() - requestStartMs}ms)`
+      );
     }
 
-    if (res.status === 304) {
-      return { status: 304, headers: res.headers, finalUrl: safeUrl.toString(), text: '' };
-    }
+    const controller = new AbortController();
+    let stage: 'headers' | 'body' = 'headers';
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, fetchRemainingMs);
 
-    const contentLength = Number(res.headers.get('content-length') || 0);
-    if (contentLength > maxBytes) {
-      throw new Error(`Response exceeded max size (${contentLength} bytes).`);
-    }
-
-    const reader = res.body?.getReader();
-    if (!reader) {
-      return { status: res.status, headers: res.headers, finalUrl: safeUrl.toString(), text: '' };
-    }
-
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel();
-          throw new Error('Response stream exceeded max allowed bytes.');
+    try {
+      const res = await fetch(safeUrl.toString(), {
+        method: options.method ?? 'GET',
+        headers: options.headers,
+        body: options.body,
+        redirect: 'manual',
+        signal: controller.signal,
+      }).catch((err: unknown) => {
+        const elapsedMs = Date.now() - requestStartMs;
+        const { code, message } = extractErrorCauseDetails(err);
+        const isTimeout =
+          timedOut ||
+          /timeout|timed out|aborted|und_err_connect_timeout|und_err_headers_timeout|etimedout/i.test(
+            `${code} ${message}`
+          );
+        if (isTimeout) {
+          if (/und_err_connect_timeout|etimedout|connect_timeout/i.test(`${code} ${message}`)) {
+            throw new Error(`Timeout during TCP/TLS connect (${safeUrl.hostname}, ${elapsedMs}ms)`);
+          }
+          if (hops > 0) {
+            throw new Error(
+              `Timeout after ${hops} redirect(s) waiting for ${safeUrl.hostname} (${elapsedMs}ms)`
+            );
+          }
+          throw new Error(
+            `Timeout waiting for server response / TTFB from ${safeUrl.hostname} (${elapsedMs}ms)`
+          );
         }
-        chunks.push(value);
-      }
-    }
+        const detail = [code, message].filter(Boolean).join(': ');
+        throw new Error(detail || 'Network fetch failed');
+      });
 
-    const text = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
-    return {
-      status: res.status,
-      headers: res.headers,
-      finalUrl: safeUrl.toString(),
-      text,
-    };
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (location && hops < maxRedirects) {
+          await res.body?.cancel().catch(() => undefined);
+          hops += 1;
+          currentUrl = new URL(location, safeUrl.toString()).toString();
+          continue;
+        }
+      }
+
+      if (res.status === 304) {
+        await res.body?.cancel().catch(() => undefined);
+        return { status: 304, headers: res.headers, finalUrl: safeUrl.toString(), text: '' };
+      }
+
+      const contentLength = Number(res.headers.get('content-length') || 0);
+      if (contentLength > maxBytes) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new Error(`Response exceeded max size (${contentLength} bytes).`);
+      }
+
+      const reader = res.body?.getReader();
+      if (!reader) {
+        return { status: res.status, headers: res.headers, finalUrl: safeUrl.toString(), text: '' };
+      }
+
+      stage = 'body';
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            total += value.byteLength;
+            if (total > maxBytes) {
+              await reader.cancel();
+              throw new Error('Response stream exceeded max allowed bytes.');
+            }
+            chunks.push(value);
+          }
+        }
+      } catch (readErr: unknown) {
+        const elapsedMs = Date.now() - requestStartMs;
+        const { code, message } = extractErrorCauseDetails(readErr);
+        const isTimeout =
+          timedOut ||
+          /timeout|timed out|aborted|und_err_body_timeout/i.test(`${code} ${message}`);
+        if (isTimeout) {
+          throw new Error(
+            `Timeout while downloading response body from ${safeUrl.hostname} (${total} bytes, ${elapsedMs}ms)`
+          );
+        }
+        throw readErr;
+      }
+
+      const text = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
+      return {
+        status: res.status,
+        headers: res.headers,
+        finalUrl: safeUrl.toString(),
+        text,
+      };
+    } finally {
+      clearTimeout(timer);
+      void stage;
+    }
   }
 }
 

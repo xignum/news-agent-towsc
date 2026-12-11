@@ -35,8 +35,10 @@ import {
   getStoredArticleCount,
   getSyncedWorkbookRecord,
   listClustersFromDb,
+  parseRequestedDays,
   savePersistedTranslationByTitle,
   saveSyncedWorkbookRecord,
+  summarizeFailedFeeds,
 } from './hubDb.ts';
 import { GEMINI_ENRICHMENT_MODEL, getGeminiClient } from './hubEnrich.ts';
 import {
@@ -395,7 +397,7 @@ app.get('/api/articles', async (req, res) => {
   try {
     const rawCategory = (req.query.category as string) || 'taiwan';
     const forceRefresh = req.query.refresh === 'true';
-    const days: 7 | 14 = req.query.days === '14' ? 14 : 7;
+    const days = parseRequestedDays(req.query.days ?? req.query.day);
 
     const { category, categoryName, feedUrls } = resolveCategoryConfig(rawCategory);
     let articles = getArticlesForCategoryFromDb(category, days);
@@ -412,6 +414,7 @@ app.get('/api/articles', async (req, res) => {
     const feedSet = new Set(feedUrls);
     const healthRows = getAllFeedHealth().filter((h) => feedSet.has(h.feedUrl));
     const failedFeedCount = healthRows.filter((h) => h.consecutiveFailures > 0).length;
+    const failedFeedsBreakdown = summarizeFailedFeeds(healthRows);
     const lastIngest = getHealthSnapshot().lastIngest;
 
     res.json({
@@ -420,6 +423,7 @@ app.get('/api/articles', async (req, res) => {
       days,
       articles,
       failedFeedCount,
+      failedFeedsBreakdown,
       totalFeeds: feedUrls.length,
       lastUpdated: lastIngest?.finishedAt || new Date().toISOString(),
     });

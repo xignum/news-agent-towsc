@@ -10,7 +10,15 @@ import {
   X,
   Building2,
 } from 'lucide-react';
-import { Article, FeedCategory, TopicTag, TOPIC_TAGS, FeedSortMode } from '../types';
+import {
+  Article,
+  ArticleTimeFilter,
+  FeedCategory,
+  FeedSortMode,
+  OlderTimeFilter,
+  TOPIC_TAGS,
+  TopicTag,
+} from '../types';
 import { auth } from '../firebase';
 import {
   TrainingState,
@@ -25,6 +33,10 @@ interface ArticleListProps {
   loading?: boolean;
   sortMode: FeedSortMode;
   onSortModeChange: (mode: FeedSortMode) => void;
+  timeFilter: ArticleTimeFilter;
+  onTimeFilterChange: (filter: ArticleTimeFilter) => void;
+  olderTimeFilter: OlderTimeFilter;
+  onOlderTimeFilterChange: (filter: OlderTimeFilter) => void;
   training: TrainingState;
   pendingVoteIds: Set<string>;
   workspaceStatus: WorkspaceStatus;
@@ -139,6 +151,10 @@ export default function ArticleList({
   loading = false,
   sortMode,
   onSortModeChange,
+  timeFilter,
+  onTimeFilterChange,
+  olderTimeFilter,
+  onOlderTimeFilterChange,
   training,
   pendingVoteIds,
   workspaceStatus,
@@ -154,8 +170,6 @@ export default function ArticleList({
 }: ArticleListProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [langFilter, setLangFilter] = useState<'all' | 'en' | 'zh' | 'ja' | 'ko'>('all');
-  const [timeFilter, setTimeFilter] = useState<'7d' | '3d' | '24h'>('7d');
-  const [olderTimeFilter, setOlderTimeFilter] = useState<'8-14d' | '14d'>('8-14d');
   const [topicFilter, setTopicFilter] = useState<TopicTag | 'all'>('all');
   const [includeTwEnergyContext, setIncludeTwEnergyContext] = useState<boolean>(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -719,7 +733,7 @@ export default function ArticleList({
                 <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
                   <button
                     type="button"
-                    onClick={() => setOlderTimeFilter('8-14d')}
+                    onClick={() => onOlderTimeFilterChange('8-14d')}
                     className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                       olderTimeFilter === '8-14d'
                         ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -730,7 +744,7 @@ export default function ArticleList({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setOlderTimeFilter('14d')}
+                    onClick={() => onOlderTimeFilterChange('14d')}
                     className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                       olderTimeFilter === '14d'
                         ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -744,7 +758,7 @@ export default function ArticleList({
                 <div className="inline-flex rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-0.5">
                   <button
                     type="button"
-                    onClick={() => setTimeFilter('24h')}
+                    onClick={() => onTimeFilterChange('24h')}
                     className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                       timeFilter === '24h'
                         ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -755,7 +769,7 @@ export default function ArticleList({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTimeFilter('3d')}
+                    onClick={() => onTimeFilterChange('3d')}
                     className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                       timeFilter === '3d'
                         ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -766,7 +780,7 @@ export default function ArticleList({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTimeFilter('7d')}
+                    onClick={() => onTimeFilterChange('7d')}
                     className={`rounded px-2 py-1 font-medium transition-colors cursor-pointer ${
                       timeFilter === '7d'
                         ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-xs'
@@ -1051,8 +1065,8 @@ export default function ArticleList({
                 onClick={() => {
                   setSearchTerm('');
                   setLangFilter('all');
-                  setTimeFilter('7d');
-                  setOlderTimeFilter('8-14d');
+                  onTimeFilterChange('24h');
+                  onOlderTimeFilterChange('8-14d');
                   setTopicFilter('all');
                 }}
                 className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"

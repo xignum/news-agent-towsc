@@ -9,6 +9,7 @@ import {
   type ArticleFeature,
   type ArticleScope,
   type ContentStatus,
+  type FailedFeedBreakdownGroup,
   type FeedCategory,
   type SyncedWorkbookSnapshot,
   type TopicTag,
@@ -16,9 +17,7 @@ import {
 } from './src/types.ts';
 import {
   DEDICATED_WIND_FEED_URL,
-  FOURTEEN_DAYS_MS,
   POWER_MARKET_GRID_TERMS,
-  SEVEN_DAYS_MS,
   classifyArticleTopics,
   cleanSource,
   determineArticleScope,
@@ -921,18 +920,108 @@ export function getAllFeedHealth(): FeedHealthRecord[] {
   }));
 }
 
+export function classifyFeedFailureReason(
+  status: number | null | undefined,
+  rawError: string | null | undefined
+): string {
+  const err = (rawError || '').trim().toLowerCase();
+  const code = typeof status === 'number' && status > 0 ? status : null;
+
+  if (code === 403 || /\b403\b|forbidden|cloudflare|access denied/i.test(err)) {
+    return 'anti-bot scripts / access blocked (403)';
+  }
+  if (code === 429 || /\b429\b|too many requests|rate limit/i.test(err)) {
+    return 'rate limiting (429)';
+  }
+  if (code === 404 || code === 410 || /\b404\b|\b410\b|not found/i.test(err)) {
+    return 'missing or removed pages (404/410)';
+  }
+  if (/timeout during dns lookup/i.test(err)) {
+    return 'DNS lookup timeouts';
+  }
+  if (/timeout during tcp\/tls connect|und_err_connect_timeout|connect_timeout/i.test(err)) {
+    return 'connection / TLS stalls (firewall drop or unreachable host)';
+  }
+  if (/timeout after \d+ redirect/i.test(err)) {
+    return 'redirect chain timeouts (multi-hop stalls)';
+  }
+  if (/timeout while downloading response body|und_err_body_timeout/i.test(err)) {
+    return 'slow feed download stalls (body timeout)';
+  }
+  if (/timeout waiting for server response|ttfb|und_err_headers_timeout/i.test(err)) {
+    return 'slow server response / silent WAF stalls (TTFB timeout)';
+  }
+  if (/timeout|timed out|timeoute?rror|aborted|etimedout/i.test(err)) {
+    return 'other request timeouts (10s limit)';
+  }
+  if ((code !== null && code >= 500 && code < 600) || /\bhttp 5\d{2}\b/i.test(err)) {
+    return 'upstream server errors (5xx)';
+  }
+  if (code !== null && code >= 400 && code < 500) {
+    return `HTTP ${code} client errors`;
+  }
+  if (/\bhttp 4\d{2}\b/i.test(err)) {
+    return 'HTTP 4xx client errors';
+  }
+  if (
+    /enotfound|econnrefused|econnreset|eai_again|fetch failed|certificate|cert_|tls|ssl|socket|network|resolve hostname|redirect|max allowed bytes|max size/i.test(
+      err
+    )
+  ) {
+    return 'network / DNS / SSL errors';
+  }
+  if (
+    /xml|rss|atom|non-whitespace before first tag|feed not recognized|attribute without value|unexpected close tag|adapter returned null|parse|html/i.test(
+      err
+    )
+  ) {
+    return 'invalid RSS / XML format';
+  }
+  return 'other fetch errors';
+}
+
+export function summarizeFailedFeeds(
+  healthRows: FeedHealthRecord[]
+): FailedFeedBreakdownGroup[] {
+  const failing = healthRows.filter((h) => h.consecutiveFailures > 0);
+  if (failing.length === 0) return [];
+
+  const counts = new Map<string, number>();
+  for (const row of failing) {
+    const reason = classifyFeedFailureReason(row.lastStatus, row.lastError);
+    counts.set(reason, (counts.get(reason) || 0) + 1);
+  }
+
+  return Array.from(counts.entries())
+    .map(([reason, count]) => ({ reason, count }))
+    .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
+}
+
 export function getStoredArticleCount(): number {
   const db = getHubDb();
   const row = db.prepare('SELECT COUNT(*) as cnt FROM articles').get() as { cnt: number };
   return Number(row?.cnt || 0);
 }
 
+export function parseRequestedDays(raw: unknown): number {
+  const str = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!str) return 1;
+  if (str === '24h' || str === '1d') return 1;
+  if (str === '3d') return 3;
+  if (str === '7d') return 7;
+  if (str === '8-14d' || str === '14d') return 14;
+  const parsed = Number(str);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 1;
+  return Math.max(1, Math.min(14, Math.floor(parsed)));
+}
+
 export function getArticlesForCategoryFromDb(
   category: FeedCategory,
-  maxAgeDays: 7 | 14
+  maxAgeDays = 1
 ): Article[] {
   const db = getHubDb();
-  const cutoffMs = Date.now() - (maxAgeDays === 14 ? FOURTEEN_DAYS_MS : SEVEN_DAYS_MS);
+  const safeDays = Math.max(1, Math.min(14, Math.floor(Number.isFinite(maxAgeDays) ? maxAgeDays : 1)));
+  const cutoffMs = Date.now() - safeDays * 24 * 60 * 60 * 1000;
   const rows = db
     .prepare(
       `SELECT * FROM articles

@@ -26,12 +26,16 @@ import {
 } from '../serverTextUtils.ts';
 import {
   backfillStoredArticles,
+  classifyFeedFailureReason,
   clearSyncedWorkbookRecord,
+  getArticlesForCategoryFromDb,
   getArticlesNeedingEnrichment,
   getHubDb,
   getSyncedWorkbookRecord,
+  parseRequestedDays,
   saveSyncedWorkbookRecord,
   searchArticlesInDb,
+  summarizeFailedFeeds,
   upsertIngestedArticles,
 } from '../hubDb.ts';
 import { buildHeuristicEntities } from '../hubEnrich.ts';
@@ -1817,4 +1821,222 @@ test('custom and renamed Google Sheet tab titles are preserved and categorize cu
   });
   const totalRecatRows = recatAll.workbook.categories.reduce((acc, c) => acc + c.rows.length, 0);
   assert.ok(totalRecatRows >= 1290);
+});
+
+test('/api/articles days parser and SQLite category query default to 1 day (24h) and respect 1, 3, 7, and 14 day windows', () => {
+  assert.equal(parseRequestedDays(undefined), 1);
+  assert.equal(parseRequestedDays(''), 1);
+  assert.equal(parseRequestedDays('1'), 1);
+  assert.equal(parseRequestedDays('24h'), 1);
+  assert.equal(parseRequestedDays('3'), 3);
+  assert.equal(parseRequestedDays('3d'), 3);
+  assert.equal(parseRequestedDays('7'), 7);
+  assert.equal(parseRequestedDays('7d'), 7);
+  assert.equal(parseRequestedDays('14'), 14);
+  assert.equal(parseRequestedDays('8-14d'), 14);
+
+  if (!process.env.HUB_DB_PATH) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'towsc-days-'));
+    process.env.HUB_DB_PATH = path.join(tmpDir, 'hub.sqlite');
+  }
+  const db = getHubDb();
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  upsertIngestedArticles([
+    {
+      id: `art_tw_day_test_6h_${now}`,
+      canonicalUrl: `https://example.com/tw-day-test-6h-${now}`,
+      originalUrl: `https://example.com/tw-day-test-6h-${now}`,
+      title: 'Taiwan Offshore Wind Update Today (6h)',
+      source: 'OffshoreWIND.biz',
+      summary: 'Recent 24h update',
+      pubDate: new Date(now - 6 * 60 * 60 * 1000).toISOString(),
+      pubMs: now - 6 * 60 * 60 * 1000,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'en',
+      scope: 'offshore_wind',
+      topics: ['Wind Farm Update'],
+      features: [],
+      sourcePriority: 3,
+      regions: ['taiwan'],
+      feedUrl: 'https://www.offshorewind.biz/feed/',
+      rawPayload: {},
+    },
+    {
+      id: `art_tw_day_test_2d_${now}`,
+      canonicalUrl: `https://example.com/tw-day-test-2d-${now}`,
+      originalUrl: `https://example.com/tw-day-test-2d-${now}`,
+      title: 'Taiwan Offshore Wind Update (2d ago)',
+      source: 'OffshoreWIND.biz',
+      summary: 'Within 3 days',
+      pubDate: new Date(now - 2 * dayMs).toISOString(),
+      pubMs: now - 2 * dayMs,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'en',
+      scope: 'offshore_wind',
+      topics: ['Wind Farm Update'],
+      features: [],
+      sourcePriority: 3,
+      regions: ['taiwan'],
+      feedUrl: 'https://www.offshorewind.biz/feed/',
+      rawPayload: {},
+    },
+    {
+      id: `art_tw_day_test_5d_${now}`,
+      canonicalUrl: `https://example.com/tw-day-test-5d-${now}`,
+      originalUrl: `https://example.com/tw-day-test-5d-${now}`,
+      title: 'Taiwan Offshore Wind Update (5d ago)',
+      source: 'OffshoreWIND.biz',
+      summary: 'Within 7 days',
+      pubDate: new Date(now - 5 * dayMs).toISOString(),
+      pubMs: now - 5 * dayMs,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'en',
+      scope: 'offshore_wind',
+      topics: ['Wind Farm Update'],
+      features: [],
+      sourcePriority: 3,
+      regions: ['taiwan'],
+      feedUrl: 'https://www.offshorewind.biz/feed/',
+      rawPayload: {},
+    },
+    {
+      id: `art_tw_day_test_10d_${now}`,
+      canonicalUrl: `https://example.com/tw-day-test-10d-${now}`,
+      originalUrl: `https://example.com/tw-day-test-10d-${now}`,
+      title: 'Taiwan Offshore Wind Update (10d ago)',
+      source: 'OffshoreWIND.biz',
+      summary: 'Within 14 days',
+      pubDate: new Date(now - 10 * dayMs).toISOString(),
+      pubMs: now - 10 * dayMs,
+      fetchedAt: new Date(now).toISOString(),
+      language: 'en',
+      scope: 'offshore_wind',
+      topics: ['Wind Farm Update'],
+      features: [],
+      sourcePriority: 3,
+      regions: ['taiwan'],
+      feedUrl: 'https://www.offshorewind.biz/feed/',
+      rawPayload: {},
+    },
+  ]);
+
+  const titlesFor = (days?: number) =>
+    new Set(
+      (days === undefined
+        ? getArticlesForCategoryFromDb('taiwan')
+        : getArticlesForCategoryFromDb('taiwan', days)
+      ).map((a) => a.title)
+    );
+
+  const default1d = titlesFor();
+  assert.equal(default1d.has('Taiwan Offshore Wind Update Today (6h)'), true);
+  assert.equal(default1d.has('Taiwan Offshore Wind Update (2d ago)'), false);
+  assert.equal(default1d.has('Taiwan Offshore Wind Update (5d ago)'), false);
+  assert.equal(default1d.has('Taiwan Offshore Wind Update (10d ago)'), false);
+
+  const d3 = titlesFor(3);
+  assert.equal(d3.has('Taiwan Offshore Wind Update Today (6h)'), true);
+  assert.equal(d3.has('Taiwan Offshore Wind Update (2d ago)'), true);
+  assert.equal(d3.has('Taiwan Offshore Wind Update (5d ago)'), false);
+
+  const d7 = titlesFor(7);
+  assert.equal(d7.has('Taiwan Offshore Wind Update (5d ago)'), true);
+  assert.equal(d7.has('Taiwan Offshore Wind Update (10d ago)'), false);
+
+  const d14 = titlesFor(14);
+  assert.equal(d14.has('Taiwan Offshore Wind Update (10d ago)'), true);
+
+  // Clean up inserted synthetic test rows so any shared DB stays tidy
+  db.prepare(`DELETE FROM articles WHERE canonical_url LIKE ?`).run(`https://example.com/tw-day-test-%-${now}`);
+});
+
+test('summarizeFailedFeeds groups unavailable sources by failure reason with accurate counts', () => {
+  assert.equal(classifyFeedFailureReason(403, 'HTTP 403'), 'anti-bot scripts / access blocked (403)');
+  assert.equal(classifyFeedFailureReason(429, 'HTTP 429'), 'rate limiting (429)');
+  assert.equal(classifyFeedFailureReason(404, 'HTTP 404'), 'missing or removed pages (404/410)');
+  assert.equal(
+    classifyFeedFailureReason(0, 'Timeout during DNS lookup (slow.example, 5001ms)'),
+    'DNS lookup timeouts'
+  );
+  assert.equal(
+    classifyFeedFailureReason(0, 'Timeout during TCP/TLS connect (slow.example, 10001ms)'),
+    'connection / TLS stalls (firewall drop or unreachable host)'
+  );
+  assert.equal(
+    classifyFeedFailureReason(0, 'Timeout after 2 redirect(s) waiting for slow.example (10002ms)'),
+    'redirect chain timeouts (multi-hop stalls)'
+  );
+  assert.equal(
+    classifyFeedFailureReason(0, 'Timeout while downloading response body from slow.example (1024 bytes, 10001ms)'),
+    'slow feed download stalls (body timeout)'
+  );
+  assert.equal(
+    classifyFeedFailureReason(0, 'Timeout waiting for server response / TTFB from slow.example (10001ms)'),
+    'slow server response / silent WAF stalls (TTFB timeout)'
+  );
+  assert.equal(
+    classifyFeedFailureReason(0, 'The operation was aborted due to timeout'),
+    'other request timeouts (10s limit)'
+  );
+  assert.equal(classifyFeedFailureReason(502, 'HTTP 502'), 'upstream server errors (5xx)');
+  assert.equal(classifyFeedFailureReason(0, 'getaddrinfo ENOTFOUND example.invalid'), 'network / DNS / SSL errors');
+  assert.equal(classifyFeedFailureReason(200, 'Non-whitespace before first tag'), 'invalid RSS / XML format');
+
+  const breakdown = summarizeFailedFeeds([
+    {
+      feedUrl: 'https://www.healthy.com/feed/',
+      feedName: 'Healthy Feed',
+      etag: null,
+      lastModified: null,
+      lastAttemptAt: '2026-12-09T00:00:00Z',
+      lastSuccessAt: '2026-12-09T00:00:00Z',
+      lastStatus: 200,
+      lastItemCount: 10,
+      consecutiveFailures: 0,
+      lastError: null,
+    },
+    {
+      feedUrl: 'https://www.rechargenews.com/api/feed/rss',
+      feedName: 'Recharge',
+      etag: null,
+      lastModified: null,
+      lastAttemptAt: '2026-12-09T00:00:00Z',
+      lastSuccessAt: null,
+      lastStatus: 403,
+      lastItemCount: 0,
+      consecutiveFailures: 4,
+      lastError: 'HTTP 403',
+    },
+    {
+      feedUrl: 'https://www.windpowermonthly.com/rss/news',
+      feedName: null,
+      etag: null,
+      lastModified: null,
+      lastAttemptAt: '2026-12-09T00:00:00Z',
+      lastSuccessAt: null,
+      lastStatus: 403,
+      lastItemCount: 0,
+      consecutiveFailures: 2,
+      lastError: 'HTTP 403',
+    },
+    {
+      feedUrl: 'https://slow.port.tw/rss.xml',
+      feedName: 'Slow Port',
+      etag: null,
+      lastModified: null,
+      lastAttemptAt: '2026-12-09T00:00:00Z',
+      lastSuccessAt: null,
+      lastStatus: 0,
+      lastItemCount: 0,
+      consecutiveFailures: 3,
+      lastError: 'Timeout waiting for server response / TTFB from slow.port.tw (10002ms)',
+    },
+  ]);
+
+  assert.deepEqual(breakdown, [
+    { reason: 'anti-bot scripts / access blocked (403)', count: 2 },
+    { reason: 'slow server response / silent WAF stalls (TTFB timeout)', count: 1 },
+  ]);
 });

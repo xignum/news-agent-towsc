@@ -47,6 +47,7 @@ import {
   saveCachedResolvedUrl,
   saveDigestToDb,
   searchArticlesInDb,
+  summarizeFailedFeeds,
   upsertFeedHealth,
   upsertIngestedArticles,
   type UpsertArticleInput,
@@ -965,7 +966,68 @@ const CLOUDFLARE_RSS_FALLBACKS: Record<string, string> = {
     '("offshore wind" OR "floating wind") site:insideclimatenews.org when:7d',
     'en'
   ),
+  'https://www.marinetechnologynews.com/rss': googleNewsRss(
+    '("offshore wind" OR "subsea" OR "wind" OR "vessel") site:marinetechnologynews.com when:14d',
+    'en'
+  ),
+  'https://www.marinelink.com/news/rss': googleNewsRss(
+    '("offshore wind" OR "wind" OR "WTIV" OR "CSOV" OR "SOV" OR "subsea") site:marinelink.com when:14d',
+    'en'
+  ),
+  'https://www.oedigital.com/news/latest?format=feed': googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "subsea" OR "wind") site:oedigital.com when:14d',
+    'en'
+  ),
+  'https://services.rechargenews.com/api/feed/rss': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:rechargenews.com when:7d',
+    'en'
+  ),
+  'https://www.windpowermonthly.com/rss/news': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:windpowermonthly.com when:7d',
+    'en'
+  ),
+  'https://www.ft.com/energy?format=rss': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:ft.com when:7d',
+    'en'
+  ),
+  'https://about.bnef.com/feed/': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:about.bnef.com when:14d',
+    'en'
+  ),
+  'https://asia.nikkei.com/rss/feed/nar': googleNewsRss(
+    '("offshore wind" OR "floating wind" OR "renewable energy") site:asia.nikkei.com when:7d',
+    'en'
+  ),
+  'https://windpowernl.com/feed/': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:windpowernl.com when:14d',
+    'en'
+  ),
+  'https://www.cleanenergywire.org/rss.xml': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:cleanenergywire.org when:14d',
+    'en'
+  ),
+  'https://www.oceannews.com/rss': googleNewsRss(
+    '("offshore wind" OR "subsea" OR "vessel") site:oceannews.com when:14d',
+    'en'
+  ),
+  'https://www.hydro-international.com/rss': googleNewsRss(
+    '("offshore wind" OR "subsea" OR "survey") site:hydro-international.com when:14d',
+    'en'
+  ),
+  'https://ocean-energyresources.com/feed/': googleNewsRss(
+    '("offshore wind" OR "floating wind") site:ocean-energyresources.com when:14d',
+    'en'
+  ),
+  'https://www.seatrade-maritime.com/rss.xml': googleNewsRss(
+    '("offshore wind" OR "WTIV" OR "CSOV" OR "SOV" OR "vessel") site:seatrade-maritime.com when:14d',
+    'en'
+  ),
 };
+
+function isTimeoutOrWafRetryableError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /timeout|timed out|aborted|econnreset|etimedout|und_err_|network fetch failed/i.test(msg);
+}
 
 async function fetchSingleFeedWithHealth(
   canonicalFeedUrl: string,
@@ -1027,30 +1089,54 @@ async function fetchSingleFeedWithHealth(
     if (conditional.etag) requestHeaders['If-None-Match'] = conditional.etag;
     if (conditional.lastModified) requestHeaders['If-Modified-Since'] = conditional.lastModified;
 
-    let res = await safeFetchPublic(fetchUrl, {
-      headers: requestHeaders,
-      timeoutMs: 10000,
-      maxBytes: 4 * 1024 * 1024,
-    });
+    let res: { status: number; headers: Headers; finalUrl: string; text: string } | null = null;
+    let lastAttemptError: unknown = null;
 
-    // Cloudflare/WAF often rejects browser UA without TLS fingerprint or rate-limits; retry with RSS-reader UA
-    if (res.status === 403 || res.status === 429) {
-      if (res.status === 429) {
+    try {
+      res = await safeFetchPublic(fetchUrl, {
+        headers: requestHeaders,
+        timeoutMs: 10000,
+        maxBytes: 4 * 1024 * 1024,
+      });
+    } catch (err) {
+      lastAttemptError = err;
+    }
+
+    const shouldRetryWithReaderUa =
+      (res && (res.status === 403 || res.status === 429 || res.status >= 500)) ||
+      (!res && isTimeoutOrWafRetryableError(lastAttemptError));
+
+    // Cloudflare/WAF often rejects/tarpits browser UA without TLS fingerprint or rate-limits; retry with RSS-reader UA
+    if (shouldRetryWithReaderUa) {
+      if (res?.status === 429) {
         await new Promise((r) => setTimeout(r, 800));
       }
       const readerHeaders: Record<string, string> = { ...RSS_READER_HEADERS };
       if (conditional.etag) readerHeaders['If-None-Match'] = conditional.etag;
       if (conditional.lastModified) readerHeaders['If-Modified-Since'] = conditional.lastModified;
-      res = await safeFetchPublic(fetchUrl, {
-        headers: readerHeaders,
-        timeoutMs: 10000,
-        maxBytes: 4 * 1024 * 1024,
-      });
+      try {
+        res = await safeFetchPublic(fetchUrl, {
+          headers: readerHeaders,
+          timeoutMs: 10000,
+          maxBytes: 4 * 1024 * 1024,
+        });
+        lastAttemptError = null;
+      } catch (retryErr) {
+        if (!lastAttemptError) {
+          lastAttemptError = retryErr;
+        }
+      }
     }
 
-    // Fallback to Google News site: RSS when origin direct RSS still returns WAF 403/429
+    const originStillFailing =
+      !res ||
+      res.status === 403 ||
+      res.status === 429 ||
+      (res.status >= 500 && res.status < 600);
+
+    // Fallback to Google News site: RSS when origin direct RSS still fails due to WAF 403/429, 5xx, or timeout stalls
     let usedFallback = false;
-    if ((res.status === 403 || res.status === 429) && CLOUDFLARE_RSS_FALLBACKS[canonicalFeedUrl]) {
+    if (originStillFailing && CLOUDFLARE_RSS_FALLBACKS[canonicalFeedUrl]) {
       const fallbackUrl = expandFeedUrlForDays(CLOUDFLARE_RSS_FALLBACKS[canonicalFeedUrl], days);
       res = await safeFetchPublic(fallbackUrl, {
         headers: DEFAULT_FEED_HEADERS,
@@ -1058,6 +1144,13 @@ async function fetchSingleFeedWithHealth(
         maxBytes: 4 * 1024 * 1024,
       });
       usedFallback = true;
+      lastAttemptError = null;
+    }
+
+    if (!res) {
+      throw lastAttemptError instanceof Error
+        ? lastAttemptError
+        : new Error(String(lastAttemptError || 'Fetch failed'));
     }
 
     const etag = res.headers.get('etag') || undefined;
@@ -1643,6 +1736,7 @@ export function getHealthSnapshot() {
     totalTrackedFeeds: feeds.length,
     healthyCount: feeds.length - failing.length,
     failingCount: failing.length,
+    failingBreakdown: summarizeFailedFeeds(failing),
     notModifiedCount: notModified.length,
     lastIngest: lastIngestSummary,
     feeds,
