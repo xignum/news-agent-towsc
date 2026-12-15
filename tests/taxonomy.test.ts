@@ -1978,7 +1978,7 @@ test('summarizeFailedFeeds groups unavailable sources by failure reason with acc
   );
   assert.equal(
     classifyFeedFailureReason(0, 'The operation was aborted due to timeout'),
-    'other request timeouts (10s limit)'
+    'other request timeouts (30s limit)'
   );
   assert.equal(classifyFeedFailureReason(502, 'HTTP 502'), 'upstream server errors (5xx)');
   assert.equal(classifyFeedFailureReason(0, 'getaddrinfo ENOTFOUND example.invalid'), 'network / DNS / SSL errors');

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Type } from '@google/genai';
@@ -400,19 +401,30 @@ app.get('/api/articles', async (req, res) => {
     const days = parseRequestedDays(req.query.days ?? req.query.day);
 
     const { category, categoryName, feedUrls } = resolveCategoryConfig(rawCategory);
+    const feedSet = new Set(feedUrls);
     let articles = getArticlesForCategoryFromDb(category, days);
+    let healthRows = getAllFeedHealth().filter((h) => feedSet.has(h.feedUrl));
 
-    if (forceRefresh || (articles.length === 0 && getStoredArticleCount() === 0)) {
+    if (
+      forceRefresh ||
+      (articles.length === 0 && (getStoredArticleCount() === 0 || healthRows.length === 0))
+    ) {
       await runIngestionCycle({
-        feedSubset: forceRefresh ? feedUrls : getEffectiveAllFeeds(),
+        feedSubset: feedUrls,
         days: 14,
         awaitEnrichment: false,
       });
       articles = getArticlesForCategoryFromDb(category, days);
+      healthRows = getAllFeedHealth().filter((h) => feedSet.has(h.feedUrl));
+      if (!forceRefresh && category !== 'all') {
+        void runIngestionCycle({
+          feedSubset: getEffectiveAllFeeds(),
+          days: 14,
+          awaitEnrichment: false,
+        }).catch(() => undefined);
+      }
     }
 
-    const feedSet = new Set(feedUrls);
-    const healthRows = getAllFeedHealth().filter((h) => feedSet.has(h.feedUrl));
     const failedFeedCount = healthRows.filter((h) => h.consecutiveFailures > 0).length;
     const failedFeedsBreakdown = summarizeFailedFeeds(healthRows);
     const lastIngest = getHealthSnapshot().lastIngest;
@@ -729,12 +741,16 @@ app.all('/mcp', async (req, res) => {
 });
 
 async function startServer() {
-  const isProd = process.env.NODE_ENV === 'production';
+  const distDir = path.resolve(__dirname, 'dist');
+  const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    (process.env.npm_lifecycle_event === 'start' && hasDistBuild);
 
-  if (isProd) {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+  if (isProd && hasDistBuild) {
+    app.use(express.static(distDir));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
     const { createServer: createViteServer } = await import('vite');

@@ -184,7 +184,7 @@ export async function safeFetchPublic(
     maxRedirects?: number;
   } = {}
 ): Promise<{ status: number; headers: Headers; finalUrl: string; text: string }> {
-  const timeoutMs = options.timeoutMs ?? 8000;
+  const timeoutMs = options.timeoutMs ?? 30000;
   const maxBytes = options.maxBytes ?? 2 * 1024 * 1024;
   const maxRedirects = options.maxRedirects ?? 5;
 
@@ -212,7 +212,7 @@ export async function safeFetchPublic(
               `Timeout during DNS lookup (${dnsHost}, ${Date.now() - requestStartMs}ms)`
             )
           );
-        }, Math.min(5000, dnsRemainingMs));
+        }, Math.min(10000, dnsRemainingMs));
       }),
     ]).finally(() => {
       if (dnsTimer) clearTimeout(dnsTimer);

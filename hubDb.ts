@@ -952,7 +952,7 @@ export function classifyFeedFailureReason(
     return 'slow server response / silent WAF stalls (TTFB timeout)';
   }
   if (/timeout|timed out|timeoute?rror|aborted|etimedout/i.test(err)) {
-    return 'other request timeouts (10s limit)';
+    return 'other request timeouts (30s limit)';
   }
   if ((code !== null && code >= 500 && code < 600) || /\bhttp 5\d{2}\b/i.test(err)) {
     return 'upstream server errors (5xx)';

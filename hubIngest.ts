@@ -916,7 +916,7 @@ export function getFeedDefinition(url: string): FeedDefinition | undefined {
 }
 
 const rssParser = new Parser({
-  timeout: 10000,
+  timeout: 30000,
   customFields: {
     item: [
       ['a10:updated', 'a10Updated'],
@@ -1095,7 +1095,7 @@ async function fetchSingleFeedWithHealth(
     try {
       res = await safeFetchPublic(fetchUrl, {
         headers: requestHeaders,
-        timeoutMs: 10000,
+        timeoutMs: 30000,
         maxBytes: 4 * 1024 * 1024,
       });
     } catch (err) {
@@ -1117,7 +1117,7 @@ async function fetchSingleFeedWithHealth(
       try {
         res = await safeFetchPublic(fetchUrl, {
           headers: readerHeaders,
-          timeoutMs: 10000,
+          timeoutMs: 30000,
           maxBytes: 4 * 1024 * 1024,
         });
         lastAttemptError = null;
@@ -1140,7 +1140,7 @@ async function fetchSingleFeedWithHealth(
       const fallbackUrl = expandFeedUrlForDays(CLOUDFLARE_RSS_FALLBACKS[canonicalFeedUrl], days);
       res = await safeFetchPublic(fallbackUrl, {
         headers: DEFAULT_FEED_HEADERS,
-        timeoutMs: 10000,
+        timeoutMs: 30000,
         maxBytes: 4 * 1024 * 1024,
       });
       usedFallback = true;
@@ -1249,6 +1249,7 @@ export interface IngestSummary {
 }
 
 let activeIngestPromise: Promise<IngestSummary> | null = null;
+let activeIngestFeedSet: Set<string> | null = null;
 let lastIngestSummary: IngestSummary | null = null;
 
 export function getLastIngestSummary(): IngestSummary | null {
@@ -1386,14 +1387,25 @@ export async function runIngestionCycle(options: {
   days?: 7 | 14;
   awaitEnrichment?: boolean;
 } = {}): Promise<IngestSummary> {
+  const requestedFeeds = options.feedSubset || getEffectiveAllFeeds();
   if (activeIngestPromise) {
-    return activeIngestPromise;
+    const currentFeedSet = activeIngestFeedSet;
+    const activeSummary = await activeIngestPromise;
+    const missingFeeds = requestedFeeds.filter((url) => !currentFeedSet?.has(url));
+    if (missingFeeds.length === 0) {
+      return activeSummary;
+    }
+    return runIngestionCycle({
+      ...options,
+      feedSubset: missingFeeds,
+    });
   }
 
+  activeIngestFeedSet = new Set(requestedFeeds);
   activeIngestPromise = (async () => {
     const customSocialFeeds = parseCustomSocialFeeds();
     const customSocialFeedSet = new Set(customSocialFeeds);
-    const targetFeeds = options.feedSubset || getEffectiveAllFeeds();
+    const targetFeeds = requestedFeeds;
     const days: 7 | 14 = options.days ?? 14;
     const awaitEnrichment = options.awaitEnrichment ?? true;
     const now = Date.now();
@@ -1725,6 +1737,7 @@ export async function runIngestionCycle(options: {
     return await activeIngestPromise;
   } finally {
     activeIngestPromise = null;
+    activeIngestFeedSet = null;
   }
 }
 
@@ -1758,7 +1771,7 @@ export function startIngestScheduler(): void {
 
   // Non-blocking initial warmup shortly after server binds to port
   setTimeout(() => {
-    void runIngestionCycle({ days: 14 }).catch((err) => {
+    void runIngestionCycle({ days: 14, awaitEnrichment: false }).catch((err) => {
       console.error('[hub-warmup] Initial ingestion error:', err);
     });
   }, 1500);

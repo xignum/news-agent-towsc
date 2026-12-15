@@ -137,7 +137,8 @@ export default function App() {
     async (cat: FeedCategory, days: number) => {
       const cacheKey = `${cat}:${days}`;
       const cached = clientCacheRef.current.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < CLIENT_CACHE_TTL_MS) {
+      if (cached && cached.articles.length > 0 && Date.now() - cached.timestamp < CLIENT_CACHE_TTL_MS) {
+        requestSeqRef.current += 1;
         setArticles(cached.articles);
         setFailedFeedCount(cached.failedFeedCount);
         setFailedFeedsBreakdown(cached.failedFeedsBreakdown);
@@ -159,12 +160,16 @@ export default function App() {
         const nextArticles = data.articles || [];
         const nextFailed = data.failedFeedCount || 0;
         const nextBreakdown = data.failedFeedsBreakdown || [];
-        clientCacheRef.current.set(cacheKey, {
-          articles: nextArticles,
-          failedFeedCount: nextFailed,
-          failedFeedsBreakdown: nextBreakdown,
-          timestamp: Date.now(),
-        });
+        if (nextArticles.length > 0) {
+          clientCacheRef.current.set(cacheKey, {
+            articles: nextArticles,
+            failedFeedCount: nextFailed,
+            failedFeedsBreakdown: nextBreakdown,
+            timestamp: Date.now(),
+          });
+        } else {
+          clientCacheRef.current.delete(cacheKey);
+        }
         setArticles(nextArticles);
         setFailedFeedCount(nextFailed);
         setFailedFeedsBreakdown(nextBreakdown);

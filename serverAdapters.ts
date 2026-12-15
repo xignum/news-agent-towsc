@@ -103,7 +103,7 @@ async function fetchTeaser(articleUrl: string, config: NonNullable<HtmlRegexAdap
     return { snippet: cached.snippet, section: cached.section };
   }
   try {
-    const res = await safeFetchPublic(articleUrl, { headers: DEFAULT_HEADERS, timeoutMs: 8000 });
+    const res = await safeFetchPublic(articleUrl, { headers: DEFAULT_HEADERS, timeoutMs: 30000 });
     if (res.status < 200 || res.status >= 300) return { snippet: '' };
     const html = res.text;
     const secMatch = html.match(/20\d{2}\.\d{2}\.\d{2}\s*-\s*([^\s<]+)/);
@@ -307,7 +307,7 @@ export async function fetchWithSiteAdapter(
   if (conditional.etag) headers['If-None-Match'] = conditional.etag;
   if (conditional.lastModified) headers['If-Modified-Since'] = conditional.lastModified;
 
-  const res = await safeFetchPublic(url, { headers, timeoutMs: 10000 });
+  const res = await safeFetchPublic(url, { headers, timeoutMs: 30000 });
   const etag = res.headers.get('etag') || undefined;
   const lastModified = res.headers.get('last-modified') || undefined;
 
