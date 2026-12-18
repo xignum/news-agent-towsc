@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   DEDICATED_WIND_FEED_URL,
+  areSimilarHeadlines,
   classifyArticleTopics,
   cleanSource,
   determineArticleScope,
@@ -15,6 +16,7 @@ import {
   evaluateTaiwanEnergySystemGate,
   evaluateWindGate,
   extractArticleFeatures,
+  haveConflictingStoryAnchors,
   isOnshoreOnlyArticle,
   normalizeFeedSourceName,
   normalizeSocialPostTitleAndSummary,
@@ -2039,4 +2041,127 @@ test('summarizeFailedFeeds groups unavailable sources by failure reason with acc
     { reason: 'anti-bot scripts / access blocked (403)', count: 2 },
     { reason: 'slow server response / silent WAF stalls (TTFB timeout)', count: 1 },
   ]);
+});
+
+test('tighter headline deduplication merges slightly reworded and cross-lingual duplicates while rejecting conflicting stories', () => {
+  // 1. Ørsted vs Orsted, 840MW vs 840 MW, Dadu 1 vs Taiwan auction rewordings & Chinese equivalents
+  const orstedA = 'Ørsted Secures 840MW for New Offshore Wind Farm Off Taiwan - OE Digital';
+  const orstedB = 'Orsted wins 840 MW capacity in Taiwan offshore wind auction - marketscreener.com';
+  const orstedC = 'Ørsted awarded 840 MW for Dadu 1 offshore wind project in Taiwan - Windtech International';
+  const orstedZh1 = '離岸風電3-3期選商出爐 沃旭獲配840MW開發容量 - DIGITIMES';
+  const orstedZh2 = '離岸風電3-3選商揭曉 沃旭勝出 - 經濟日報';
+  assert.equal(areSimilarHeadlines(orstedA, orstedB), true);
+  assert.equal(areSimilarHeadlines(orstedA, orstedC), true);
+  assert.equal(areSimilarHeadlines(orstedA, orstedZh1), true);
+  assert.equal(areSimilarHeadlines(orstedZh1, orstedZh2), true);
+
+  // 2. US multistate $1.1B lawsuit rewordings ($1.1B vs $1.1bn vs $1.1 billion, NY vs NJ vs Eight states)
+  const usSuitA = 'Eight US States Sue Trump Over $1.1bn Offshore Wind Project Deal - The Whistler Newspaper';
+  const usSuitB = 'New York, 7 other states sue Trump administration over $1.1B payout to scrap offshore wind projects';
+  const usSuitC = 'NJ, seven other states sue Trump administration over $1.1 billion offshore wind deal';
+  const usSuitD = 'Eight states sue to void $1.1 billion payout to RWE for New York wind lease';
+  assert.equal(areSimilarHeadlines(usSuitA, usSuitB), true);
+  assert.equal(areSimilarHeadlines(usSuitA, usSuitC), true);
+  assert.equal(areSimilarHeadlines(usSuitA, usSuitD), true);
+
+  // 3. Korean fullwidth 840㎿ vs 840MW & KEPCO/Hanwha cross-lingual SMR partnership
+  const krWindA = '서부발전, 시네라 리뉴어블과 840MW 여수 문도 해상풍력 공동 개발';
+  const krWindB = '서부발전, 대만 시네라와 여수 거문도 해상풍력 840㎿ 공동개발 - 충청뉴스';
+  assert.equal(areSimilarHeadlines(krWindA, krWindB), true);
+
+  const krSmr = '한전기술-한화오션, 해양SMR 기반 ‘부유식 원전’ 개발 본격화';
+  const enSmr = 'KEPCO E&C to Team Up with Hanwha Ocean to Develop SMR-Powered FNPP';
+  assert.equal(areSimilarHeadlines(krSmr, enSmr), true);
+
+  // 4. Conflict guard prevents false merges across different regions/capacities/projects
+  assert.equal(
+    areSimilarHeadlines(
+      'China connects 500 MW offshore wind farm in Guangdong - Renewables Now',
+      usSuitD
+    ),
+    false
+  );
+  assert.equal(areSimilarHeadlines(orstedA, krWindA), false);
+  assert.equal(
+    haveConflictingStoryAnchors(
+      'China connects 500 MW offshore wind farm in Guangdong',
+      'Ørsted Secures 840MW for New Offshore Wind Farm Off Taiwan'
+    ),
+    true
+  );
+});
+
+test('multinational developers outside Taiwan and foreign-market headlines are excluded from Taiwan regional tag', () => {
+  const nonTwCases = [
+    {
+      title: 'Northland Power (NPIFF) Sells Two New York Wind Assets to InfraRed for $110M Cash - GuruFocus',
+      source: 'GuruFocus',
+      summary: 'Northland Power sells New York wind assets; Northland also operates Hai Long in Taiwan.',
+    },
+    {
+      title: 'Northland Power sells NY wind assets for ~$110M - Investing.com',
+      source: 'Investing.com',
+      summary: 'Northland Power sells NY wind assets for ~$110M Investing.com',
+    },
+    {
+      title: "Peterson Energies Wins Dual Contracts for RWE and TotalEnergies' OranjeWind - Offshore Wind",
+      source: 'Offshore Wind',
+      summary: 'Contracts awarded for RWE and TotalEnergies Dutch wind farm.',
+    },
+    {
+      title: '道達爾能源槓上德國！離岸風電投資恐喊停',
+      source: 'WindTAIWAN',
+      summary: 'TotalEnergies slams German offshore wind auction framework.',
+    },
+    {
+      title: '#美國 8 州針對 #離岸風電 協議控告 #川普 政府！要求撤銷聯邦以 11 億美元向德國萊茵集團買回海域租賃權的決定。',
+      source: 'Facebook',
+      summary: 'US lawsuit over RWE offshore lease payout.',
+    },
+    {
+      title: '占全球逾半！陸離岸風電裝置容量突破5000萬瓩「已建完整產業鏈」 - UDN',
+      source: 'UDN',
+      summary: '占全球逾半！陸離岸風電裝置容量突破5000萬瓩「已建完整產業鏈」 UDN',
+    },
+    {
+      title: '天豐新能源Gennaker 離岸風場 迎來重大工程里程碑！',
+      source: 'Facebook',
+      summary: 'Skyborn位於德國波羅的海的 Gennaker 離岸風場，總裝置容量達 976.5 MW。',
+    },
+  ];
+
+  for (const c of nonTwCases) {
+    const sc = scoreTaiwanRelevance(c, { strongGatePassed: true });
+    assert.ok(sc < 2, `Expected non-TW article to score < 2, got ${sc} for: ${c.title}`);
+  }
+
+  // Genuine Taiwan articles with multinational developers must still clear >= 2
+  const twCases = [
+    {
+      title: 'Northland Power advances Hai Long offshore wind farm in Taiwan - Offshore Wind',
+      source: 'Offshore Wind',
+      summary: 'Hai Long 1022 MW offshore wind project off Changhua progresses.',
+    },
+    {
+      title: '風睿能源旗下「海盛風電」(Formosa 4) 工程進度已完成 30%',
+      source: 'EnergyOMNI 全能源',
+      summary: 'Formosa 4 offshore wind project targets 2028 grid connection.',
+    },
+  ];
+  for (const c of twCases) {
+    const sc = scoreTaiwanRelevance(c, { strongGatePassed: true });
+    assert.ok(sc >= 2, `Expected genuine TW article to score >= 2, got ${sc} for: ${c.title}`);
+  }
+
+  // Korean foreign-market headline featuring global developer in Korean must not bleed into Korea
+  assert.ok(
+    scoreKoreaRelevance(
+      {
+        title: '오스테드, 대만 3-3 해상풍력 840MW 사업권 수주',
+        source: '전기신문',
+        summary: '오스테드가 대만 해상풍력 입찰에서 승리했다.',
+      },
+      { strongGatePassed: true, publisherRegion: 'korea' }
+    ) < 2
+  );
 });

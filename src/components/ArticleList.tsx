@@ -136,6 +136,8 @@ function formatRelativeTime(dateString?: string): string {
   return `${diffDays}d ago`;
 }
 
+const PAGE_SIZE = 50;
+
 function formatDate(dateString?: string): string {
   if (!dateString) return '';
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -177,6 +179,7 @@ export default function ArticleList({
 
   const [showPrefs, setShowPrefs] = useState(false);
   const [showDisliked, setShowDisliked] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [importError, setImportError] = useState<string | null>(null);
   const [prefsDomainInput, setPrefsDomainInput] = useState(allowedDomain);
   const [prefsDomainMsg, setPrefsDomainMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -254,6 +257,10 @@ export default function ArticleList({
       setLangFilter('all');
     }
   }, [scopeFilteredArticles, loading, topicFilter, langFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [category, sortMode, timeFilter, olderTimeFilter, searchTerm, langFilter, topicFilter, includeTwEnergyContext]);
 
   const availableLanguages = useMemo(() => {
     const langs = new Set<'en' | 'zh' | 'ja' | 'ko'>();
@@ -475,6 +482,13 @@ export default function ArticleList({
     if (sortMode !== 'top') return scoredAndFiltered;
     return scoredAndFiltered.filter((item) => item.vote !== 'dislike');
   }, [scoredAndFiltered, sortMode]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return visibleItems.slice(start, start + PAGE_SIZE);
+  }, [visibleItems, safePage]);
 
   const dislikedItems = useMemo(() => {
     if (sortMode !== 'top') return [];
@@ -1078,7 +1092,7 @@ export default function ArticleList({
 
           {/* Article List */}
           <div className="space-y-4">
-        {visibleItems.map(({ article, vote, prefScore, topReasons }) => {
+        {paginatedItems.map(({ article, vote, prefScore, topReasons }) => {
           const isNonEnglish = Boolean(article.language && article.language !== 'en');
           const langBadgeLabel =
             article.language === 'zh'
@@ -1305,6 +1319,40 @@ export default function ArticleList({
           );
         })}
       </div>
+
+      {/* UI Pagination Controls (keeps API feed output whole) */}
+      {totalPages > 1 && (
+        <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-600 dark:text-gray-400">
+          <span>
+            Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, visibleItems.length)} of{' '}
+            {visibleItems.length} articles (Page {safePage} of {totalPages})
+          </span>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => {
+                setCurrentPage((p) => Math.max(1, p - 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => {
+                setCurrentPage((p) => Math.min(totalPages, p + 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Collapsed Disliked Articles Drawer in Top Stories Mode */}
       {dislikedItems.length > 0 && (

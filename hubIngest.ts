@@ -53,6 +53,7 @@ import {
   type UpsertArticleInput,
 } from './hubDb.ts';
 import {
+  clusterPendingArticlesDeterministic,
   embedAndClusterPendingArticles,
   enrichPendingArticlesWithGemini,
   runFullTextExtractionBatch,
@@ -1691,10 +1692,11 @@ export async function runIngestionCycle(options: {
 
     const upsertInputs = Array.from(dedupMap.values());
     const { insertedIds, updatedIds } = upsertIngestedArticles(upsertInputs);
+    const fastClusteredCount = clusterPendingArticlesDeterministic(2000);
 
     let fullTextExtractedCount = 0;
     let geminiEnrichedCount = 0;
-    let clusteredCount = 0;
+    let clusteredCount = fastClusteredCount;
 
     if (awaitEnrichment) {
       const stats = await runPostIngestEnrichment();

@@ -9,10 +9,12 @@ import {
   type EventType,
 } from './src/types.ts';
 import {
+  getArticlesNeedingClusterOnly,
   getArticlesNeedingEmbeddingOrCluster,
   getArticlesNeedingEnrichment,
   getArticlesNeedingFullText,
   getRecentClusters,
+  repairConflictingClusters,
   saveArticleEmbeddingAndCluster,
   updateArticleEnrichment,
   updateArticleFullText,
@@ -25,6 +27,8 @@ import {
   SAFETY_INCIDENT_TERMS,
   areSimilarHeadlines,
   extractCoreHeadline,
+  getHeadlineMatchIndexKeys,
+  haveConflictingStoryAnchors,
 } from './serverTextUtils.ts';
 
 export const GEMINI_ENRICHMENT_MODEL = 'gemini-4-hydrogen';
@@ -492,6 +496,111 @@ function averageEmbeddings(prev: number[], next: number[], prevCount: number): n
   return out;
 }
 
+export function clusterPendingArticlesDeterministic(limit = 5000): number {
+  repairConflictingClusters();
+  const pending = getArticlesNeedingClusterOnly(limit);
+  if (pending.length === 0) return 0;
+
+  const nowMs = Date.now();
+  const activeClusters = getRecentClusters(nowMs - 21 * 24 * 60 * 60 * 1000);
+  const CLUSTER_WINDOW_MS = 72 * 3600 * 1000;
+  const clusterIndex = new Map<string, number[]>();
+
+  const indexCluster = (idx: number, title: string, titleEn: string | null) => {
+    const keys = new Set([
+      ...getHeadlineMatchIndexKeys(title),
+      ...(titleEn ? getHeadlineMatchIndexKeys(titleEn) : []),
+    ]);
+    for (const k of keys) {
+      const list = clusterIndex.get(k);
+      if (list) list.push(idx);
+      else clusterIndex.set(k, [idx]);
+    }
+  };
+
+  for (let idx = 0; idx < activeClusters.length; idx++) {
+    indexCluster(idx, activeClusters[idx].canonicalTitle, activeClusters[idx].canonicalTitleEn);
+  }
+
+  let processed = 0;
+  for (const art of pending) {
+    const keys = [
+      ...getHeadlineMatchIndexKeys(art.title),
+      ...(art.titleEn ? getHeadlineMatchIndexKeys(art.titleEn) : []),
+    ];
+    const candIndices = new Set<number>();
+    for (const k of keys) {
+      const list = clusterIndex.get(k);
+      if (list) {
+        for (const idx of list) candIndices.add(idx);
+      }
+    }
+
+    let bestCluster: (typeof activeClusters)[0] | null = null;
+    for (const idx of candIndices) {
+      const c = activeClusters[idx];
+      if (Math.abs(art.pubMs - c.lastPubMs) > CLUSTER_WINDOW_MS) continue;
+      if (
+        areSimilarHeadlines(art.title, c.canonicalTitle) ||
+        (art.titleEn && c.canonicalTitleEn && areSimilarHeadlines(art.titleEn, c.canonicalTitleEn)) ||
+        (art.titleEn && areSimilarHeadlines(art.titleEn, c.canonicalTitle)) ||
+        (c.canonicalTitleEn && areSimilarHeadlines(art.title, c.canonicalTitleEn))
+      ) {
+        bestCluster = c;
+        break;
+      }
+    }
+
+    if (!bestCluster) {
+      const clusterId = `clu_${crypto
+        .createHash('sha256')
+        .update(`${art.id}:${art.pubMs}`)
+        .digest('hex')
+        .slice(0, 16)}`;
+      const created = {
+        clusterId,
+        canonicalTitle: art.title,
+        canonicalTitleEn: art.titleEn,
+        centroidEmbedding: null,
+        primaryArticleId: art.id,
+        firstPubMs: art.pubMs,
+        lastPubMs: art.pubMs,
+        articleCount: 1,
+        updatedAt: new Date().toISOString(),
+      };
+      const newIdx = activeClusters.length;
+      activeClusters.push(created);
+      indexCluster(newIdx, created.canonicalTitle, created.canonicalTitleEn);
+      saveArticleEmbeddingAndCluster(art.id, null, {
+        ...created,
+        isNew: true,
+      });
+    } else {
+      const nextCount = bestCluster.articleCount + 1;
+      bestCluster.articleCount = nextCount;
+      bestCluster.firstPubMs = Math.min(bestCluster.firstPubMs, art.pubMs);
+      bestCluster.lastPubMs = Math.max(bestCluster.lastPubMs, art.pubMs);
+      if (!bestCluster.canonicalTitleEn && art.titleEn) {
+        bestCluster.canonicalTitleEn = art.titleEn;
+      }
+      saveArticleEmbeddingAndCluster(art.id, null, {
+        clusterId: bestCluster.clusterId,
+        canonicalTitle: bestCluster.canonicalTitle,
+        canonicalTitleEn: bestCluster.canonicalTitleEn,
+        centroidEmbedding: bestCluster.centroidEmbedding,
+        primaryArticleId: bestCluster.primaryArticleId || art.id,
+        firstPubMs: bestCluster.firstPubMs,
+        lastPubMs: bestCluster.lastPubMs,
+        articleCount: nextCount,
+        isNew: false,
+      });
+    }
+    processed++;
+  }
+
+  return processed;
+}
+
 export async function embedAndClusterPendingArticles(limit = 80): Promise<number> {
   const pending = getArticlesNeedingEmbeddingOrCluster(limit);
   if (pending.length === 0) return 0;
@@ -546,10 +655,11 @@ export async function embedAndClusterPendingArticles(limit = 80): Promise<number
 
     for (const c of activeClusters) {
       if (Math.abs(art.pubMs - c.lastPubMs) > CLUSTER_WINDOW_MS) continue;
+      if (haveConflictingStoryAnchors(art.title, c.canonicalTitle)) continue;
 
       if (vec && c.centroidEmbedding) {
         const sim = cosineSimilarity(vec, c.centroidEmbedding);
-        if (sim >= 0.82 && sim > bestScore) {
+        if (sim >= 0.87 && sim > bestScore) {
           bestScore = sim;
           bestCluster = c;
           continue;
@@ -558,9 +668,11 @@ export async function embedAndClusterPendingArticles(limit = 80): Promise<number
 
       if (
         areSimilarHeadlines(coreTitle, extractCoreHeadline(c.canonicalTitle)) ||
-        (coreTitleEn && c.canonicalTitleEn && areSimilarHeadlines(coreTitleEn, extractCoreHeadline(c.canonicalTitleEn)))
+        (coreTitleEn && c.canonicalTitleEn && areSimilarHeadlines(coreTitleEn, extractCoreHeadline(c.canonicalTitleEn))) ||
+        (coreTitleEn && areSimilarHeadlines(coreTitleEn, extractCoreHeadline(c.canonicalTitle))) ||
+        (c.canonicalTitleEn && areSimilarHeadlines(coreTitle, extractCoreHeadline(c.canonicalTitleEn)))
       ) {
-        bestScore = Math.max(bestScore, 0.85);
+        bestScore = Math.max(bestScore, 0.88);
         bestCluster = c;
         break;
       }

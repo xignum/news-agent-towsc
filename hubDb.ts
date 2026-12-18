@@ -18,6 +18,7 @@ import {
 import {
   DEDICATED_WIND_FEED_URL,
   POWER_MARKET_GRID_TERMS,
+  areSimilarHeadlines,
   classifyArticleTopics,
   cleanSource,
   determineArticleScope,
@@ -28,9 +29,16 @@ import {
   evaluateTaiwanEnergySystemGate,
   evaluateWindGate,
   extractArticleFeatures,
+  getHeadlineMatchIndexKeys,
   getSourcePriority,
+  haveConflictingStoryAnchors,
   isOnshoreOnlyArticle,
   normalizeSocialPostTitleAndSummary,
+  scoreApacRelevance,
+  scoreChinaRelevance,
+  scoreJapanRelevance,
+  scoreKoreaRelevance,
+  scoreTaiwanRelevance,
 } from './serverTextUtils.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -517,7 +525,7 @@ export function backfillStoredArticles(): {
 
   const updateRowStmt = db.prepare(
     `UPDATE articles
-     SET title = ?, summary = ?, source = ?, scope = ?, topics_json = ?, features_json = ?, entities_json = ?
+     SET title = ?, summary = ?, source = ?, scope = ?, topics_json = ?, features_json = ?, entities_json = ?, regions_json = ?
      WHERE id = ?`
   );
   const deleteRowStmt = db.prepare('DELETE FROM articles WHERE id = ?');
@@ -547,7 +555,9 @@ export function backfillStoredArticles(): {
 
       const fullText = `${nextTitle} ${nextSummary}`;
       const isDedicatedWind = DEDICATED_WIND_FEED_URL.test(row.feed_url);
-      const passedWindGate = evaluateWindGate(fullText).passed;
+      const windGate = evaluateWindGate(fullText);
+      const passedWindGate = windGate.passed;
+      const strongGatePassed = isDedicatedWind || windGate.strongMatch;
       const twEnergyMatched =
         regions.includes('taiwan') &&
         !isDedicatedWind &&
@@ -594,8 +604,81 @@ export function backfillStoredArticles(): {
           summary: nextSummary,
         });
 
+      const validatedNonAllRegions: FeedCategory[] = [];
+      for (const r of regions) {
+        if (r === 'all') continue;
+        if (r === 'global') {
+          if (isDedicatedWind || passedWindGate) validatedNonAllRegions.push('global');
+          continue;
+        }
+        if (r === 'taiwan') {
+          if (
+            (isDedicatedWind || passedWindGate || twEnergyMatched) &&
+            scoreTaiwanRelevance(
+              { title: nextTitle, source: nextSource, summary: nextSummary },
+              { strongGatePassed, energySystemMatched: twEnergyMatched }
+            ) >= 2
+          ) {
+            validatedNonAllRegions.push('taiwan');
+          }
+          continue;
+        }
+        if (r === 'china') {
+          if (
+            (isDedicatedWind || passedWindGate || cnEnergyMatched) &&
+            scoreChinaRelevance(
+              { title: nextTitle, source: nextSource, summary: nextSummary },
+              { strongGatePassed, energySystemMatched: cnEnergyMatched }
+            ) >= 2
+          ) {
+            validatedNonAllRegions.push('china');
+          }
+          continue;
+        }
+        if (r === 'japan') {
+          if (
+            (isDedicatedWind || passedWindGate || jpEnergyMatched) &&
+            scoreJapanRelevance(
+              { title: nextTitle, source: nextSource, summary: nextSummary },
+              { strongGatePassed, energySystemMatched: jpEnergyMatched }
+            ) >= 2
+          ) {
+            validatedNonAllRegions.push('japan');
+          }
+          continue;
+        }
+        if (r === 'korea') {
+          if (
+            (isDedicatedWind || passedWindGate || krEnergyMatched) &&
+            scoreKoreaRelevance(
+              { title: nextTitle, source: nextSource, summary: nextSummary },
+              { strongGatePassed, energySystemMatched: krEnergyMatched }
+            ) >= 2
+          ) {
+            validatedNonAllRegions.push('korea');
+          }
+          continue;
+        }
+        if (r === 'apac') {
+          if (
+            (isDedicatedWind || passedWindGate || apacEnergyMatched) &&
+            scoreApacRelevance(
+              { title: nextTitle, source: nextSource, summary: nextSummary },
+              { strongGatePassed, energySystemMatched: apacEnergyMatched }
+            ) >= 2
+          ) {
+            validatedNonAllRegions.push('apac');
+          }
+        }
+      }
+
+      if (validatedNonAllRegions.length === 0 && isDedicatedWind && strongGatePassed) {
+        validatedNonAllRegions.push('global');
+      }
+
       if (
         isOnshoreOnlyArticle(fullText) ||
+        validatedNonAllRegions.length === 0 ||
         (!isDedicatedWind &&
           !passedWindGate &&
           !twEnergyMatched &&
@@ -611,6 +694,9 @@ export function backfillStoredArticles(): {
         removedStaleNoise++;
         continue;
       }
+
+      const nextRegions: FeedCategory[] = [...Array.from(new Set(validatedNonAllRegions)), 'all'];
+      const nextRegionsJson = JSON.stringify(nextRegions);
 
       const nextScope = determineArticleScope(fullText, isDedicatedWind, passedWindGate);
       const rawCats = safeJsonParse<string[]>(row.topics_json, []);
@@ -635,7 +721,8 @@ export function backfillStoredArticles(): {
         nextScope !== row.scope ||
         nextTopicsJson !== row.topics_json ||
         nextFeaturesJson !== row.features_json ||
-        nextEntitiesJson !== row.entities_json
+        nextEntitiesJson !== row.entities_json ||
+        nextRegionsJson !== row.regions_json
       ) {
         updateRowStmt.run(
           nextTitle,
@@ -645,6 +732,7 @@ export function backfillStoredArticles(): {
           nextTopicsJson,
           nextFeaturesJson,
           nextEntitiesJson,
+          nextRegionsJson,
           row.id
         );
         updatedRows++;
@@ -713,6 +801,76 @@ export function getArticlesNeedingEmbeddingOrCluster(limit = 80): StoredArticleR
     )
     .all(limit) as Record<string, unknown>[];
   return rows.map(rowToArticle);
+}
+
+export function getArticlesNeedingClusterOnly(limit = 5000): StoredArticleRecord[] {
+  const db = getHubDb();
+  const rows = db
+    .prepare(
+      `SELECT
+         id, canonical_url, original_url, title, title_en, source, summary,
+         content_status, pub_date, pub_ms, first_seen_at, first_seen_ms,
+         fetched_at, language, scope, topics_json, features_json, entities_json,
+         source_priority, cluster_id, regions_json, feed_url
+       FROM articles
+       WHERE cluster_id IS NULL
+       ORDER BY pub_ms DESC
+       LIMIT ?`
+    )
+    .all(limit) as Record<string, unknown>[];
+  return rows.map(rowToArticle);
+}
+
+export function repairConflictingClusters(): number {
+  const db = getHubDb();
+  const multiClusters = db
+    .prepare(
+      `SELECT cluster_id, canonical_title FROM clusters WHERE article_count > 1`
+    )
+    .all() as { cluster_id: string; canonical_title: string }[];
+  if (multiClusters.length === 0) return 0;
+
+  const membersStmt = db.prepare(
+    `SELECT id, title, pub_ms, source_priority FROM articles WHERE cluster_id = ? ORDER BY source_priority DESC, pub_ms DESC`
+  );
+  const clearMemberStmt = db.prepare(`UPDATE articles SET cluster_id = NULL WHERE id = ?`);
+  const updateClusterCountStmt = db.prepare(`UPDATE clusters SET article_count = ? WHERE cluster_id = ?`);
+  const deleteClusterStmt = db.prepare(`DELETE FROM clusters WHERE cluster_id = ?`);
+
+  let ejected = 0;
+  db.exec('BEGIN');
+  try {
+    for (const clu of multiClusters) {
+      const members = membersStmt.all(clu.cluster_id) as {
+        id: string;
+        title: string;
+        pub_ms: number;
+        source_priority: number;
+      }[];
+      if (members.length <= 1) continue;
+      const anchorTitle = clu.canonical_title || members[0].title;
+      let remaining = members.length;
+      for (const m of members) {
+        if (haveConflictingStoryAnchors(anchorTitle, m.title)) {
+          clearMemberStmt.run(m.id);
+          ejected++;
+          remaining--;
+        }
+      }
+      if (remaining !== members.length) {
+        if (remaining <= 0) {
+          deleteClusterStmt.run(clu.cluster_id);
+        } else {
+          updateClusterCountStmt.run(remaining, clu.cluster_id);
+        }
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return ejected;
 }
 
 export function getRecentClusters(windowMinMs: number): ClusterRecord[] {
@@ -1024,7 +1182,12 @@ export function getArticlesForCategoryFromDb(
   const cutoffMs = Date.now() - safeDays * 24 * 60 * 60 * 1000;
   const rows = db
     .prepare(
-      `SELECT * FROM articles
+      `SELECT
+         id, canonical_url, original_url, title, title_en, source, summary,
+         content_status, pub_date, pub_ms, first_seen_at, first_seen_ms,
+         fetched_at, language, scope, topics_json, features_json, entities_json,
+         source_priority, cluster_id, regions_json, feed_url
+       FROM articles
        WHERE pub_ms >= ?
        ORDER BY pub_ms DESC`
     )
@@ -1042,27 +1205,96 @@ export function getArticlesForCategoryFromDb(
     else clusterGroups.set(key, [art]);
   }
 
-  const uiArticles: Article[] = [];
-  for (const [, group] of clusterGroups.entries()) {
+  const rawGroups = Array.from(clusterGroups.values()).map((group) => {
     group.sort((a, b) => {
       const pDiff = getSourcePriority(b.source) - getSourcePriority(a.source);
       if (pDiff !== 0) return pDiff;
       return b.pubMs - a.pubMs;
     });
-    const primary = group[0];
+    return group;
+  });
+  // Sort newest primary first so consolidation merges reliably from most recent outward
+  rawGroups.sort((a, b) => b[0].pubMs - a[0].pubMs);
+
+  const CONSOLIDATION_WINDOW_MS = 72 * 3600 * 1000;
+  const consolidated: { primary: StoredArticleRecord; items: StoredArticleRecord[] }[] = [];
+  const tokenIndex = new Map<string, number[]>();
+
+  for (const group of rawGroups) {
+    const candidatePrimary = group[0];
+    const keys = [
+      ...getHeadlineMatchIndexKeys(candidatePrimary.title),
+      ...(candidatePrimary.titleEn ? getHeadlineMatchIndexKeys(candidatePrimary.titleEn) : []),
+    ];
+
+    const candIndices = new Set<number>();
+    for (const k of keys) {
+      const list = tokenIndex.get(k);
+      if (list) {
+        for (const idx of list) candIndices.add(idx);
+      }
+    }
+
+    let matchedIdx = -1;
+    for (const idx of candIndices) {
+      const target = consolidated[idx];
+      if (Math.abs(candidatePrimary.pubMs - target.primary.pubMs) > CONSOLIDATION_WINDOW_MS) {
+        continue;
+      }
+      if (
+        areSimilarHeadlines(candidatePrimary.title, target.primary.title) ||
+        (candidatePrimary.titleEn &&
+          target.primary.titleEn &&
+          areSimilarHeadlines(candidatePrimary.titleEn, target.primary.titleEn)) ||
+        (candidatePrimary.titleEn && areSimilarHeadlines(candidatePrimary.titleEn, target.primary.title)) ||
+        (target.primary.titleEn && areSimilarHeadlines(candidatePrimary.title, target.primary.titleEn))
+      ) {
+        matchedIdx = idx;
+        break;
+      }
+    }
+
+    if (matchedIdx >= 0) {
+      const target = consolidated[matchedIdx];
+      target.items.push(...group);
+      target.items.sort((a, b) => {
+        const pDiff = getSourcePriority(b.source) - getSourcePriority(a.source);
+        if (pDiff !== 0) return pDiff;
+        return b.pubMs - a.pubMs;
+      });
+      target.primary = target.items[0];
+    } else {
+      const newIdx = consolidated.length;
+      consolidated.push({ primary: candidatePrimary, items: [...group] });
+      for (const k of new Set(keys)) {
+        const list = tokenIndex.get(k);
+        if (list) list.push(newIdx);
+        else tokenIndex.set(k, [newIdx]);
+      }
+    }
+  }
+
+  const uiArticles: Article[] = [];
+  for (const { primary, items: group } of consolidated) {
     const mergedTopics = Array.from(new Set(group.flatMap((g) => g.topics))).slice(0, 3);
     const groupScope: ArticleScope = group.some((g) => g.scope === 'offshore_wind')
       ? 'offshore_wind'
       : primary.scope;
-    const relatedSources = group.slice(1).map((item) => ({
-      id: item.id,
-      title: item.title,
-      titleEn: item.titleEn || undefined,
-      source: item.source,
-      link: item.canonicalUrl,
-      pubDate: item.pubDate,
-      language: item.language,
-    }));
+    const seenUrls = new Set<string>([primary.canonicalUrl]);
+    const relatedSources = [];
+    for (const item of group.slice(1)) {
+      if (seenUrls.has(item.canonicalUrl)) continue;
+      seenUrls.add(item.canonicalUrl);
+      relatedSources.push({
+        id: item.id,
+        title: item.title,
+        titleEn: item.titleEn || undefined,
+        source: item.source,
+        link: item.canonicalUrl,
+        pubDate: item.pubDate,
+        language: item.language,
+      });
+    }
 
     uiArticles.push({
       id: primary.id,

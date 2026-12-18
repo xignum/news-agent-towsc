@@ -708,12 +708,17 @@ export function getSourcePriority(source: string, feedTier?: 1 | 2 | 3): number 
 }
 
 export function extractCoreHeadline(title: string): string {
-  let t = title.trim();
+  let t = title
+    .normalize('NFKC')
+    .replace(/\s*Read more in the comment section[\s\S]*$/i, '')
+    .replace(/\s*作者\s+Investing\.com[\s\S]*$/i, '')
+    .replace(/[…]+$/g, '')
+    .trim();
   t = t.replace(/^\d{4}\s+[^\s-]+\s*-\s*/, '');
   const parts = t.split(/\s+-\s+|\s*\|\s*/);
   if (parts.length > 1) {
     t = parts[0].trim();
-    t = t.replace(/-[^-]*$/, (m) => (m.length < 15 ? '' : m)).trim();
+    t = t.replace(/\s+-[^-]*$/, (m) => (m.length < 15 ? '' : m)).trim();
   }
   return t
     .replace(/^【[^】]+】/, '')
@@ -733,8 +738,38 @@ function getScriptGroup(text: string): 'zh' | 'ja' | 'ko' | 'en' {
   return 'en';
 }
 
+export function normalizeHeadlineForMatch(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/[øØ]/g, 'o')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[œŒ]/g, 'oe')
+    .replace(/ß/g, 'ss')
+    .replace(/[łŁ]/g, 'l')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\boersted\b/g, 'orsted')
+    .replace(/\bnew\s+jersey\b|\bnj\b/g, 'newjersey')
+    .replace(/\bnew\s+york\b|\bny\b/g, 'newyork')
+    .replace(/\bu\.?s\.?\b|\bunited\s+states\b/g, 'usa')
+    .replace(/\binvestment\s+decisions?\b|\bfids?\b/g, 'fid')
+    .replace(/\$?\s*(\d+(?:\.\d+)?)\s*(?:billion|bn|b)\b/g, ' $1b ')
+    .replace(/(\d+(?:\.\d+)?)\s*億美元/g, (_m, n) => ` ${Number((Number(n) / 10).toFixed(2))}b `)
+    .replace(/\$?\s*(\d+(?:\.\d+)?)\s*(?:million|mn|m)\b/g, ' $1m ')
+    .replace(/(\d+(?:\.\d+)?)\s*(?:gigawatts?|gw)\b/g, (_m, n) => ` ${Math.round(Number(n) * 1000)}mw `)
+    .replace(/(\d+(?:\.\d+)?)\s*(?:megawatts?|mw)\b/g, ' $1mw ')
+    .replace(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (w) => {
+      const map: Record<string, string> = {
+        one: '1', two: '2', three: '3', four: '4', five: '5',
+        six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
+      };
+      return map[w] || w;
+    });
+}
+
 function normalizeText(text: string): string {
-  return text.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  return normalizeHeadlineForMatch(text).replace(/[\s\p{P}\p{S}]+/gu, '');
 }
 
 function getBigrams(str: string): Set<string> {
@@ -748,30 +783,292 @@ function getBigrams(str: string): Set<string> {
 
 const EN_STOP_WORDS = new Set([
   'the', 'a', 'an', 'in', 'on', 'at', 'to', 'for', 'of', 'and', 'or', 'with',
-  'by', 'as', 'is', 'are', 'taiwan', 'japan', 'korea', 'south', 'offshore', 'wind', 'farm', 'project',
-  'power', 'energy', 'news',
+  'by', 'as', 'is', 'are', 'was', 'were', 'be', 'been', 'will', 'over', 'from',
+  'after', 'into', 'new', 'off', 'other', 'its', 'more', 'all', 'up', 'out',
+  'offshore', 'wind', 'farm', 'farms', 'project', 'projects', 'power', 'energy',
+  'news', 'report', 'reports', 'deal', 'deals', 'plan', 'plans', 'capacity',
+  'development', 'industry', 'sector', 'market', 'global', 'expected', 'amid',
+  'takes', 'take', 'set', 'gets', 'get', 'joins', 'leads', 'lead', 'other',
+]);
+
+const EN_SYNONYMS: Record<string, string> = {
+  wins: 'win', won: 'win', win: 'win',
+  secures: 'win', secured: 'win', secure: 'win',
+  awarded: 'win', award: 'win', awards: 'win',
+  lands: 'win', landed: 'win', land: 'win',
+  clinches: 'win', clinch: 'win', contract: 'win', contracts: 'win',
+  beats: 'win', beat: 'win', auction: 'auction', tender: 'auction',
+  sues: 'lawsuit', sued: 'lawsuit', sue: 'lawsuit',
+  lawsuit: 'lawsuit', lawsuits: 'lawsuit', suit: 'lawsuit',
+  challenges: 'lawsuit', challenging: 'lawsuit', challenge: 'lawsuit',
+  court: 'lawsuit', void: 'lawsuit', block: 'lawsuit', legal: 'lawsuit',
+  multistate: 'states', state: 'states', states: 'states',
+  administration: 'admin', govt: 'admin', government: 'admin',
+  cancellations: 'cancel', cancellation: 'cancel', canceled: 'cancel',
+  cancelled: 'cancel', cancel: 'cancel', cancels: 'cancel',
+  scrap: 'cancel', scraps: 'cancel', terminate: 'cancel', terminated: 'cancel',
+  payout: 'payout', payment: 'payout', payments: 'payout',
+  surge: 'rise', surges: 'rise', surging: 'rise',
+  rebound: 'rise', rebounds: 'rise', recover: 'rise', recovers: 'rise',
+  growth: 'rise', longer: 'long', term: 'term',
+  connects: 'connect', connected: 'connect', connect: 'connect',
+  commissioning: 'connect', commissioned: 'connect',
+  developer: 'develop', develops: 'develop', developing: 'develop', develop: 'develop',
+  partner: 'partner', partners: 'partner', partnership: 'partner', team: 'partner', teams: 'partner',
+  leases: 'lease', lease: 'lease',
+};
+
+const EN_GENERIC_FOR_PAIR = new Set([
+  'taiwan', 'korea', 'japan', 'china', 'europe', 'uk', 'usa', 'newyork', 'newjersey',
+  'scotland', 'germany', 'norway', 'poland', 'netherlands', 'update', 'updates',
+  'today', 'ago', 'weekly', 'roundup', 'latest', 'briefing', 'review', 'outlook',
+  'summary', 'states',
 ]);
 
 function getEnglishTokens(str: string): Set<string> {
-  return new Set(
-    str
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .split(/\s+/)
-      .filter((w) => w.length > 1 && !EN_STOP_WORDS.has(w))
-  );
+  const norm = normalizeHeadlineForMatch(str)
+    .replace(/([a-z])(\d)/g, '$1 $2')
+    .replace(/(\d)(mw|gw|kw)\b/gi, '$1 $2');
+  const rawWords = norm
+    .replace(/[^a-z0-9.\s]/g, ' ')
+    .split(/\s+/)
+    .map((w) => w.replace(/^\.+|\.+$/g, ''))
+    .filter((w) => (w.length > 1 || /^\d+$/.test(w)) && !EN_STOP_WORDS.has(w));
+  const out = new Set<string>();
+  for (let i = 0; i < rawWords.length; i++) {
+    const w = rawWords[i];
+    if (w === 'mw' && i > 0 && /^\d+(?:\.\d+)?$/.test(rawWords[i - 1])) {
+      out.delete(rawWords[i - 1]);
+      out.add(`${rawWords[i - 1]}mw`);
+      continue;
+    }
+    const mapped = EN_SYNONYMS[w] || w;
+    out.add(mapped);
+  }
+  return out;
+}
+
+function getCjkSalientTokens(str: string): Set<string> {
+  const norm = normalizeHeadlineForMatch(str);
+  const out = new Set<string>();
+  for (const m of norm.matchAll(/\b\d+(?:\.\d+)?(?:mw|gw|b|m|%)?\b/g)) {
+    if (m[0].length >= 2) out.add(m[0]);
+  }
+  for (const m of norm.matchAll(/\b[a-z0-9]{2,}\b/g)) {
+    if (!EN_STOP_WORDS.has(m[0])) out.add(EN_SYNONYMS[m[0]] || m[0]);
+  }
+  const cjkWords = norm.match(/[\u4e00-\u9fa5\uac00-\ud7af\u3040-\u30ff]{2,}/g) || [];
+  for (const chunk of cjkWords) {
+    if (chunk.length <= 4) {
+      out.add(chunk);
+    } else {
+      for (let i = 0; i <= chunk.length - 2; i++) {
+        out.add(chunk.slice(i, i + 2));
+      }
+    }
+  }
+  return out;
+}
+
+export interface StoryAnchors {
+  entities: Set<string>;
+  projects: Set<string>;
+  numbers: Set<string>;
+  geos: Set<string>;
+  events: Set<string>;
+}
+
+const ENTITY_ANCHOR_PATTERNS: [string, RegExp][] = [
+  ['orsted', /\b(?:orsted|oersted)\b|沃旭/i],
+  ['cip', /\bcip\b|哥本哈根基礎建設|코펜하겐/i],
+  ['rwe', /\brwe\b|萊茵/i],
+  ['synera', /\bsynera\b|風睿|시네라/i],
+  ['dong_fang', /\bdong\s*fang\b|東方風能/i],
+  ['vard', /\bvard\b/i],
+  ['vestas', /\bvestas\b|維斯塔斯|베스타스/i],
+  ['siemens_gamesa', /\bsiemens\s*gamesa\b|西門子歌美颯|지멘스/i],
+  ['cadeler', /\bcadeler\b/i],
+  ['hanwha_ocean', /\bhanwha\s*ocean\b|한화오션/i],
+  ['kepco_enc', /\bkepco\s*e\s*&\s*c\b|한전기술/i],
+  ['seobu_kowepo', /\bkowepo\b|korea\s*western\s*power|서부발전/i],
+  ['equinor', /\bequinor\b|에퀴노르/i],
+  ['iberdrola', /\biberdrola\b/i],
+  ['totalenergies', /\btotalenergies\b|道達爾/i],
+  ['northland', /\bnorthland\b|北陸能源/i],
+  ['shinfox', /\bshinfox\b|森崴/i],
+  ['taipower', /\btaipower\b|台電/i],
+  ['hd_hyundai', /\bhd\s*hyundai|현대일렉트릭|현대중공업/i],
+  ['doosan', /\bdoosan\b|두산에너빌리티/i],
+  ['cs_wind', /\bcs\s*wind\b|씨에스윈드/i],
+  ['enerdot', /에너닷/i],
+  ['trump', /\btrump\b|川普|特朗普/i],
+  ['norton_rose', /\bnorton\s*rose\b/i],
+];
+
+const PROJECT_ANCHOR_PATTERNS: [string, RegExp][] = [
+  ['dadu1', /\bdadu\s*(?:1|no\.?\s*1|one)\b|大肚(?:一號|1號|風場|離岸)?|大度(?:1號|一號)/i],
+  ['yeosu_mundo', /\byeosu\b|여수|문도|거문도/i],
+  ['ulsan', /\bulsan\b|울산/i],
+  ['sinan', /\bsinan\b|신안/i],
+  ['jeonnam', /\bjeonnam\b|전남/i],
+  ['jeonbuk', /\bjeonbuk\b|전북|서남권/i],
+  ['hai_long', /\bhai\s*long\b|海龍/i],
+  ['fengmiao', /\bfengmiao\b|渢妙/i],
+  ['zeevonk', /\bzeevonk\b/i],
+  ['guangdong', /\bguangdong\b|廣東|广东/i],
+  ['new_york', /\bnewyork\b|\bnew\s*york\b|紐約/i],
+  ['new_jersey', /\bnewjersey\b|\bnew\s*jersey\b|紐澤西/i],
+];
+
+const GEO_ANCHOR_PATTERNS: [string, RegExp][] = [
+  ['tw', /\btaiwan\b|台灣|臺灣|彰化|大肚|大度|區塊開發|3-3/i],
+  ['kr', /\bkorea\b|한국|울산|여수|전남|전북|서부발전|한화오션|한전기술|에너닷/i],
+  ['cn', /\bchina\b|(?<!中)中國(?!台灣)|(?<!中)中国(?!台湾)|廣東|广东|陽江|阳江/i],
+  ['jp', /\bjapan\b|日本|秋田|新潟/i],
+  ['us', /\busa\b|\bnewyork\b|\bnewjersey\b|\btrump\b|美國|紐澤西|紐約|川普/i],
+  ['eu', /\beurope\b|\bscotland\b|\bscottish\b|\buk\b|\bbritain\b|\bnetherlands\b|\bdutch\b|\bgermany\b|\bpoland\b|蘇格蘭|荷蘭|歐洲/i],
+];
+
+const EVENT_ANCHOR_PATTERNS: [string, RegExp][] = [
+  ['win_award', /\b(?:wins?|won|secures?|secured|awards?|awarded|lands?|landed|clinches?|contract)\b|獲配|得標|決標|選商出爐|選商揭曉|選商結果|授權|中選|勝出|獲得.{0,8}風場/i],
+  ['lawsuit', /\b(?:sues?|sued|lawsuits?|suits?|challeng(?:e|es|ing)|court|void|block|legal)\b|起訴|訴訟|提告|控告/i],
+  ['cancel_payout', /\b(?:cancel(?:s|ed|led|lation|lations)?|scrap(?:s|ped)?|terminat(?:e|es|ed|ing)|payouts?|payments?|leases?)\b|撤銷|買回.{0,6}租賃/i],
+  ['fid', /\bfids?\b|投資決定/i],
+  ['smr_floating', /\bsmr\b|\bfnpp\b|부유식\s*원전|해양\s*smr/i],
+  ['grid_connect', /\bconnect(?:s|ed|ing)?\b|併網|병렬/i],
+  ['co_develop', /공동\s*개발|co-?develop/i],
+  ['predictive_ai', /예지보전|고장\s*검출/i],
+  ['round3_3', /3-3|3\.3|3之3/i],
+];
+
+export function extractStoryAnchors(title: string): StoryAnchors {
+  const norm = normalizeHeadlineForMatch(title);
+  const entities = new Set<string>();
+  const projects = new Set<string>();
+  const numbers = new Set<string>();
+  const geos = new Set<string>();
+  const events = new Set<string>();
+
+  for (const [key, re] of ENTITY_ANCHOR_PATTERNS) {
+    if (re.test(norm) || re.test(title)) entities.add(key);
+  }
+  for (const [key, re] of PROJECT_ANCHOR_PATTERNS) {
+    if (re.test(norm) || re.test(title)) projects.add(key);
+  }
+  for (const [key, re] of GEO_ANCHOR_PATTERNS) {
+    if (re.test(norm) || re.test(title)) geos.add(key);
+  }
+  for (const [key, re] of EVENT_ANCHOR_PATTERNS) {
+    if (re.test(norm) || re.test(title)) events.add(key);
+  }
+
+  for (const m of norm.matchAll(/\b(\d+(?:\.\d+)?mw)\b/g)) {
+    numbers.add(`cap:${m[1]}`);
+  }
+  for (const m of norm.matchAll(/\b(\d+(?:\.\d+)?[bm])\b/g)) {
+    numbers.add(`amt:${m[1]}`);
+  }
+  for (const m of norm.matchAll(/\b(202\d)\b/g)) {
+    numbers.add(`yr:${m[1]}`);
+  }
+
+  return { entities, projects, numbers, geos, events };
+}
+
+function setsOverlap(a: Set<string>, b: Set<string>): number {
+  let count = 0;
+  for (const v of a) {
+    if (b.has(v)) count++;
+  }
+  return count;
+}
+
+export function haveConflictingStoryAnchors(titleA: string, titleB: string): boolean {
+  const a = extractStoryAnchors(titleA);
+  const b = extractStoryAnchors(titleB);
+
+  if (a.geos.size > 0 && b.geos.size > 0 && setsOverlap(a.geos, b.geos) === 0) {
+    return true;
+  }
+
+  const capA = [...a.numbers].filter((n) => n.startsWith('cap:'));
+  const capB = [...b.numbers].filter((n) => n.startsWith('cap:'));
+  if (capA.length > 0 && capB.length > 0 && !capA.some((c) => capB.includes(c))) {
+    return true;
+  }
+
+  const amtA = [...a.numbers].filter((n) => n.startsWith('amt:'));
+  const amtB = [...b.numbers].filter((n) => n.startsWith('amt:'));
+  if (amtA.length > 0 && amtB.length > 0 && !amtA.some((c) => amtB.includes(c))) {
+    return true;
+  }
+
+  // Distinct wind farms/projects within the same country should not merge (e.g. Ulsan vs Yeosu),
+  // except US multistate NY/NJ articles referring to the same multistate suit.
+  const projA = [...a.projects].filter((p) => p !== 'new_york' && p !== 'new_jersey');
+  const projB = [...b.projects].filter((p) => p !== 'new_york' && p !== 'new_jersey');
+  if (projA.length > 0 && projB.length > 0 && !projA.some((p) => projB.includes(p))) {
+    return true;
+  }
+
+  return false;
 }
 
 export function areSimilarHeadlines(a: string, b: string): boolean {
-  const scriptA = getScriptGroup(a);
-  const scriptB = getScriptGroup(b);
+  const coreA = extractCoreHeadline(a);
+  const coreB = extractCoreHeadline(b);
+  if (!coreA || !coreB) return false;
+
+  if (haveConflictingStoryAnchors(coreA, coreB)) {
+    return false;
+  }
+
+  const anchorA = extractStoryAnchors(coreA);
+  const anchorB = extractStoryAnchors(coreB);
+  const sharedEntities = setsOverlap(anchorA.entities, anchorB.entities);
+  const sharedProjects = setsOverlap(anchorA.projects, anchorB.projects);
+  const quantA = new Set([...anchorA.numbers].filter((n) => n.startsWith('cap:') || n.startsWith('amt:')));
+  const quantB = new Set([...anchorB.numbers].filter((n) => n.startsWith('cap:') || n.startsWith('amt:')));
+  const sharedQuantNumbers = setsOverlap(quantA, quantB);
+  const sharedEvents = setsOverlap(anchorA.events, anchorB.events);
+  const sharedGeos = setsOverlap(anchorA.geos, anchorB.geos);
+
+  // Strong cross-lingual / paraphrased story match:
+  // 1) Same company/project + same capacity/deal figure (e.g. Orsted + 840mw, Seobu + 840mw, RWE/Trump + 1.1b)
+  if ((sharedEntities + sharedProjects) >= 1 && sharedQuantNumbers >= 1) {
+    return true;
+  }
+  // 2) Same 2+ named entities/projects + shared event or geo (e.g. KEPCO E&C + Hanwha Ocean + SMR)
+  if ((sharedEntities + sharedProjects) >= 2 && (sharedEvents >= 1 || sharedGeos >= 1)) {
+    return true;
+  }
+  // 3) Same named entity + same specific event in same region (e.g. Orsted + Taiwan + win_award; Enerdot + predictive_ai)
+  if (sharedEntities >= 1 && sharedEvents >= 1 && (sharedGeos >= 1 || anchorA.geos.size === 0 || anchorB.geos.size === 0)) {
+    return true;
+  }
+  // 4) Same quantitative figure + event in same region (e.g. $1.1B + lawsuit in US)
+  if (sharedQuantNumbers >= 1 && sharedEvents >= 1 && sharedGeos >= 1) {
+    return true;
+  }
+  // 5) Same specific 2+ non-trivial events in same region without conflicting named companies
+  if (
+    sharedEvents >= 2 &&
+    sharedGeos >= 1 &&
+    !(anchorA.entities.size > 0 && anchorB.entities.size > 0 && sharedEntities === 0)
+  ) {
+    return true;
+  }
+
+  const scriptA = getScriptGroup(coreA);
+  const scriptB = getScriptGroup(coreB);
   if (scriptA !== scriptB) return false;
 
+  const normA = normalizeText(coreA);
+  const normB = normalizeText(coreB);
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+
   if (scriptA !== 'en') {
-    const normA = normalizeText(a);
-    const normB = normalizeText(b);
-    if (!normA || !normB) return false;
-    if (normA === normB) return true;
     if (
       normA.length > 8 &&
       normB.length > 8 &&
@@ -779,28 +1076,66 @@ export function areSimilarHeadlines(a: string, b: string): boolean {
     ) {
       return true;
     }
-    const setA = getBigrams(a);
-    const setB = getBigrams(b);
+    const setA = getBigrams(coreA);
+    const setB = getBigrams(coreB);
     if (setA.size === 0 || setB.size === 0) return false;
     let inter = 0;
     for (const bg of setA) {
       if (setB.has(bg)) inter++;
     }
-    return (2 * inter) / (setA.size + setB.size) >= 0.58;
+    const dice = (2 * inter) / (setA.size + setB.size);
+    if (dice >= 0.44) return true;
+
+    if (dice >= 0.28) {
+      const tokA = getCjkSalientTokens(coreA);
+      const tokB = getCjkSalientTokens(coreB);
+      if (setsOverlap(tokA, tokB) >= 2) return true;
+    }
+    return false;
   } else {
-    const normA = normalizeText(a);
-    const normB = normalizeText(b);
-    if (normA === normB) return true;
-    const tokA = getEnglishTokens(a);
-    const tokB = getEnglishTokens(b);
+    const tokA = getEnglishTokens(coreA);
+    const tokB = getEnglishTokens(coreB);
     if (tokA.size < 2 || tokB.size < 2) return false;
     let inter = 0;
+    let specificInter = 0;
     for (const t of tokA) {
-      if (tokB.has(t)) inter++;
+      if (tokB.has(t)) {
+        inter++;
+        if (!EN_GENERIC_FOR_PAIR.has(t)) specificInter++;
+      }
     }
     const jaccard = inter / (tokA.size + tokB.size - inter);
-    return jaccard >= 0.45 && inter >= 2;
+    const overlap = inter / Math.min(tokA.size, tokB.size);
+    return (
+      specificInter >= 2 &&
+      ((jaccard >= 0.36 && inter >= 3) ||
+        (jaccard >= 0.5 && inter >= 2) ||
+        (overlap >= 0.65 && inter >= 3))
+    );
   }
+}
+
+export function getHeadlineMatchIndexKeys(title: string): string[] {
+  const core = extractCoreHeadline(title);
+  if (!core) return [];
+  const keys = new Set<string>();
+  const anchors = extractStoryAnchors(core);
+  for (const e of anchors.entities) keys.add(`e:${e}`);
+  for (const p of anchors.projects) keys.add(`p:${p}`);
+  for (const n of anchors.numbers) {
+    if (n.startsWith('cap:') || n.startsWith('amt:')) keys.add(`n:${n}`);
+  }
+  const script = getScriptGroup(core);
+  if (script === 'en') {
+    for (const tok of getEnglishTokens(core)) {
+      keys.add(`t:${tok}`);
+    }
+  } else {
+    for (const bg of getBigrams(core)) {
+      keys.add(`c:${bg}`);
+    }
+  }
+  return Array.from(keys);
 }
 
 export const BLOCKED_PRC_SOURCES =
@@ -810,10 +1145,10 @@ export const HK_OUTLET_SOURCES =
   /經濟通|etnet|信報|星島|明報/i;
 
 export const PRC_ONLY_TERMS =
-  /海上風電|海上风电|中廣核|中广核|三峽集團|三峡集团|三峽能源|三峡能源|國家電投|国家电投|華能|华能|大唐|華電|华电|國家能源集團|国家能源集团|龍源電力|龙源电力|明陽智能|明阳智能|金風科技|金风科技|遠景能源|远景能源|東方電氣|东方电气|運達股份|运达股份|上海電氣|上海电气|電氣風電|电气风电|三一重能|十四五|十五五|深圳|廣東|广东|江蘇|江苏|陽江|阳江|揭陽|揭阳|海南|遼寧|辽宁|廣西|广西|寧波|宁波|鹽城|盐城|如東|如东|珠海|汕頭|汕头|湛江|青島|青岛|大連|大连|渤海|東海風電|东海风电/i;
+  /海上風電|海上风电|中廣核|中广核|三峽集團|三峡集团|三峽能源|三峡能源|國家電投|国家电投|華能|华能|大唐|華電|华电|國家能源集團|国家能源集团|龍源電力|龙源电力|明陽智能|明阳智能|金風科技|金风科技|遠景能源|远景能源|東方電氣|东方电气|運達股份|运达股份|上海電氣|上海电气|電氣風電|电气风电|三一重能|十四五|十五五|深圳|廣東|广东|江蘇|江苏|陽江|阳江|揭陽|揭阳|海南|遼寧|辽宁|廣西|广西|寧波|宁波|鹽城|盐城|如東|如东|珠海|汕頭|汕头|湛江|青島|青岛|大連|大连|渤海|東海風電|东海风电|(?:^|[\s/／：「(（！!，,、。|｜])陸(?:離岸|海上?風)/i;
 
 export const TW_STRONG_ENTITIES =
-  /海龍|\bHai\s+Long\b|渢妙|\bFengmiao(?:\s*[23])?\b|海洋風電|\bFormosa\s*[1-6]\b|海能|允能|\bYunneng\b|雲林離岸|雲林風場|\bYunlin\s+offshore\b|彰芳|西島|大彰化|Greater\s+Changhua|Changhua\s+offshore|(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|\bZhong\s*Neng\b|台電二期|海盛|又德|\bYoude\b|北能|海鼎|海峽風場|海峽離岸|海峽[一二12]號|\bHai\s*Xia\b|竹風風場|竹風離岸|竹風電力|\bChu[\s-]*Feng\b|玉山風場|玉山離岸|\bYushan\s+(?:offshore|wind)\b|大肚風場|大肚離岸|大肚一號|\bDadu\s+(?:offshore|wind|No\.?\s*1|1)\b|蔚藍海彰化|蔚藍海風電|蔚藍海風場|蔚藍海離岸|海廣|海碩|環洋|TOWIA|台灣離岸風電產業協會|台亞風能|\bTaiya\b|韋能|Vena\s+Energy|富崴能源|天豐新能源|達德能源|法電再生能源|EDF\s+Power\s+Solutions|台灣智慧電能|台智電|\bTSEE\b|道達爾|TotalEnergies|捷熱|科理歐|\bSRE\b|國泰人壽|\bCathay\s+Life\b|能源署|產發署|經濟部|航港局|海保署|漁業署|環境部|標檢局|憑證中心|\bT-REC\b|台電|\bTaipower\b|金屬中心|\bMIRDC\b|台灣風能訓練|風訓中心|\bTIWTC\b|高科大|\bNKUST\b|區塊開發|Round\s*3\.[1-5]|R3\.[1-5]|區塊\s*3-[1-5]|3之[3-5]|容量分配結果|(?:離岸風|風電|能源|2039).{0,8}遠景(?!能源)|國產化|鬆綁國產化|彈性國產化|躉購|迴避成本|融保|國家融資保證(?:機制|中心)?|小額綠電|餘電收購|世紀鋼|世紀風電|世紀能源|Century\s+Wind|Century\s+Energy|台船|\bCSBC\b|森崴|\bShinfox\b|永冠|Yeong\s+Guan|東方風能|Dong\s+Fang|Orient\s+Wind\s+Power|Orient\s+Adventurer|嘉時航運|MP\s+Wind\s+Archer|上緯|\bSwancor\b|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|華新卡萊威|華新海纜|北陸能源|\bNorthland\b|哥本哈根基礎建設|萊茵再生能源|萊茵集團|台積電|\bTSMC\b|華城|亞力電機|大亞|華新|兆豐|中鋼|星能|雲豹能源|歐商|歐洲商會|\bECCT\b|賴建信|\bPOXA\b|EnergyOMNI|綠電轉供|綠電交易|企業購電/i;
+  /海龍|\bHai\s+Long\b|渢妙|\bFengmiao(?:\s*[23])?\b|海洋風電|\bFormosa\s*[1-6]\b|海能|允能|\bYunneng\b|雲林離岸|雲林風場|\bYunlin\s+offshore\b|彰芳|西島|大彰化|Greater\s+Changhua|Changhua\s+offshore|(?<![其心中集])中能(?!(?:源|夠|力|見))|中能風場|中能離岸|\bZhong\s*Neng\b|台電二期|海盛|又德|\bYoude\b|北能|海鼎|海峽風場|海峽離岸|海峽[一二12]號|\bHai\s*Xia\b|竹風風場|竹風離岸|竹風電力|\bChu[\s-]*Feng\b|玉山風場|玉山離岸|\bYushan\s+(?:offshore|wind)\b|大肚風場|大肚離岸|大肚一號|\bDadu\s+(?:offshore|wind|No\.?\s*1|1)\b|蔚藍海彰化|蔚藍海風電|蔚藍海風場|蔚藍海離岸|海廣|海碩|環洋|TOWIA|台灣離岸風電產業協會|台亞風能|\bTaiya\b|風睿(?:能源)?|富崴能源|台灣智慧電能|台智電|\bTSEE\b|國泰人壽|\bCathay\s+Life\b|能源署|產發署|經濟部|航港局|海保署|漁業署|環境部|標檢局|憑證中心|\bT-REC\b|台電|\bTaipower\b|金屬中心|\bMIRDC\b|台灣風能訓練|風訓中心|\bTIWTC\b|高科大|\bNKUST\b|區塊開發|Round\s*3\.[1-5]|R3\.[1-5]|區塊\s*3-[1-5]|3之[3-5]|容量分配結果|(?:離岸風|風電|能源|2039).{0,8}遠景(?!能源)|國產化|鬆綁國產化|彈性國產化|躉購|迴避成本|融保|國家融資保證(?:機制|中心)?|小額綠電|餘電收購|世紀鋼|世紀風電|世紀能源|Century\s+Wind|Century\s+Energy|台船|\bCSBC\b|森崴|\bShinfox\b|永冠|Yeong\s+Guan|東方風能|Dong\s+Fang|Orient\s+Wind\s+Power|Orient\s+Adventurer|嘉時航運|MP\s+Wind\s+Archer|上緯|\bSwancor\b|興達海基|天力|金豐|東元|中興電|士林電機|華新麗華|華新卡萊威|華新海纜|台積電|\bTSMC\b|華城|亞力電機|大亞|華新|兆豐|中鋼|星能|雲豹能源|歐洲商會|\bECCT\b|賴建信|\bPOXA\b|EnergyOMNI|綠電轉供|綠電交易|企業購電/i;
 
 export const TW_PLACE_ENTITIES =
   /台中港|臺中港|台北港|臺北港|興達港|高雄港|安平港|馬公港|彰化|苗栗|雲林|澎湖|嘉義|大南科/i;
@@ -827,7 +1162,7 @@ const TW_OFFICIAL_DEDICATED_PUBLISHER =
   /^(?:經濟部能源署|風力發電單一服務窗口|交通部航港局|T-REC 憑證中心|POXA Energy)$/i;
 
 export const FOREIGN_GEO =
-  /中國|中国|大陸|大陆|廣東|广东|江蘇|江苏|浙江|福建|山東|山东|陽江|阳江|揭陽|揭阳|深圳|海南|遼寧|辽宁|廣西|广西|香港|澳門|美國|美国|紐澤西|川普|新英格蘭|麻州|紐約|英國|英国|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|比利時|歐洲|歐盟|日本|韓國|南韓|北韓|朝鮮|伊朗|俄羅斯|烏克蘭|以色列|越南|菲律賓|澳洲|新加坡|印度|紐西蘭|United\s+States|New\s+Jersey|New\s+England|Massachusetts|New\s+York|Trump|Britain|North\s+Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Belgium|Netherlands|France|South\s+Korea|North\s+Korea|Iran|Russia|Ukraine|Israel|Australia|Philippines|Singapore|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
+  /中國|中国|大陸|大陆|廣東|广东|江蘇|江苏|浙江|福建|山東|山东|陽江|阳江|揭陽|揭阳|深圳|海南|遼寧|辽宁|廣西|广西|香港|澳門|美國|美国|加拿大|紐澤西|德州|加州|維吉尼亞|川普|新英格蘭|麻州|紐約|英國|英国|蘇格蘭|愛爾蘭|北海|波蘭|波羅的海|德國|荷蘭|丹麥|法國|挪威|瑞典|芬蘭|比利時|西班牙|葡萄牙|義大利|歐洲|歐盟|巴西|哥倫比亞|日本|韓國|南韓|北韓|朝鮮|伊朗|俄羅斯|烏克蘭|以色列|越南|菲律賓|澳洲|新加坡|印度|紐西蘭|1分鐘看世界|(?:^|[\s/／：「(（！!，,、。|｜])陸(?:離岸|海上?風)|United\s+States|\bU\.S\.?\b|\bUS\b|\bCanada\b|\bOntario\b|\bNova\s+Scotia\b|New\s+Jersey|\bNJ\b|New\s+England|Massachusetts|New\s+York|\bNY\b|Virginia|Maryland|Texas|California|Louisiana|Maine|Trump|\bU\.K\.?\b|\bUK\b|Britain|North\s+Sea|English\s+Channel|Celtic\s+Sea|Irish\s+Sea|Europe|Germany|Denmark|Ireland|Poland|Baltic|Norway|Sweden|Finland|Belgium|Netherlands|Dutch|France|Spain|Portugal|Italy|Brazil|Colombia|Gennaker|OranjeWind|IJmuiden\s+Ver|Nederwiek|Borssele|Hollandse\s+Kust|Hornsea|Dogger\s+Bank|East\s+Anglia|Moray\s+(?:East|West)|Inch\s+Cape|Berwick\s+Bank|Seagreen|He\s+Dreiht|Nordlicht|Baltic\s+Power|Sørlige\s+Nordsjø|Utsira\s+Nord|Empire\s+Wind|Vineyard\s+Wind|Revolution\s+Wind|Coastal\s+Virginia|South\s+Fork|Gippsland|Star\s+of\s+the\s+South|Bandibuli|Sinan|Anma|Ulsan|South\s+Korea|North\s+Korea|Iran|Russia|Ukraine|Israel|Australia|Philippines|Singapore|Japan|Korea|Vietnam|China|Guangdong|Scotland/i;
 
 export interface RegionalScoringOptions {
   strongGatePassed?: boolean;
@@ -942,6 +1277,7 @@ export function scoreTaiwanRelevance(
     TW_GEO.test(coreTitle);
   if (FOREIGN_GEO.test(coreTitle) && !hasTwInTitle) {
     score -= 4;
+    score = Math.min(score, 1);
   }
 
   return score;
@@ -962,7 +1298,7 @@ const CN_OFFICIAL_DEDICATED_PUBLISHER =
   /^(?:國家能源局|国家能源局|CWEA|北極星風力發電網|北极星风力发电网|風芒能源|风芒能源|中國能源報|中国能源报|每日風電|每日风电|China Wind News)$/i;
 
 const FOREIGN_FOR_CN =
-  /台灣|臺灣|\bTaiwan\b|日本|\bJapan\b|韓國|南韓|South\s+Korea|\bKorea\b|美國|美国|United\s+States|Trump|英國|英国|\bBritain\b|\bUK\b|蘇格蘭|苏格兰|愛爾蘭|爱尔兰|北海|North\s+Sea|波蘭|波兰|波羅的海|德國|德国|荷蘭|荷兰|丹麥|丹麦|法國|法国|挪威|比利時|比利时|歐洲|欧洲|歐盟|欧盟|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bPoland\b|\bNetherlands\b|\bFrance\b|\bVietnam\b|越南|\bAustralia\b|澳洲|澳大利亞|澳大利亚|\bPhilippines\b|菲律賓|菲律宾|\bSingapore\b|新加坡|\bIndia\b|印度/i;
+  /台灣|臺灣|\bTaiwan\b|日本|\bJapan\b|韓國|南韓|South\s+Korea|\bKorea\b|美國|美国|United\s+States|\bU\.S\.?\b|\bUS\b|New\s+York|\bNY\b|New\s+Jersey|\bNJ\b|Trump|英國|英国|\bBritain\b|\bUK\b|蘇格蘭|苏格兰|愛爾蘭|爱尔兰|北海|North\s+Sea|波蘭|波兰|波羅的海|德國|德国|荷蘭|荷兰|丹麥|丹麦|法國|法国|挪威|比利時|比利时|歐洲|欧洲|歐盟|欧盟|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bPoland\b|\bNetherlands\b|OranjeWind|Hornsea|Dogger\s+Bank|\bFrance\b|\bVietnam\b|越南|\bAustralia\b|澳洲|澳大利亞|澳大利亚|\bPhilippines\b|菲律賓|菲律宾|\bSingapore\b|新加坡|\bIndia\b|印度/i;
 
 export const CN_ENERGY_SYSTEM_KEYWORDS =
   /全國碳市場|全国碳市场|碳市場|碳市场|碳排放權|碳排放权|碳交易|CCER|綠電|绿电|綠證|绿证|綠色電力證書|绿色电力证书|電力市場|电力市场|電力現貨|电力现货|電力交易|电力交易|特高壓|特高压|柔直|柔性直流|新型儲能|新型储能|抽水蓄能|構網型儲能|构网型储能|煤電轉型|煤电转型|火電靈活性|火电灵活性|電力供需|电力供需|電網消納|电网消纳|新能源消納|新能源消纳|能源法|雙碳|双碳|碳達峰|碳达峰|碳中和|綠氫|绿氢|綠氨|绿氨|綠色甲醇|绿色甲醇|\bCCUS\b|\bCCS\b(?!\s*(?:style|sheet|grid|flexbox|html))|碳捕集|碳封存|碳捕捉|算力中心|數據中心.{0,8}用電|数据中心.{0,8}用电|用電成長|用电增长|power\s+market|power\s+grid|curtailment|energy\s+storage|\bUHV\b|carbon\s+(?:market|trading|pricing)|green\s+(?:certificate|power|hydrogen|ammonia)/i;
@@ -1056,6 +1392,7 @@ export function scoreChinaRelevance(
     CN_GEO.test(coreTitle);
   if (FOREIGN_FOR_CN.test(coreTitle) && !hasCnInTitle) {
     score -= 4;
+    score = Math.min(score, 1);
   }
 
   return score;
@@ -1076,7 +1413,7 @@ export const JP_PUBLISHER =
 const JP_OFFICIAL_DEDICATED_PUBLISHER = /^(?:JWPA|日本風力発電協会)$/i;
 
 const FOREIGN_FOR_JP =
-  /台湾|臺灣|\bTaiwan\b|中国|大陸|\bChina\b|韓国|南韓|South\s+Korea|\bKorea\b|チェコ|\bCzech\b|米国|アメリカ|United\s+States|Trump|英国|イギリス|\bBritain\b|スコットランド|ポーランド|ドイツ|デンマーク|ノルウェー|オランダ|フランス|ベルギー|欧州|North\s+Sea|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bPoland\b|\bVietnam\b|ベトナム|\bAustralia\b|オーストラリア|\bPhilippines\b|フィリピン|\bSingapore\b|シンガポール/i;
+  /台湾|臺灣|\bTaiwan\b|中国|大陸|\bChina\b|韓国|南韓|South\s+Korea|\bKorea\b|チェコ|\bCzech\b|米国|アメリカ|United\s+States|\bU\.S\.?\b|\bUS\b|New\s+York|\bNY\b|New\s+Jersey|\bNJ\b|Trump|英国|イギリス|\bUK\b|\bBritain\b|スコットランド|ポーランド|ドイツ|デンマーク|ノルウェー|オランダ|フランス|ベルギー|欧州|North\s+Sea|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bPoland\b|\bNetherlands\b|OranjeWind|Hornsea|Dogger\s+Bank|\bVietnam\b|ベトナム|\bAustralia\b|オーストラリア|\bPhilippines\b|フィリピン|\bSingapore\b|シンガポール/i;
 
 export const JP_ENERGY_SYSTEM_KEYWORDS =
   /\bGX-?ETS\b|GXリーグ|GX推進法|GX経済移行債|カーボンプライシング|排出量取引|炭素税|\bCBAM\b|carbon\s+(?:pricing|tax|leakage)|emissions\s+trading|水素基本戦略|アンモニア混焼|水素混焼|グリーン水素|ブルー水素|クリーン水素|\bCCUS\b|\bCCS\b(?!\s*(?:style|sheet|grid|flexbox|html))|CCS回収|二酸化炭素.{0,8}(?:回収|貯留)|carbon\s+capture|carbon\s+storage|clean\s+hydrogen|green\s+hydrogen|ammonia\s+co-?firing|長期脱炭素電源オークション|第[67]次エネルギー基本計画|エネルギー基本計画|電力広域的運営推進機関|\bOCCTO\b|系統増強|連系線|蓄電池|大型蓄電池|系統用蓄電池|\bBESS\b|再エネ主力電源化|出力制御|ワット・ビット連携|データセンター.{0,10}電力|電力需要|電気料金|再エネ賦課金|原発再稼働|ペロブスカイト|太陽光発電|メガソーラー|地熱発電|power\s+grid|grid\s+expansion|data\s+center\s+power|energy\s+mix|perovskite|solar\s+pv|geothermal/i;
@@ -1196,13 +1533,14 @@ export function scoreJapanRelevance(
     JP_GEO.test(coreTitle);
   if (FOREIGN_FOR_JP.test(coreTitle) && !hasJpInTitle) {
     score -= 4;
+    score = Math.min(score, 1);
   }
 
   return score;
 }
 
 export const KR_STRONG_ENTITIES =
-  /반딧불이|귀신고래|해울이|전남해상풍력|Jeonnam\s+Offshore\s+Wind|낙월|\bNakwol\b|해송|\bHaesong\b|두산에너빌리티|한전|한국전력|한화오션|SK에코플랜트|SK이터닉스|SK오션플랜트|SK\s*Oceanplant|GS엔텍|GS\s*Entec|LS전선|LS\s*Cable|LS마린솔루션|LS\s*Marine\s+Solution|씨에스윈드|세아윈드|에퀴노르|오스테드|코리오|토탈에너지스|베나에너지|산업통상자원부|산업부|기후에너지환경부|\bMCEE\b|해상풍력\s*특별법|해상풍력발전추진단|공공주도|집적화단지|계획입지|\bBandibuli\b|\bFirefly\b|\bHaewuli\b|\bKEPCO\b|\bDoosan\b|Hanwha\s+Ocean|CS\s+Wind|SeAH\s+Wind|\bMOTIE\b|Korea\s+Wind/i;
+  /반딧불이|귀신고래|해울이|전남해상풍력|Jeonnam\s+Offshore\s+Wind|낙월|\bNakwol\b|해송|\bHaesong\b|두산에너빌리티|한전|한국전력|한화오션|SK에코플랜트|SK이터닉스|SK오션플랜트|SK\s*Oceanplant|GS엔텍|GS\s*Entec|LS전선|LS\s*Cable|LS마린솔루션|LS\s*Marine\s+Solution|씨에스윈드|세아윈드|산업통상자원부|산업부|기후에너지환경부|\bMCEE\b|해상풍력\s*특별법|해상풍력발전추진단|공공주도|집적화단지|계획입지|\bBandibuli\b|\bFirefly\b|\bHaewuli\b|\bKEPCO\b|\bDoosan\b|Hanwha\s+Ocean|CS\s+Wind|SeAH\s+Wind|\bMOTIE\b|Korea\s+Wind/i;
 
 export const KR_PLACE_ENTITIES =
   /신안|안마|울산|전남|태안|보령|영광|완도|여수|군산|인천|고창|부안|추자|제주|\bSinan\b|\bShinan\b|\bAnma\b|\bJeonnam\b|\bUlsan\b|\bBoryeong\b|\bHaeundae\b|\bChuja\b|\bJeju\b/i;
@@ -1216,7 +1554,7 @@ export const KR_PUBLISHER =
 const KR_OFFICIAL_DEDICATED_PUBLISHER = /^(?:Korea Wind Intelligence)$/i;
 
 const FOREIGN_FOR_KR =
-  /대만|台灣|臺灣|\bTaiwan\b|일본|日本|\bJapan\b|중국|中國|大陸|\bChina\b|체코|\bCzech\b|미국|美國|United\s+States|Trump|영국|英國|\bBritain\b|폴란드|독일|덴마크|노르웨이|네덜란드|프랑스|유럽|North\s+Sea|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bVietnam\b|베트남|\bAustralia\b|호주|\bPhilippines\b|필리핀|\bSingapore\b|싱가포르/i;
+  /대만|台灣|臺灣|\bTaiwan\b|일본|日本|\bJapan\b|중국|中國|大陸|\bChina\b|체코|\bCzech\b|미국|美國|United\s+States|\bU\.S\.?\b|\bUS\b|New\s+York|\bNY\b|New\s+Jersey|\bNJ\b|Trump|영국|英國|\bUK\b|\bBritain\b|폴란드|독일|덴마크|노르웨이|네덜란드|프랑스|유럽|North\s+Sea|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bNetherlands\b|OranjeWind|Hornsea|Dogger\s+Bank|\bVietnam\b|베트남|\bAustralia\b|호주|\bPhilippines\b|필리핀|\bSingapore\b|싱가포르/i;
 
 export const KR_ENERGY_SYSTEM_KEYWORDS =
   /\bK-?ETS\b|배출권거래제|탄소국경조정제도|\bCBAM\b|온실가스\s*감축|탄소중립|carbon\s+(?:pricing|leakage)|emissions\s+trading|\bCHPS\b|청정수소|그린수소|블루수소|수소발전|암모니아\s*혼소|탄소포집|\bCCUS\b|\bCCS\b(?!\s*(?:style|sheet|grid|flexbox|html))|carbon\s+capture|clean\s+hydrogen|ammonia\s+co-?firing|전력수급기본계획|전기본|전력망|송전망|계통연계|계통포화|출력제어|에너지저장장치|\bESS\b|\bBESS\b|전력시장|전력거래소|\bKPX\b|전기요금|차세대\s*원전|\bSMR\b|재생에너지|태양광|페로브스카이트|지열|데이터센터\s*전력|power\s+grid|curtailment|electricity\s+tariff|energy\s+mix|solar\s+pv/i;
@@ -1337,6 +1675,7 @@ export function scoreKoreaRelevance(
     KR_GEO.test(coreTitle);
   if (FOREIGN_FOR_KR.test(coreTitle) && !hasKrInTitle) {
     score -= 4;
+    score = Math.min(score, 1);
   }
 
   return score;
@@ -1355,7 +1694,7 @@ export const APAC_POWER_SYSTEM_KEYWORDS =
   /power\s+imports?|electricity\s+imports?|low-?carbon\s+(?:power\s+)?imports?|cross-?border\s+(?:power|electricity|grid|interconnector)|Sun\s+Cable|ASEAN\s+Power\s+Grid|\bDPPA\b|direct\s+power\s+purchase|corporate\s+PPA|6\s*GW.{0,16}(?:import|low-?carbon)|subsea\s+(?:power\s+)?cable.{0,20}(?:Singapore|Australia|Indonesia|Malaysia|Vietnam|Philippines)|電力進口|跨境輸電|企業購電/i;
 
 const FOREIGN_FOR_APAC =
-  /台灣|臺灣|\bTaiwan\b|日本|\bJapan\b|韓國|南韓|South\s+Korea|\bKorea\b|美國|United\s+States|Trump|英國|\bBritain\b|Scotland|North\s+Sea|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bPoland\b|\bNetherlands\b|\bFrance\b|\bChina\b|中國/i;
+  /台灣|臺灣|\bTaiwan\b|日本|\bJapan\b|韓國|南韓|South\s+Korea|\bKorea\b|美國|United\s+States|\bU\.S\.?\b|\bUS\b|New\s+York|\bNY\b|New\s+Jersey|\bNJ\b|Trump|英國|\bUK\b|\bBritain\b|Scotland|North\s+Sea|\bEurope\b|\bGermany\b|\bDenmark\b|\bNorway\b|\bPoland\b|\bNetherlands\b|OranjeWind|Hornsea|Dogger\s+Bank|\bFrance\b|\bChina\b|中國/i;
 
 export function evaluateApacEnergySystemGate(article: {
   title: string;
@@ -1446,6 +1785,7 @@ export function scoreApacRelevance(
     APAC_GEO.test(coreTitle);
   if (FOREIGN_FOR_APAC.test(coreTitle) && !hasApacInTitle) {
     score -= 4;
+    score = Math.min(score, 1);
   }
 
   return score;

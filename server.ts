@@ -41,7 +41,11 @@ import {
   saveSyncedWorkbookRecord,
   summarizeFailedFeeds,
 } from './hubDb.ts';
-import { GEMINI_ENRICHMENT_MODEL, getGeminiClient } from './hubEnrich.ts';
+import {
+  GEMINI_ENRICHMENT_MODEL,
+  clusterPendingArticlesDeterministic,
+  getGeminiClient,
+} from './hubEnrich.ts';
 import {
   assertSafePublicUrl,
   createSlidingWindowRateLimiter,
@@ -82,6 +86,10 @@ if (backfillStats.updatedRows > 0 || backfillStats.removedStaleNoise > 0) {
   console.log(
     `[hub-db] Backfilled ${backfillStats.updatedRows} rows (reset ${backfillStats.resetLegacyEntities} legacy entities, pruned ${backfillStats.removedStaleNoise} stale non-gate rows)`
   );
+}
+const bootClustered = clusterPendingArticlesDeterministic(5000);
+if (bootClustered > 0) {
+  console.log(`[hub-cluster] Clustered ${bootClustered} pending articles on boot`);
 }
 
 const translatePerUserLimiter = createSlidingWindowRateLimiter({
